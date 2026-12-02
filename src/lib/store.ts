@@ -141,6 +141,10 @@ export interface SonaConfig {
   beautifyGlassOpacity: number
   /** 顶部导航栏毛玻璃模糊强度（px） */
   beautifyNavbarBlur: number
+  /** 好友列表左侧拖动条：向右拖动收起好友列表 */
+  socialSidebarCollapsible: boolean
+  /** 好友列表当前是否已收起（记住上次的状态） */
+  socialSidebarCollapsed: boolean
   /** 隐藏顶部导航栏图标分隔线与底部边框 */
   beautifyNavbarHideLines: boolean
   /** 召唤师名字渐变特效 */
@@ -280,6 +284,8 @@ const DEFAULT_CONFIG: SonaConfig = {
   beautifyGlassBlur: 14,
   beautifyGlassOpacity: 28,
   beautifyNavbarBlur: 10,
+  socialSidebarCollapsible: false,
+  socialSidebarCollapsed: false,
   beautifyNavbarHideLines: false,
   beautifySummonerNameEffect: {
     enabled: false,

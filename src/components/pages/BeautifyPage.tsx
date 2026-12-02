@@ -189,6 +189,7 @@ export function BeautifyPage() {
   const [glassBlur, setGlassBlur] = useState(() => store.get('beautifyGlassBlur'))
   const [glassOpacity, setGlassOpacity] = useState(() => store.get('beautifyGlassOpacity'))
   const [navbarBlur, setNavbarBlur] = useState(() => store.get('beautifyNavbarBlur'))
+  const [socialSidebarCollapsible, setSocialSidebarCollapsible] = useState(() => store.get('socialSidebarCollapsible'))
   const [navbarHideLines, setNavbarHideLines] = useState(() => store.get('beautifyNavbarHideLines'))
   const [summonerNameEffect, setSummonerNameEffect] = useState(() => {
     const saved = store.get('beautifySummonerNameEffect')
@@ -718,6 +719,15 @@ export function BeautifyPage() {
               onChange={updateNavbarBlur}
             />
           </div>
+        </SettingCard>
+        <SettingCard
+          title={t('beautify.sidebarCollapse.title')}
+          description={t('beautify.sidebarCollapse.description')}
+        >
+          <SonaSwitch
+            checked={socialSidebarCollapsible}
+            onChange={(v) => { setSocialSidebarCollapsible(v); store.set('socialSidebarCollapsible', v) }}
+          />
         </SettingCard>
         <SettingCard
           title={t('beautify.navbarLines.title')}

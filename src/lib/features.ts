@@ -35,6 +35,7 @@ import { updateOpggBuildRecommendation } from '@/lib/features/opgg-build-recomme
 import { updateBeautifyCustomAvatar } from '@/lib/features/beautify-client/custom-avatar'
 import { initSocialSidebarGlass, updateSocialSidebarGlassConfig } from '@/lib/features/beautify-client/social-sidebar-glass'
 import { initBeautifyNavbarBlur, updateBeautifyNavbarBlur } from '@/lib/features/beautify-client/navbar-blur'
+import { refreshSocialSidebarCollapsed, updateSocialSidebarCollapse } from '@/lib/features/beautify-client/social-sidebar-collapse'
 import { initBeautifyNavbarLines, updateBeautifyNavbarLines } from '@/lib/features/beautify-client/navbar-lines'
 import { initSummonerNameEffect, updateSummonerNameEffect } from '@/lib/features/beautify-client/summoner-name-effect'
 import { updateBeautifyHomepageBackground, updateBeautifyHomepageBackgroundAdjustments, updateBeautifyHomepageBackgroundGlassConfig } from '@/lib/features/beautify-client/homepage-background'
@@ -1230,6 +1231,10 @@ export function initFeatures() {
   initBeautifyNavbarBlur()
   updateBeautifyNavbarBlur(store.get('beautifyNavbarBlur'))
   store.onChange('beautifyNavbarBlur', updateBeautifyNavbarBlur)
+
+  updateSocialSidebarCollapse(store.get('socialSidebarCollapsible'))
+  store.onChange('socialSidebarCollapsible', updateSocialSidebarCollapse)
+  store.onChange('socialSidebarCollapsed', refreshSocialSidebarCollapsed)
 
   initBeautifyNavbarLines()
   updateBeautifyNavbarLines(store.get('beautifyNavbarHideLines'))
