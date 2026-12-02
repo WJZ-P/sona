@@ -153,6 +153,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🎲 | **Random Wallpaper** | Randomly applies one wallpaper on each client start while avoiding immediate repeats when possible. |
 | 🧊 | **Friends Sidebar Glass** | Independently adjusts blur and tint for the social sidebar and the wallpaper-mode sidebar. |
 | 🧭 | **Top Navigation Styling** | Adjusts navbar blur and optionally hides icon separators and the bottom border. |
+| ↔️ | **Collapsible Friends List** | Click or drag the handle beside the friends list to collapse it and reveal more wallpaper; the handle stays at the window edge to expand it again. |
 | 🧑‍🎤 | **Custom Avatars** | Manage multiple local avatars and sync them between friends who both use Sona, with an offline cache fallback. |
 | 🌈 | **Flowing Summoner Names** | Configures a smooth looping gradient and syncs it across the friends list, lobby, and champion select. |
 | 📦 | **Asset Manager** | Opens the `assets` folder in one click; add files by name (extensions optional, subfolders supported) and drag them onto the wallpaper or avatar area. |
