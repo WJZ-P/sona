@@ -14,6 +14,7 @@ import { initPluginResolver } from '@/lib/plugin-resolver'
 import { installEmberHook } from '@/lib/ember-hook'
 import { registerChromaRules } from '@/lib/features/chroma-unlock'
 import { checkForUpdates } from '@/lib/update-checker'
+import { maybeShowUpdateNotes } from '@/lib/features/update-notes-popup'
 import { installAdBlockXhrRules } from '@/lib/xhr'
 import { injectCoreStyle } from '@/lib/core-style'
 import { setShellEnv } from '@/lib/shell-env'
@@ -105,6 +106,7 @@ export function load() {
   initAssets()             //  初始化装备/技能资源映射（异步，不阻塞）
   mountApp()
   void checkForUpdates()
+  maybeShowUpdateNotes()
 }
 
 /**

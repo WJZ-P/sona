@@ -55,6 +55,8 @@ export interface SonaConfig {
   skippedUpdateVersion: string | null
   /** 热更新：后台下载新版本本体，下次启动生效（由壳读取，见 src/shell） */
   dynamicCoreUpdate: boolean
+  /** 上次运行的本体版本，用于版本升级后弹出更新说明 */
+  lastSeenVersion: string | null
   /** 窗口视觉特效 */
   windowEffect: string
   /** 英雄选择玩家头像交互（点击队友头像展示历史数据） */
@@ -252,6 +254,7 @@ const DEFAULT_CONFIG: SonaConfig = {
   locale: 'auto',
   skippedUpdateVersion: null,
   dynamicCoreUpdate: true,
+  lastSeenVersion: null,
   windowEffect: 'none',
   champSelectAssist: false,
   champSelectTierBadge: false,
