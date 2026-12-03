@@ -20,6 +20,10 @@ const SHOW_DELAY_MS = 2_000
 const MAX_VERSIONS = 6
 const MODAL_CLOSE_ANIMATION_MS = 240
 
+const CONTAINER_ID = 'sona-update-notes-root'
+/** 跨本体实例的全局标记：热更新回退等情况下可能有两份本体代码，弹窗只允许出现一次。 */
+const SHOWN_FLAG = '__SONA_UPDATE_NOTES_SHOWN__'
+
 let container: HTMLDivElement | null = null
 let root: Root | null = null
 
@@ -57,9 +61,13 @@ export function maybeShowUpdateNotes() {
 }
 
 function show(props: Omit<Parameters<typeof UpdateNotesModal>[0], 'open' | 'onClose'>) {
+  const flags = window as unknown as Record<string, boolean | undefined>
+  if (flags[SHOWN_FLAG] || document.getElementById(CONTAINER_ID)) return
+  flags[SHOWN_FLAG] = true
+
   if (!container) {
     container = document.createElement('div')
-    container.id = 'sona-update-notes-root'
+    container.id = CONTAINER_ID
     document.body.appendChild(container)
     root = createRoot(container)
   }

@@ -105,6 +105,63 @@ export function Modal({
     }
   }, [requestClose, mounted, closable])
 
+  // 点击被客户端图层拦截时的兜底转发
+  //
+  // 客户端在启动、切换界面或游戏中时，可能有透明图层盖在弹窗上面：弹窗看得见，
+  // 但点击全部落在那一层，「关闭」「知道了」等按钮都点不动。window 的捕获阶段是所有点击的
+  // 第一站，不受遮挡影响：如果点击位置在弹窗内、事件目标却不在弹窗里，就找出该位置下属于
+  // 弹窗的按钮并替它触发点击，同时记录拦截者便于排查。
+  useEffect(() => {
+    if (!mounted || closing) return
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const overlay = overlayRef.current
+      const dialog = dialogRef.current
+      if (!overlay || !dialog || !(e.target instanceof Node)) return
+      // 正常情况：点击确实落在弹窗里，交给原有的事件处理
+      if (overlay.contains(e.target)) return
+
+      const rect = dialog.getBoundingClientRect()
+      const insideDialog = e.clientX >= rect.left && e.clientX <= rect.right
+        && e.clientY >= rect.top && e.clientY <= rect.bottom
+      if (!insideDialog) return
+
+      const blocker = e.target instanceof Element
+        ? `${e.target.tagName.toLowerCase()}${e.target.id ? `#${e.target.id}` : ''}.${String(e.target.className).trim().split(/\s+/).join('.')}`
+        : String(e.target)
+      const button = document.elementsFromPoint(e.clientX, e.clientY)
+        .find((el) => dialog.contains(el))
+        ?.closest<HTMLElement>('button, [role="button"]')
+      // 直接拼进字符串：客户端日志文件只记录格式串，不记录 %s 参数
+      console.warn(`[Sona][Modal] 点击被客户端图层拦截：${blocker}${button ? '，已转发给弹窗按钮' : ''}`)
+
+      if (!button || !dialog.contains(button)) return
+      e.preventDefault()
+      e.stopPropagation()
+
+      // 这次按下随后产生的 click 仍会发给拦截的图层，吞掉它，避免误触客户端里被盖住的元素。
+      // 不能用 once：下面的 button.click() 会先派发一次落在弹窗内的合成 click，
+      // once 会让监听器在那次就被移除，真正的 click 就拦不住了。
+      const swallowClick = (clickEvent: Event) => {
+        if (clickEvent.target instanceof Node && overlay.contains(clickEvent.target)) return
+        clickEvent.preventDefault()
+        clickEvent.stopPropagation()
+        window.removeEventListener('click', swallowClick, true)
+      }
+      window.addEventListener('click', swallowClick, true)
+      window.setTimeout(() => window.removeEventListener('click', swallowClick, true), 800)
+
+      if (button === closeBtnRef.current) {
+        requestClose()
+      } else {
+        button.click()
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown, true)
+    return () => window.removeEventListener('pointerdown', handlePointerDown, true)
+  }, [mounted, closing, requestClose])
+
   // ESC 关闭
   useEffect(() => {
     if (!open) return

@@ -38,7 +38,8 @@
 .sona-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 20000;
+  /* 尽量压过客户端自身的图层（启动、游戏中界面等），避免弹窗可见却点不动 */
+  z-index: 2147483000;
   display: flex;
   align-items: center;
   justify-content: center;
