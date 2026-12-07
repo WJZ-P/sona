@@ -476,11 +476,11 @@ export interface GameflowTeamPlayer {
   teamParticipantId: number
   /**
    * 名称可见性类型：
-   * - "HIDDEN" — 主播模式，身份信息被混淆
+   * - "HIDDEN" — 匿名模式，身份信息被混淆
    * - "PUBLIC" — 正常可见
    */
   nameVisibilityType?: 'HIDDEN' | 'PUBLIC' | (string & {})
-  /** 混淆后的 PUUID，主播模式下替代 puuid 使用 */
+  /** 混淆后的 PUUID，匿名模式下替代 puuid 使用 */
   obfuscatedPuuid?: string
 }
 
@@ -621,7 +621,7 @@ export interface ChampSelectAction {
 /**
  * 英雄选择中的玩家
  *
- * 主播模式（nameVisibilityType === 'HIDDEN'）下：
+ * 匿名模式（nameVisibilityType === 'HIDDEN'）下：
  *   - puuid 为空字符串 ""，使用 obfuscatedPuuid 替代
  *   - summonerId 为 0，使用 obfuscatedSummonerId 替代
  *   - gameName / tagLine / internalName / playerAlias 均为空字符串
@@ -635,9 +635,9 @@ export interface ChampSelectPlayer {
   championId: number
   /** 意向选择英雄 ID，未选时为 0 */
   championPickIntent: number
-  /** Riot ID 名称，主播模式下为 "" */
+  /** Riot ID 名称，匿名模式下为 "" */
   gameName: string
-  /** 内部名称，主播模式下为 "" */
+  /** 内部名称，匿名模式下为 "" */
   internalName: string
   /** 是否被自动补位 */
   isAutofilled: boolean
@@ -645,28 +645,28 @@ export interface ChampSelectPlayer {
   isHumanoid: boolean
   /**
    * 名称可见性类型：
-   * - "HIDDEN" — 主播模式，身份信息被混淆
+   * - "HIDDEN" — 匿名模式，身份信息被混淆
    * - "PUBLIC" — 正常可见
    */
   nameVisibilityType: 'HIDDEN' | 'PUBLIC' | (string & {})
   /**
-   * 混淆后的 PUUID，主播模式下替代 puuid 使用
+   * 混淆后的 PUUID，匿名模式下替代 puuid 使用
    * 格式如 "d6b1c306-6893-02eb-22a2-199bfd58f170"
    */
   obfuscatedPuuid: string
-  /** 混淆后的召唤师 ID，主播模式下替代 summonerId 使用 */
+  /** 混淆后的召唤师 ID，匿名模式下替代 summonerId 使用 */
   obfuscatedSummonerId: number
   /** 选择模式 */
   pickMode: number
   /** 选择轮次 */
   pickTurn: number
-  /** 玩家别名，主播模式下为 "" */
+  /** 玩家别名，匿名模式下为 "" */
   playerAlias: string
   /** 玩家类型 */
   playerType: string
   /**
-   * 玩家 PUUID，主播模式下为空字符串 ""
-   * 主播模式下请使用 obfuscatedPuuid
+   * 玩家 PUUID，匿名模式下为空字符串 ""
+   * 匿名模式下请使用 obfuscatedPuuid
    */
   puuid: string
   /** 选中的皮肤 ID，未选时为 0 */
@@ -676,11 +676,11 @@ export interface ChampSelectPlayer {
   /** 召唤师技能2 ID */
   spell2Id: number
   /**
-   * 召唤师 ID，主播模式下为 0
-   * 主播模式下请使用 obfuscatedSummonerId
+   * 召唤师 ID，匿名模式下为 0
+   * 匿名模式下请使用 obfuscatedSummonerId
    */
   summonerId: number
-  /** Riot ID Tag，主播模式下为 "" */
+  /** Riot ID Tag，匿名模式下为 "" */
   tagLine: string
   /** 队伍：1 = 己方（蓝方），2 = 对方（红方） */
   team: 1 | 2 | number

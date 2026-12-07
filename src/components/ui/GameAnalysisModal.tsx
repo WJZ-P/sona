@@ -57,7 +57,7 @@ interface PlayerAnalysis {
   rating: string
   premadeGroup: string | null
   recentGames: RecentGame[]
-  /** 主播模式标记 */
+  /** 匿名模式标记 */
   isBroadcaster: boolean
 }
 
@@ -175,12 +175,12 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
 
       // playerChampionSelections 是 puuid 的权威来源，始终包含所有 10 人
       // 索引 0-4 = teamOne（蓝方），5-9 = teamTwo（红方）
-      // 主播模式玩家会从 teamOne/teamTwo 中消失，但 selections 中依然保留
+      // 匿名模式玩家会从 teamOne/teamTwo 中消失，但 selections 中依然保留
       const teamSize = Math.ceil(selections.length / 2) || 5
       const selTeamOne = selections.slice(0, teamSize)
       const selTeamTwo = selections.slice(teamSize)
 
-      // puuid → teamParticipantId 映射（仅非主播模式玩家在 team 中有记录）
+      // puuid → teamParticipantId 映射（仅非匿名模式玩家在 team 中有记录）
       const puuidToTeamPlayer = new Map<string, GameflowTeamPlayer>()
       for (const p of [...teamOne, ...teamTwo]) {
         puuidToTeamPlayer.set(p.puuid, p)
@@ -200,7 +200,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
         queueId: session.gameData.queue.id,
       })
 
-      // 开黑分组：按 teamParticipantId 聚合（仅非主播模式玩家）
+      // 开黑分组：按 teamParticipantId 聚合（仅非匿名模式玩家）
       const groupIdMap = new Map<string, string>()
       const participantGroups = new Map<number, string[]>()
       for (const p of [...teamOne, ...teamTwo]) {
@@ -235,7 +235,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
         isBroadcaster: boolean
       }
 
-      // 从 selections 构建 ResolvedPlayer，通过 puuid 是否在 team 中判断主播模式
+      // 从 selections 构建 ResolvedPlayer，通过 puuid 是否在 team 中判断匿名模式
       const resolveSelections = (sels: PlayerChampionSelection[]): ResolvedPlayer[] =>
         sels.map(s => ({
           puuid: s.puuid,
