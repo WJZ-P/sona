@@ -1,0 +1,1240 @@
+/* Sona 2026 海斗总结 */
+
+.sona-annual {
+  --sona-annual-gold: #c8aa6e;
+  --sona-annual-gold-light: #f0e6d2;
+  --sona-annual-gold-dark: #785a28;
+  --sona-annual-hex: #0ac8b9;
+  --sona-annual-hex-dark: #0397ab;
+  --sona-annual-muted: #a09b8c;
+  --sona-annual-dim: #6b665a;
+  --sona-annual-accent: #c8aa6e;
+  --sona-annual-accent-rgb: 200, 170, 110;
+
+  height: 100%;
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+  box-sizing: border-box;
+  color: var(--sona-annual-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sona-annual *,
+.sona-annual *::before,
+.sona-annual *::after {
+  box-sizing: border-box;
+}
+
+.sona-annual::-webkit-scrollbar { width: 6px; }
+.sona-annual::-webkit-scrollbar-track { background: transparent; }
+.sona-annual::-webkit-scrollbar-thumb {
+  background: rgba(200, 170, 110, 0.2);
+  border-radius: 3px;
+}
+.sona-annual::-webkit-scrollbar-thumb:hover { background: rgba(200, 170, 110, 0.35); }
+
+/* ==================== 开场 / 加载 / 错误 / 空状态 ==================== */
+
+.sona-annual-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100%;
+  padding: 12px 40px;
+  text-align: center;
+  animation: sona-annual-rise 0.5s ease both;
+}
+
+.sona-annual-emblem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 10px;
+}
+
+/* 两层菱形金框 */
+.sona-annual-emblem::before,
+.sona-annual-emblem::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 1px solid var(--sona-annual-gold);
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, rgba(200, 170, 110, 0.14), rgba(1, 10, 19, 0.6));
+  box-shadow: 0 0 24px rgba(200, 170, 110, 0.18), inset 0 0 18px rgba(10, 200, 185, 0.08);
+}
+
+.sona-annual-emblem::after {
+  inset: 4px;
+  border-color: rgba(10, 200, 185, 0.35);
+  background: none;
+  box-shadow: none;
+}
+
+/*
+ * 加载中：外层菱形本身不转，而是让一道青色流光沿着它的边框绕圈。
+ * 之前是整个菱形框在旋转、只有一条边上色，那条边大部分时间都斜着飘在菱形外面，很突兀。
+ * 做法：conic-gradient 画出流光，遮罩只保留 1.5px 的边框区域，再用 @property 让起始角度动起来。
+ */
+.sona-annual-emblem--loading::after {
+  border: none;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--sona-annual-sweep),
+    rgba(10, 200, 185, 0.12) 0deg 230deg,
+    rgba(10, 200, 185, 0.45) 300deg,
+    #0ac8b9 350deg,
+    rgba(10, 200, 185, 0.12) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 4px rgba(10, 200, 185, 0.6));
+  animation: sona-annual-sweep 1.6s linear infinite;
+}
+
+.sona-annual-emblem--error::before { border-color: #c24b4b; box-shadow: 0 0 24px rgba(194, 75, 75, 0.2); }
+.sona-annual-emblem--error::after { border-color: rgba(194, 75, 75, 0.3); }
+.sona-annual-emblem--empty::before { border-color: var(--sona-annual-gold-dark); box-shadow: none; }
+.sona-annual-emblem--empty::after { border-color: rgba(120, 90, 40, 0.4); }
+
+.sona-annual-emblem-year {
+  position: relative;
+  z-index: 1;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--sona-annual-gold-light);
+  text-shadow: 0 0 10px rgba(200, 170, 110, 0.5);
+}
+
+.sona-annual-stage-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--sona-annual-gold-light);
+}
+
+.sona-annual-stage-text {
+  margin: 0;
+  max-width: 440px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--sona-annual-muted);
+}
+
+.sona-annual-stage-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--sona-annual-dim);
+}
+
+.sona-annual-stage .sona-btn { margin-top: 6px; }
+.sona-annual-stage .sona-btn--primary { padding: 10px 30px; font-size: 13px; }
+
+.sona-annual-error-detail {
+  max-width: 480px;
+  max-height: 80px;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  font-family: monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: #d98a8a;
+  background: rgba(194, 75, 75, 0.08);
+  border: 1px solid rgba(194, 75, 75, 0.25);
+}
+
+.sona-annual-progress {
+  width: 360px;
+  max-width: 100%;
+}
+
+.sona-annual-progress-bar {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: rgba(200, 170, 110, 0.15);
+}
+
+/* 总页数未知，用来回滑动的不确定进度条 */
+.sona-annual-progress-bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, var(--sona-annual-hex), transparent);
+  animation: sona-annual-slide 1.4s ease-in-out infinite;
+}
+
+.sona-annual-progress-stats {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.sona-annual-progress-stats > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sona-annual-progress-stats strong {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--sona-annual-gold-light);
+}
+
+.sona-annual-progress-stat--hex strong { color: var(--sona-annual-hex); }
+
+.sona-annual-progress-stats span {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--sona-annual-dim);
+}
+
+/* ==================== 报告 ==================== */
+
+.sona-annual-report {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ---- 人设大卡 ---- */
+
+.sona-annual-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px 18px;
+  border: 1px solid rgba(var(--sona-annual-accent-rgb), 0.45);
+  background: linear-gradient(135deg, #0a1428 0%, #010a13 70%);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(1, 10, 19, 0.9), inset 0 0 40px rgba(var(--sona-annual-accent-rgb), 0.06);
+  animation: sona-annual-rise 0.55s ease both;
+}
+
+/* 顶部一道金色高光线 */
+.sona-annual-hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  z-index: 2;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--sona-annual-gold-light), transparent);
+  opacity: 0.7;
+}
+
+.sona-annual-hero--damage-dealer { --sona-annual-accent: #e8734a; --sona-annual-accent-rgb: 232, 115, 74; }
+.sona-annual-hero--unkillable { --sona-annual-accent: #7fb2e5; --sona-annual-accent-rgb: 127, 178, 229; }
+.sona-annual-hero--teamfighter { --sona-annual-accent: #e0b04a; --sona-annual-accent-rgb: 224, 176, 74; }
+.sona-annual-hero--healer { --sona-annual-accent: #5fd39a; --sona-annual-accent-rgb: 95, 211, 154; }
+.sona-annual-hero--grinder { --sona-annual-accent: #c8aa6e; --sona-annual-accent-rgb: 200, 170, 110; }
+.sona-annual-hero--night-owl { --sona-annual-accent: #9d8cf0; --sona-annual-accent-rgb: 157, 140, 240; }
+.sona-annual-hero--one-trick { --sona-annual-accent: #e56fa8; --sona-annual-accent-rgb: 229, 111, 168; }
+.sona-annual-hero--all-rounder { --sona-annual-accent: #0ac8b9; --sona-annual-accent-rgb: 10, 200, 185; }
+
+.sona-annual-hero-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 78%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  opacity: 0.42;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sona-annual-hero-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #010a13 18%, rgba(1, 10, 19, 0.82) 48%, rgba(1, 10, 19, 0.25) 100%),
+    linear-gradient(180deg, transparent 35%, rgba(1, 10, 19, 0.94) 82%),
+    radial-gradient(circle at 12% 0%, rgba(var(--sona-annual-accent-rgb), 0.2), transparent 55%);
+  pointer-events: none;
+}
+
+.sona-annual-hero-body,
+.sona-annual-core,
+.sona-annual-gauge {
+  position: relative;
+  z-index: 1;
+}
+
+.sona-annual-hero-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-hero-label {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 2px 10px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--sona-annual-accent);
+  border: 1px solid rgba(var(--sona-annual-accent-rgb), 0.5);
+  background: rgba(var(--sona-annual-accent-rgb), 0.08);
+}
+
+.sona-annual-hero-title {
+  margin: 10px 0 0;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 3px;
+  color: var(--sona-annual-gold-light);
+  background: linear-gradient(180deg, #fff6e0 10%, var(--sona-annual-gold) 70%, var(--sona-annual-gold-dark) 115%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(var(--sona-annual-accent-rgb), 0.35));
+}
+
+.sona-annual-hero-desc {
+  max-width: 400px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #cdc6b4;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.sona-annual-core {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 22px;
+  border-top: 1px solid rgba(200, 170, 110, 0.22);
+}
+
+.sona-annual-core-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 12px 0 14px;
+  border-left: 1px solid rgba(200, 170, 110, 0.14);
+}
+
+.sona-annual-core-item:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.sona-annual-core-value {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--sona-annual-gold-light);
+  text-shadow: 0 0 14px rgba(200, 170, 110, 0.3);
+  white-space: nowrap;
+}
+
+.sona-annual-core-item--hex .sona-annual-core-value {
+  color: var(--sona-annual-hex);
+  text-shadow: 0 0 14px rgba(10, 200, 185, 0.35);
+}
+
+.sona-annual-core-label {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-core-sub {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--sona-annual-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 海斗战力标尺：1000 - 4000，2500 为平均线 */
+.sona-annual-gauge { margin-top: 18px; }
+
+.sona-annual-gauge-track {
+  position: relative;
+  height: 4px;
+  background: rgba(160, 155, 140, 0.18);
+}
+
+.sona-annual-gauge-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--sona-annual-hex-dark), var(--sona-annual-hex));
+  transform-origin: left center;
+  animation: sona-annual-grow-x 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sona-annual-gauge-average {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--sona-annual-gold);
+}
+
+.sona-annual-gauge-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #010a13;
+  background: var(--sona-annual-hex);
+  box-shadow: 0 0 10px rgba(10, 200, 185, 0.8);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.sona-annual-gauge-scale {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 7px;
+  font-size: 10px;
+  color: var(--sona-annual-dim);
+}
+
+.sona-annual-gauge-scale-mid {
+  position: absolute;
+  top: 0;
+  color: var(--sona-annual-gold);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.sona-annual-gauge-text {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #cdc6b4;
+}
+
+/* ---- 分区 ---- */
+
+.sona-annual-section {
+  animation: sona-annual-rise 0.55s ease both;
+}
+
+.sona-annual-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.2);
+}
+
+.sona-annual-section-title {
+  position: relative;
+  margin: 0;
+  padding-left: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-section-title::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  width: 6px;
+  height: 6px;
+  background: var(--sona-annual-hex);
+  box-shadow: 0 0 6px rgba(10, 200, 185, 0.7);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.sona-annual-section-hint {
+  font-size: 11px;
+  color: var(--sona-annual-dim);
+  text-align: right;
+}
+
+.sona-annual-card {
+  padding: 16px;
+  border: 1px solid rgba(200, 170, 110, 0.15);
+  background: linear-gradient(160deg, rgba(30, 35, 40, 0.7), rgba(1, 10, 19, 0.55));
+}
+
+/* ---- 数字小卡 ---- */
+
+.sona-annual-tiles {
+  display: grid;
+  gap: 10px;
+}
+
+.sona-annual-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sona-annual-tiles--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.sona-annual-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(200, 170, 110, 0.15);
+  background: linear-gradient(135deg, rgba(200, 170, 110, 0.07) 0%, rgba(30, 35, 40, 0.55) 100%);
+  transition: border-color 0.25s ease;
+}
+
+.sona-annual-tile:hover { border-color: rgba(200, 170, 110, 0.38); }
+
+.sona-annual-tile--accent {
+  border-color: rgba(10, 200, 185, 0.3);
+  background: linear-gradient(135deg, rgba(10, 200, 185, 0.1) 0%, rgba(30, 35, 40, 0.55) 100%);
+}
+
+.sona-annual-tile--accent .sona-annual-tile-value { color: var(--sona-annual-hex); }
+
+.sona-annual-tile-label {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-tile-value {
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--sona-annual-gold-light);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sona-annual-tile-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--sona-annual-dim);
+}
+
+/* ---- 月度柱状图 ---- */
+
+.sona-annual-chart {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sona-annual-chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.sona-annual-chart-count {
+  height: 16px;
+  font-size: 11px;
+  color: var(--sona-annual-muted);
+}
+
+.sona-annual-chart-col--peak .sona-annual-chart-count {
+  font-weight: 700;
+  color: var(--sona-annual-gold-light);
+}
+
+.sona-annual-chart-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 104px;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.25);
+}
+
+/* 整根柱 = 局数（负场底色），下半截金色 = 胜场 */
+.sona-annual-chart-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 62%;
+  max-width: 26px;
+  border: 1px solid rgba(200, 170, 110, 0.3);
+  border-bottom: none;
+  background: rgba(120, 90, 40, 0.22);
+  transform-origin: center bottom;
+  animation: sona-annual-grow-y 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sona-annual-chart-bar--empty {
+  height: 0;
+  border: none;
+}
+
+.sona-annual-chart-bar-win {
+  width: 100%;
+  background: linear-gradient(180deg, var(--sona-annual-gold-light), var(--sona-annual-gold) 40%, var(--sona-annual-gold-dark));
+}
+
+.sona-annual-chart-col--peak .sona-annual-chart-bar {
+  border-color: var(--sona-annual-gold-light);
+  box-shadow: 0 0 12px rgba(200, 170, 110, 0.35);
+}
+
+.sona-annual-chart-month {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--sona-annual-muted);
+  white-space: nowrap;
+}
+
+.sona-annual-chart-score {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--sona-annual-hex-dark);
+}
+
+.sona-annual-chart-score--high { color: var(--sona-annual-hex); }
+
+.sona-annual-legend {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--sona-annual-dim);
+}
+
+.sona-annual-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sona-annual-legend-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+}
+
+.sona-annual-legend-swatch--win { background: var(--sona-annual-gold); }
+.sona-annual-legend-swatch--loss { border: 1px solid rgba(200, 170, 110, 0.4); background: rgba(120, 90, 40, 0.3); }
+.sona-annual-legend-swatch--score { background: var(--sona-annual-hex); transform: rotate(45deg) scale(0.8); }
+
+/* ---- 通用：头像 / 名次 / 进度条 / 胜负标签 ---- */
+
+.sona-annual-avatar {
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid var(--sona-annual-gold-dark);
+  border-radius: 50%;
+  background: #1e2328;
+}
+
+.sona-annual-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.12);
+}
+
+.sona-annual-avatar--main {
+  border: 2px solid var(--sona-annual-gold);
+  box-shadow: 0 0 0 3px rgba(1, 10, 19, 0.9), 0 0 0 4px rgba(200, 170, 110, 0.35), 0 0 22px rgba(200, 170, 110, 0.3);
+}
+
+.sona-annual-rank {
+  flex-shrink: 0;
+  width: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--sona-annual-gold-dark);
+  text-align: center;
+}
+
+.sona-annual-meter {
+  height: 3px;
+  background: rgba(160, 155, 140, 0.15);
+}
+
+.sona-annual-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--sona-annual-gold-dark), var(--sona-annual-gold));
+  transform-origin: left center;
+  animation: sona-annual-grow-x 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sona-annual-result {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  border: 1px solid;
+}
+
+.sona-annual-result--win { color: var(--sona-annual-hex); border-color: rgba(10, 200, 185, 0.4); background: rgba(10, 200, 185, 0.08); }
+.sona-annual-result--loss { color: #d06a6a; border-color: rgba(208, 106, 106, 0.4); background: rgba(208, 106, 106, 0.08); }
+
+/* ---- 本命英雄 ---- */
+
+.sona-annual-champions {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.sona-annual-champion-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 30px 12px 16px;
+  border: 1px solid rgba(200, 170, 110, 0.4);
+  background:
+    radial-gradient(circle at 50% 30%, rgba(200, 170, 110, 0.18), transparent 65%),
+    linear-gradient(180deg, rgba(30, 35, 40, 0.8), rgba(1, 10, 19, 0.7));
+  text-align: center;
+}
+
+.sona-annual-champion-crown {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  padding: 2px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #010a13;
+  background: linear-gradient(180deg, var(--sona-annual-gold-light), var(--sona-annual-gold));
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.sona-annual-champion-main-name {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sona-annual-gold-light);
+}
+
+.sona-annual-champion-main-games {
+  font-size: 13px;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-champion-main-meta {
+  font-size: 11px;
+  color: var(--sona-annual-muted);
+}
+
+.sona-annual-champion-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sona-annual-champion-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid rgba(200, 170, 110, 0.12);
+  background: rgba(30, 35, 40, 0.45);
+}
+
+.sona-annual-champion-row-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sona-annual-champion-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.sona-annual-champion-row-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sona-annual-gold-light);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sona-annual-champion-row-meta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--sona-annual-muted);
+}
+
+.sona-annual-champion-solo {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-size: 12px;
+  color: var(--sona-annual-dim);
+  border: 1px dashed rgba(200, 170, 110, 0.2);
+}
+
+.sona-annual-champion-rest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sona-annual-champion-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px 3px 4px;
+  font-size: 11px;
+  border: 1px solid rgba(200, 170, 110, 0.14);
+  border-radius: 16px;
+  background: rgba(30, 35, 40, 0.5);
+}
+
+.sona-annual-champion-chip-name {
+  overflow: hidden;
+  color: #cdc6b4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sona-annual-champion-chip-games {
+  font-weight: 700;
+  color: var(--sona-annual-gold);
+}
+
+/* ---- 点名卡（最高胜率英雄 / 强化） ---- */
+
+.sona-annual-callout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 16px 10px 12px;
+  border: 1px solid rgba(200, 170, 110, 0.3);
+  border-left: 2px solid var(--sona-annual-gold);
+  background: linear-gradient(90deg, rgba(200, 170, 110, 0.12), rgba(30, 35, 40, 0.3) 70%);
+}
+
+.sona-annual-callout--hex {
+  border-color: rgba(10, 200, 185, 0.28);
+  border-left-color: var(--sona-annual-hex);
+  background: linear-gradient(90deg, rgba(10, 200, 185, 0.1), rgba(30, 35, 40, 0.3) 70%);
+}
+
+.sona-annual-callout-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sona-annual-callout-label {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-callout--hex .sona-annual-callout-label { color: var(--sona-annual-hex); }
+
+.sona-annual-callout-text {
+  font-size: 13px;
+  color: var(--sona-annual-gold-light);
+}
+
+.sona-annual-callout-value {
+  flex-shrink: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--sona-annual-gold-light);
+}
+
+.sona-annual-callout--hex .sona-annual-callout-value { color: var(--sona-annual-hex); }
+
+/* ---- 海克斯强化 ---- */
+
+.sona-annual-augments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sona-annual-augment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px 8px 6px;
+  border: 1px solid rgba(200, 170, 110, 0.12);
+  background: rgba(30, 35, 40, 0.45);
+  transition: border-color 0.25s ease;
+}
+
+.sona-annual-augment:hover { border-color: rgba(10, 200, 185, 0.35); }
+
+.sona-annual-augment-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #3c2e16;
+  border-radius: 3px;
+  background: #010a13;
+  font-size: 13px;
+  color: var(--sona-annual-dim);
+}
+
+.sona-annual-augment-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sona-annual-augment-icon--prismatic { border-color: #b788ff; box-shadow: 0 0 8px rgba(183, 136, 255, 0.3); }
+.sona-annual-augment-icon--gold { border-color: #c8aa6e; }
+.sona-annual-augment-icon--silver { border-color: #a09b8c; }
+
+.sona-annual-augment-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sona-annual-augment-name {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sona-annual-gold-light);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sona-annual-augment-meta {
+  font-size: 11px;
+  color: var(--sona-annual-muted);
+  white-space: nowrap;
+}
+
+/* ---- 高光时刻 ---- */
+
+.sona-annual-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sona-annual-highlight {
+  --sona-annual-hl: 200, 170, 110;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--sona-annual-hl), 0.3);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(var(--sona-annual-hl), 0.16), transparent 60%),
+    linear-gradient(160deg, rgba(30, 35, 40, 0.75), rgba(1, 10, 19, 0.6));
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.sona-annual-highlight:hover {
+  border-color: rgba(var(--sona-annual-hl), 0.65);
+  transform: translateY(-2px);
+}
+
+.sona-annual-highlight--damage { --sona-annual-hl: 232, 115, 74; }
+.sona-annual-highlight--kills { --sona-annual-hl: 208, 106, 106; }
+.sona-annual-highlight--healing { --sona-annual-hl: 95, 211, 154; }
+.sona-annual-highlight--tank { --sona-annual-hl: 127, 178, 229; }
+.sona-annual-highlight--long { --sona-annual-hl: 157, 140, 240; }
+.sona-annual-highlight--score { --sona-annual-hl: 10, 200, 185; }
+
+.sona-annual-highlight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sona-annual-highlight-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: rgb(var(--sona-annual-hl));
+}
+
+.sona-annual-highlight-value {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--sona-annual-gold-light);
+  white-space: nowrap;
+}
+
+.sona-annual-highlight-value small {
+  margin-left: 5px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--sona-annual-dim);
+}
+
+.sona-annual-highlight-foot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(200, 170, 110, 0.12);
+}
+
+.sona-annual-highlight-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sona-annual-highlight-champion {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sona-annual-gold-light);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sona-annual-highlight-kda {
+  font-size: 11px;
+  color: var(--sona-annual-muted);
+  white-space: nowrap;
+}
+
+.sona-annual-highlight-kda em {
+  margin-left: 8px;
+  font-style: normal;
+  color: var(--sona-annual-dim);
+}
+
+/* ---- 第一局 → 最后一局 ---- */
+
+.sona-annual-timeline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 12px 16px;
+  border: 1px solid rgba(200, 170, 110, 0.15);
+  background: rgba(30, 35, 40, 0.4);
+}
+
+.sona-annual-timeline-end {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sona-annual-timeline-end--last { text-align: right; }
+
+.sona-annual-timeline-label {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-timeline-date {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--sona-annual-gold-light);
+  white-space: nowrap;
+}
+
+.sona-annual-timeline-line {
+  position: relative;
+  flex: 1;
+  text-align: center;
+}
+
+.sona-annual-timeline-line::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--sona-annual-gold-dark), var(--sona-annual-hex), var(--sona-annual-gold-dark));
+  opacity: 0.6;
+}
+
+.sona-annual-timeline-line span {
+  position: relative;
+  padding: 0 12px;
+  font-size: 11px;
+  color: var(--sona-annual-muted);
+  background: #0c1118;
+}
+
+/* ---- 开黑搭子 ---- */
+
+.sona-annual-teammates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 16px;
+}
+
+.sona-annual-teammate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.08);
+}
+
+.sona-annual-teammate:last-child { border-bottom: none; }
+
+.sona-annual-teammate-name {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  width: 210px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sona-annual-gold-light);
+}
+
+.sona-annual-teammate-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sona-annual-teammate-name em {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--sona-annual-dim);
+}
+
+.sona-annual-teammate-meter { flex: 1; }
+
+.sona-annual-teammate-games {
+  flex-shrink: 0;
+  width: 70px;
+  font-size: 12px;
+  color: var(--sona-annual-muted);
+  text-align: right;
+}
+
+.sona-annual-teammate-rate {
+  flex-shrink: 0;
+  width: 52px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sona-annual-gold);
+  text-align: right;
+}
+
+/* ---- 页脚 ---- */
+
+.sona-annual-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(200, 170, 110, 0.15);
+}
+
+.sona-annual-footer-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--sona-annual-dim);
+}
+
+.sona-annual-footer-sign {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--sona-annual-gold);
+}
+
+.sona-annual-footer .sona-btn { flex-shrink: 0; }
+
+/* ==================== 动画（都是一次性的，加载转圈只在加载期间存在） ==================== */
+
+@keyframes sona-annual-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sona-annual-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes sona-annual-grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@property --sona-annual-sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes sona-annual-sweep {
+  to { --sona-annual-sweep: 360deg; }
+}
+
+@keyframes sona-annual-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(290%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sona-annual *,
+  .sona-annual *::before,
+  .sona-annual *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

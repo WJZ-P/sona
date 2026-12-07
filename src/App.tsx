@@ -9,9 +9,10 @@ import { BeautifyPage } from '@/components/pages/BeautifyPage'
 import { SettingsPage } from '@/components/pages/SettingsPage'
 import { AboutPage } from '@/components/pages/AboutPage'
 import { RewardsPage } from '@/components/pages/RewardsPage'
+import { HexAnnualPage } from '@/components/pages/HexAnnualPage'
 import { DebugPage } from '@/components/pages/DebugPage'
 import { UpdatePage } from '@/components/pages/UpdatePage'
-import { HomeIcon, GamepadIcon, PaletteIcon, SettingsIcon, InfoIcon, BugIcon, ZapIcon, GiftIcon } from '@/components/ui/icons'
+import { HomeIcon, GamepadIcon, PaletteIcon, SettingsIcon, InfoIcon, BugIcon, ZapIcon, GiftIcon, TrophyIcon } from '@/components/ui/icons'
 import { onModalVisibilityChange, isModalVisible, closeModal } from '@/lib/modal'
 import { store } from '@/lib/store'
 import { getUpdateState, onUpdateStateChange, type UpdateState } from '@/lib/update-checker'
@@ -20,6 +21,7 @@ import type { TranslationKey } from '@/i18n'
 
 const baseSidebarItemConfigs: Array<Omit<SidebarItem, 'label'> & { labelKey: TranslationKey }> = [
   { id: 'home', icon: <HomeIcon />, labelKey: 'nav.home' },
+  { id: 'hex-annual', icon: <TrophyIcon />, labelKey: 'nav.hexAnnual' },
   { id: 'tools', icon: <GamepadIcon />, labelKey: 'nav.tools' },
   { id: 'rewards', icon: <GiftIcon />, labelKey: 'nav.rewards' },
   { id: 'beautify', icon: <PaletteIcon />, labelKey: 'nav.beautify' },
@@ -41,6 +43,8 @@ function PageContent({ pageId }: { pageId: string }) {
       return <UpdatePage />
     case 'home':
       return <HomePage />
+    case 'hex-annual':
+      return <HexAnnualPage />
     case 'tools':
       return <ToolsPage />
     case 'rewards':

@@ -464,6 +464,14 @@ export function getQueue(queueId: number): GameQueue | undefined {
   return queueMap.get(queueId)
 }
 
+/** 某个游戏模式（如 "KIWI" = 海克斯大乱斗）对应的全部队列 ID */
+export function getQueueIdsByGameMode(gameMode: string): number[] {
+  const mode = gameMode.toUpperCase()
+  return Array.from(queueMap.values())
+    .filter((queue) => queue.gameMode?.toUpperCase() === mode)
+    .map((queue) => queue.id)
+}
+
 /** 通过 mapId 获取地图名称，如 "召唤师峡谷"、"嚎哭深渊" */
 export function getMapName(mapId: number): string {
   return mapDataMap.get(mapId)?.name ?? `地图${mapId}`
