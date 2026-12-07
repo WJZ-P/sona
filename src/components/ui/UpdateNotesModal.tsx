@@ -26,7 +26,8 @@ export function UpdateNotesModal({
   const { t } = useI18n()
 
   return (
-    <Modal open={open} onClose={onClose} width={620} height={560}>
+    // 高度随内容变化：内容少时是紧凑的确认弹窗，内容多时只有更新列表区域滚动
+    <Modal open={open} onClose={onClose} width={520} height="auto">
       <div className="sona-update-notes-modal">
         <div className="sona-update-notes-header">
           <h2>{t(autoUpdated ? 'updateNotes.titleAuto' : 'updateNotes.title', { version: currentVersion })}</h2>

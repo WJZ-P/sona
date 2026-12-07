@@ -1,23 +1,23 @@
-/* 更新完成弹窗 */
+/* 更新完成弹窗：动态高度的确认弹窗 */
 .sona-update-notes-modal {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 0;
+  padding: 28px 28px 24px;
   color: #cdbe91;
 }
 
 .sona-update-notes-header {
-  flex: none;
-  padding: 4px 4px 12px;
-  border-bottom: 1px solid rgba(200, 170, 110, 0.25);
+  padding: 0 24px 16px;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.2);
+  text-align: center;
 }
 
 .sona-update-notes-header h2 {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   color: #f0e6d2;
   font-size: 18px;
   font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
 .sona-update-notes-header p {
@@ -27,17 +27,39 @@
 }
 
 .sona-update-notes-body {
-  flex: 1;
-  min-height: 0;
+  /* 内容多时只有这里滚动，弹窗整体高度不超过屏幕 */
+  max-height: min(360px, 55vh);
   overflow-y: auto;
-  padding: 12px 8px 4px 4px;
+  padding: 16px 6px 4px 2px;
   font-size: 12px;
   line-height: 1.7;
 }
 
+/* 细的暗金色滚动条，替换默认的白色滚动条 */
+.sona-update-notes-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sona-update-notes-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sona-update-notes-body::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgba(200, 170, 110, 0.3);
+}
+
+.sona-update-notes-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 170, 110, 0.55);
+}
+
+.sona-update-notes-body::-webkit-scrollbar-button {
+  display: none;
+}
+
 .sona-update-notes-version + .sona-update-notes-version {
   margin-top: 16px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px dashed rgba(200, 170, 110, 0.2);
 }
 
@@ -97,13 +119,18 @@
 }
 
 .sona-update-notes-empty {
+  margin: 8px 0;
   color: #a09b8c;
+  text-align: center;
 }
 
+/* 确认按钮：紧跟内容，居中 */
 .sona-update-notes-footer {
-  flex: none;
   display: flex;
-  justify-content: flex-end;
-  padding-top: 12px;
-  border-top: 1px solid rgba(200, 170, 110, 0.25);
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.sona-update-notes-footer .sona-btn {
+  min-width: 140px;
 }
