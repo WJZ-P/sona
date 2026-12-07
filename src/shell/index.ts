@@ -27,7 +27,17 @@ declare function __sonaLoadBundledCore(): SonaCoreModule
 
 const BUNDLED_VERSION = __PLUGIN_VERSION__
 const CDN_BASE = 'https://cdn.jsdelivr.net/gh/WJZ-P/sona'
-const MANIFEST_URL = `${CDN_BASE}@main/core-manifest.json`
+/**
+ * 首选：先通过 GitHub API 拿到最新 Release 的 tag，再拉该 tag 下的清单。
+ * 每个版本都是新的 URL，不会被 jsDelivr 的缓存影响。
+ */
+const GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/WJZ-P/sona/releases/latest'
+const getTagManifestUrl = (tag: string) => `${CDN_BASE}@${tag}/core-manifest.json`
+/**
+ * 兜底：main 分支上的清单。jsDelivr 会缓存「main 指向哪个提交」（最多约 12 小时，purge 刷不掉），
+ * 两次发版间隔较短时可能拿到旧版本，所以只在 GitHub API 不可用时使用。
+ */
+const MAIN_MANIFEST_URL = `${CDN_BASE}@main/core-manifest.json`
 const getCoreUrl = (version: string) => `${CDN_BASE}@v${version}/core.js`
 
 const SAVED_CORE_KEY = 'sona-shell:core'
@@ -57,6 +67,8 @@ interface BootRecord {
 }
 
 let core: SonaCoreModule | null = null
+/** 最近一次检查更新时清单的来源，供调试入口查看 */
+let lastManifestSource: 'github-release' | 'jsdelivr-main' | null = null
 let runningVersion = BUNDLED_VERSION
 let runningSource: CoreSource = 'bundled'
 
@@ -129,6 +141,7 @@ const shellDebugApi = {
       blocked: getBlockedVersions(),
       dynamicUpdateEnabled: isDynamicUpdateEnabled(),
       manualUpdateRequired: DataStore.get<string>(MANUAL_UPDATE_REQUIRED_STORE_KEY) ?? null,
+      lastManifestSource,
     }
   },
   checkForUpdate: checkForCoreUpdate,
@@ -290,8 +303,40 @@ async function checkForCoreUpdate(): Promise<UpdateCheckResult> {
 }
 
 async function fetchManifest(): Promise<CoreManifest> {
-  // main 分支的清单在发版后会 purge jsDelivr；本地必须绕过浏览器 HTTP 缓存。
-  const resp = await fetchWithTimeout(MANIFEST_URL, { cache: 'no-store' }, MANIFEST_TIMEOUT_MS)
+  try {
+    const tag = await fetchLatestReleaseTag()
+    const manifest = await fetchManifestFrom(getTagManifestUrl(tag))
+    if (compareVersion(manifest.version, tag) !== 0) {
+      throw new Error(`${tag} 下的清单版本是 ${manifest.version}，与 tag 不一致`)
+    }
+    lastManifestSource = 'github-release'
+    return manifest
+  } catch (error) {
+    // GitHub API 在部分网络环境下不稳定，或者匿名请求超出频率限制（每小时 60 次）
+    console.warn('%s 通过 GitHub Release 获取最新版本失败，改用 main 分支清单:', LOG_PREFIX, error)
+    const manifest = await fetchManifestFrom(MAIN_MANIFEST_URL)
+    lastManifestSource = 'jsdelivr-main'
+    return manifest
+  }
+}
+
+async function fetchLatestReleaseTag(): Promise<string> {
+  const resp = await fetchWithTimeout(
+    GITHUB_LATEST_RELEASE_API,
+    { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } },
+    MANIFEST_TIMEOUT_MS,
+  )
+  if (!resp.ok) throw new Error(`GitHub API HTTP ${resp.status}`)
+
+  const release = await resp.json() as { tag_name?: unknown }
+  const tag = typeof release.tag_name === 'string' ? release.tag_name : ''
+  if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error(`无法识别的 tag：${tag || '(空)'}`)
+  return tag
+}
+
+async function fetchManifestFrom(url: string): Promise<CoreManifest> {
+  // 绕过浏览器 HTTP 缓存，main 分支的清单尤其需要
+  const resp = await fetchWithTimeout(url, { cache: 'no-store' }, MANIFEST_TIMEOUT_MS)
   if (!resp.ok) throw new Error(`获取版本清单失败：HTTP ${resp.status}`)
 
   const manifest = await resp.json() as Partial<CoreManifest>
