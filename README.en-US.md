@@ -170,7 +170,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🎁 | **Battle Pass Rewards** | Review pending choice rewards and claim only the items you select, or claim everything in one click. |
 | 🪟 | **Window Effects** | Blur-behind, acrylic, unified, mica (Win11), and transparent window effects. |
 | ✨ | **Global Particles** | Adds star-like particles to the client background. |
-| 🏆 | **2026 Mayhem Recap** | Generates your yearly ARAM Mayhem report from the panel sidebar: persona, yearly totals, monthly activity, signature champions, favorite augments, highlight games, late-night games, and duo partners. |
+| 🏆 | **2026 Year in Review** | Generates a yearly report from the panel sidebar, switchable between All modes, Summoner's Rift and ARAM Mayhem: persona, yearly totals, monthly activity, signature champions, highlight games, late-night games, and duo partners, plus mode breakdown (All), positions, CS and vision (Rift), and Hex score and augments (Mayhem). |
 | 🔔 | **Auto Update** | Checks for a new version in the background after startup and downloads it automatically; restart the client with Ctrl+Enter to apply. Broken versions roll back automatically. Can be turned off in Settings. |
 | 🔧 | **Debug Panel** | LCU, chat, replay, builds, status-payload inspection, and mock game-analysis tools for advanced users. |
 
@@ -379,7 +379,7 @@ sona/
 │   │   ├── aramgg-api.ts              # ARAM.GG ARAM Mayhem data
 │   │   ├── player-strength-score.ts   # Scoring for Deadweight Detector / game analysis
 │   │   ├── hex-mayhem-score.ts        # ARAM Mayhem Hex score
-│   │   ├── hex-mayhem-annual.ts       # Data fetching and stats for the yearly Mayhem recap
+│   │   ├── annual-report.ts           # Data fetching and stats for the yearly reports (All / Rift / Mayhem)
 │   │   ├── champ-select-puuid.ts      # PUUID recovery in anonymous champ select
 │   │   ├── image-hosting-service.ts   # Image hosting for custom avatars
 │   │   ├── update-checker.ts          # Release update checker
