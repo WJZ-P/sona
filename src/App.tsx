@@ -9,7 +9,7 @@ import { BeautifyPage } from '@/components/pages/BeautifyPage'
 import { SettingsPage } from '@/components/pages/SettingsPage'
 import { AboutPage } from '@/components/pages/AboutPage'
 import { RewardsPage } from '@/components/pages/RewardsPage'
-import { HexAnnualPage } from '@/components/pages/HexAnnualPage'
+import { AnnualReportPage } from '@/components/pages/AnnualReportPage'
 import { DebugPage } from '@/components/pages/DebugPage'
 import { UpdatePage } from '@/components/pages/UpdatePage'
 import { HomeIcon, GamepadIcon, PaletteIcon, SettingsIcon, InfoIcon, BugIcon, ZapIcon, GiftIcon, TrophyIcon } from '@/components/ui/icons'
@@ -21,7 +21,7 @@ import type { TranslationKey } from '@/i18n'
 
 const baseSidebarItemConfigs: Array<Omit<SidebarItem, 'label'> & { labelKey: TranslationKey }> = [
   { id: 'home', icon: <HomeIcon />, labelKey: 'nav.home' },
-  { id: 'hex-annual', icon: <TrophyIcon />, labelKey: 'nav.hexAnnual' },
+  { id: 'annual', icon: <TrophyIcon />, labelKey: 'nav.annual' },
   { id: 'tools', icon: <GamepadIcon />, labelKey: 'nav.tools' },
   { id: 'rewards', icon: <GiftIcon />, labelKey: 'nav.rewards' },
   { id: 'beautify', icon: <PaletteIcon />, labelKey: 'nav.beautify' },
@@ -43,8 +43,8 @@ function PageContent({ pageId }: { pageId: string }) {
       return <UpdatePage />
     case 'home':
       return <HomePage />
-    case 'hex-annual':
-      return <HexAnnualPage />
+    case 'annual':
+      return <AnnualReportPage />
     case 'tools':
       return <ToolsPage />
     case 'rewards':

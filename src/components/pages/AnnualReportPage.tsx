@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
-import '@/styles/HexAnnualPage.css'
+import '@/styles/AnnualReportPage.css'
 import { SonaButton } from '@/components/ui/SonaButton'
 import { useI18n, type SonaLocale, type TranslationKey } from '@/i18n'
-import { getAugmentInfo, getChampIcon, getChampionById, getPuuid } from '@/lib/assets'
+import { getAugmentInfo, getChampIcon, getChampionById, getPuuid, getQueueName } from '@/lib/assets'
 import {
   HEX_MAYHEM_AVERAGE_SCORE,
-  loadHexMayhemAnnualReport,
+  loadAnnualReport,
   type AnnualAugmentStat,
   type AnnualChampionStat,
   type AnnualHighlightGame,
   type AnnualPersonaId,
+  type AnnualPosition,
+  type AnnualReport,
+  type AnnualReportKind,
   type AnnualReportProgress,
-  type HexMayhemAnnualReport,
-} from '@/lib/hex-mayhem-annual'
+} from '@/lib/annual-report'
 
 const ANNUAL_YEAR = 2026
 const HEX_SCORE_MIN = 1000
 const HEX_SCORE_MAX = 4000
+const KINDS: AnnualReportKind[] = ['all', 'rift', 'hex']
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string
 
@@ -24,26 +27,69 @@ type Phase =
   | { kind: 'intro' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; report: HexMayhemAnnualReport }
+  | { kind: 'ready'; report: AnnualReport }
 
-/** 本次客户端运行期间最近一次生成的报告：切到别的页面再回来时直接展示，不用重新点一次 */
-let lastReport: HexMayhemAnnualReport | null = null
+// ==================== 按口径区分的文案 ====================
 
-function getReusableReport(): HexMayhemAnnualReport | null {
-  if (!lastReport) return null
-  const puuid = getPuuid()
-  return !puuid || puuid === lastReport.puuid ? lastReport : null
+type SuffixOf<K> = K extends `annual.all.${infer S}` ? S : never
+/** 每个口径都有一份的文案后缀（以全年口径的 key 为准，三个口径的 key 结构一致） */
+type KindKeySuffix = SuffixOf<TranslationKey>
+
+function kindKey(kind: AnnualReportKind, suffix: KindKeySuffix): TranslationKey {
+  return `annual.${kind}.${suffix}` as TranslationKey
 }
 
-const PERSONA_KEYS: Record<AnnualPersonaId, { title: TranslationKey; desc: TranslationKey }> = {
-  'damage-dealer': { title: 'annual.persona.damageDealer.title', desc: 'annual.persona.damageDealer.desc' },
-  unkillable: { title: 'annual.persona.unkillable.title', desc: 'annual.persona.unkillable.desc' },
-  teamfighter: { title: 'annual.persona.teamfighter.title', desc: 'annual.persona.teamfighter.desc' },
-  healer: { title: 'annual.persona.healer.title', desc: 'annual.persona.healer.desc' },
-  grinder: { title: 'annual.persona.grinder.title', desc: 'annual.persona.grinder.desc' },
-  'night-owl': { title: 'annual.persona.nightOwl.title', desc: 'annual.persona.nightOwl.desc' },
-  'one-trick': { title: 'annual.persona.oneTrick.title', desc: 'annual.persona.oneTrick.desc' },
-  'all-rounder': { title: 'annual.persona.allRounder.title', desc: 'annual.persona.allRounder.desc' },
+const TAB_KEYS: Record<AnnualReportKind, TranslationKey> = {
+  all: 'annual.tab.all',
+  rift: 'annual.tab.rift',
+  hex: 'annual.tab.hex',
+}
+
+const PERSONA_SLUGS = {
+  'damage-dealer': 'damageDealer',
+  unkillable: 'unkillable',
+  teamfighter: 'teamfighter',
+  healer: 'healer',
+  visionary: 'visionary',
+  grinder: 'grinder',
+  'night-owl': 'nightOwl',
+  'one-trick': 'oneTrick',
+  'all-rounder': 'allRounder',
+} as const satisfies Record<AnnualPersonaId, string>
+
+const POSITION_KEYS: Record<AnnualPosition, TranslationKey> = {
+  TOP: 'annual.position.TOP',
+  JUNGLE: 'annual.position.JUNGLE',
+  MIDDLE: 'annual.position.MIDDLE',
+  BOTTOM: 'annual.position.BOTTOM',
+  UTILITY: 'annual.position.UTILITY',
+}
+
+// ==================== 页面级缓存 ====================
+
+/** 本次客户端运行期间各口径最近一次生成的报告：切换口径 / 切到别的页面再回来时直接展示 */
+const lastReports: Partial<Record<AnnualReportKind, AnnualReport>> = {}
+/** 记住上次停留的口径，默认「全年总结」 */
+let lastKind: AnnualReportKind = 'all'
+
+function getReusableReport(kind: AnnualReportKind): AnnualReport | null {
+  const report = lastReports[kind]
+  if (!report) return null
+  const puuid = getPuuid()
+  return !puuid || puuid === report.puuid ? report : null
+}
+
+/**
+ * 数据层拉过「全部战绩」之后，任何口径都能直接从缓存里汇总，几乎瞬间完成。
+ * 全年 / 峡谷报告存在就说明全部战绩已经拉过，此时切换口径不必再停在开场页等用户点按钮。
+ */
+function canGenerateInstantly(): boolean {
+  return Boolean(getReusableReport('all') || getReusableReport('rift'))
+}
+
+function getInitialPhase(kind: AnnualReportKind): Phase {
+  const report = getReusableReport(kind)
+  return report ? { kind: 'ready', report } : { kind: 'intro' }
 }
 
 const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -183,10 +229,12 @@ function ResultTag({ win, t }: { win: boolean; t: Translate }) {
 
 // ==================== 报告各分区 ====================
 
-function HeroCard({ report, t }: { report: HexMayhemAnnualReport; t: Translate }) {
-  const persona = PERSONA_KEYS[report.persona] ?? PERSONA_KEYS['all-rounder']
+function HeroCard({ report, t }: { report: AnnualReport; t: Translate }) {
+  const kind = report.kind
+  const personaSlug = PERSONA_SLUGS[report.persona] ?? PERSONA_SLUGS['all-rounder']
+  const games = Math.max(1, report.totalGames)
   const mainChampion = report.topChampions[0]
-  const avgScore = report.avgHexScore
+  const avgScore = kind === 'hex' ? report.avgHexScore : null
   const scorePosition = avgScore == null
     ? 0
     : Math.min(1, Math.max(0, (avgScore - HEX_SCORE_MIN) / (HEX_SCORE_MAX - HEX_SCORE_MIN)))
@@ -208,10 +256,10 @@ function HeroCard({ report, t }: { report: HexMayhemAnnualReport; t: Translate }
       <div className="sona-annual-hero-shade" />
 
       <div className="sona-annual-hero-body">
-        <div className="sona-annual-hero-eyebrow">{t('annual.hero.eyebrow', { year: report.year })}</div>
+        <div className="sona-annual-hero-eyebrow">{t(kindKey(kind, 'hero.eyebrow'), { year: report.year })}</div>
         <div className="sona-annual-hero-label">{t('annual.hero.personaLabel')}</div>
-        <h2 className="sona-annual-hero-title">{t(persona.title)}</h2>
-        <p className="sona-annual-hero-desc">{t(persona.desc)}</p>
+        <h2 className="sona-annual-hero-title">{t(kindKey(kind, `persona.${personaSlug}.title`))}</h2>
+        <p className="sona-annual-hero-desc">{t(kindKey(kind, `persona.${personaSlug}.desc`))}</p>
       </div>
 
       <div className="sona-annual-core">
@@ -219,14 +267,14 @@ function HeroCard({ report, t }: { report: HexMayhemAnnualReport; t: Translate }
           <span className="sona-annual-core-value">
             <CountUp value={report.totalGames} format={formatInt} />
           </span>
-          <span className="sona-annual-core-label">{t('annual.core.games')}</span>
+          <span className="sona-annual-core-label">{t(kindKey(kind, 'core.games'))}</span>
           <span className="sona-annual-core-sub">{t('annual.core.gamesSub', { wins: formatInt(report.wins), losses: formatInt(report.losses) })}</span>
         </div>
         <div className="sona-annual-core-item">
           <span className="sona-annual-core-value">
             <CountUp value={hours} format={(value) => (hours >= 100 ? formatInt(value) : value.toFixed(1))} />
           </span>
-          <span className="sona-annual-core-label">{t('annual.core.hours')}</span>
+          <span className="sona-annual-core-label">{t(kindKey(kind, 'core.hours'))}</span>
           <span className="sona-annual-core-sub">{t('annual.core.hoursSub', { days: trimDecimal(hours / 24, 1) })}</span>
         </div>
         <div className="sona-annual-core-item">
@@ -234,19 +282,48 @@ function HeroCard({ report, t }: { report: HexMayhemAnnualReport; t: Translate }
             <CountUp value={safe(report.winRate) * 100} format={(value) => `${value.toFixed(1)}%`} />
           </span>
           <span className="sona-annual-core-label">{t('annual.core.winRate')}</span>
-          <span className="sona-annual-core-sub">{t('annual.core.kdaSub', { kda: trimDecimal(safe(report.kda), 2) })}</span>
-        </div>
-        <div className="sona-annual-core-item sona-annual-core-item--hex">
-          <span className="sona-annual-core-value">
-            {avgScore == null ? '—' : <CountUp value={avgScore} format={formatInt} />}
-          </span>
-          <span className="sona-annual-core-label">{t('annual.core.hexScore')}</span>
           <span className="sona-annual-core-sub">
-            {report.bestHexScore == null
-              ? t('annual.core.hexScoreNone')
-              : t('annual.core.hexScoreBest', { score: formatInt(report.bestHexScore) })}
+            {kind === 'all'
+              ? t('annual.core.rankedSub', { games: formatInt(report.rankedGames) })
+              : t('annual.core.kdaSub', { kda: trimDecimal(safe(report.kda), 2) })}
           </span>
         </div>
+        {/* 第四格按口径换：海斗 = 平均战力，峡谷 = 分均补刀，全年 = KDA */}
+        {kind === 'hex' ? (
+          <div className="sona-annual-core-item sona-annual-core-item--hex">
+            <span className="sona-annual-core-value">
+              {avgScore == null ? '—' : <CountUp value={avgScore} format={formatInt} />}
+            </span>
+            <span className="sona-annual-core-label">{t('annual.core.hexScore')}</span>
+            <span className="sona-annual-core-sub">
+              {report.bestHexScore == null
+                ? t('annual.core.hexScoreNone')
+                : t('annual.core.hexScoreBest', { score: formatInt(report.bestHexScore) })}
+            </span>
+          </div>
+        ) : kind === 'rift' ? (
+          <div className="sona-annual-core-item sona-annual-core-item--hex">
+            <span className="sona-annual-core-value">
+              <CountUp value={safe(report.avgCsPerMinute)} format={(value) => value.toFixed(1)} />
+            </span>
+            <span className="sona-annual-core-label">{t('annual.core.csPerMinute')}</span>
+            <span className="sona-annual-core-sub">{t('annual.core.rankedSub', { games: formatInt(report.rankedGames) })}</span>
+          </div>
+        ) : (
+          <div className="sona-annual-core-item sona-annual-core-item--hex">
+            <span className="sona-annual-core-value">
+              <CountUp value={safe(report.kda)} format={(value) => value.toFixed(2)} />
+            </span>
+            <span className="sona-annual-core-label">{t('annual.core.kda')}</span>
+            <span className="sona-annual-core-sub">
+              {t('annual.core.kdaAvgSub', {
+                kills: trimDecimal(safe(report.totalKills) / games, 1),
+                deaths: trimDecimal(safe(report.totalDeaths) / games, 1),
+                assists: trimDecimal(safe(report.totalAssists) / games, 1),
+              })}
+            </span>
+          </div>
+        )}
       </div>
 
       {avgScore != null ? (
@@ -259,14 +336,14 @@ function HeroCard({ report, t }: { report: HexMayhemAnnualReport; t: Translate }
           <div className="sona-annual-gauge-scale">
             <span>{HEX_SCORE_MIN}</span>
             <span className="sona-annual-gauge-scale-mid" style={{ left: `${averagePosition * 100}%` }}>
-              {t('annual.hex.average', { score: HEX_MAYHEM_AVERAGE_SCORE })}
+              {t('annual.gauge.average', { score: HEX_MAYHEM_AVERAGE_SCORE })}
             </span>
             <span>{HEX_SCORE_MAX}</span>
           </div>
           <div className="sona-annual-gauge-text">
             {scoreDiff >= 0
-              ? t('annual.hex.above', { diff: formatInt(scoreDiff) })
-              : t('annual.hex.below', { diff: formatInt(-scoreDiff) })}
+              ? t('annual.gauge.above', { diff: formatInt(scoreDiff) })
+              : t('annual.gauge.below', { diff: formatInt(-scoreDiff) })}
           </div>
         </div>
       ) : null}
@@ -274,7 +351,7 @@ function HeroCard({ report, t }: { report: HexMayhemAnnualReport; t: Translate }
   )
 }
 
-function TotalsSection({ report, t, locale }: { report: HexMayhemAnnualReport; t: Translate; locale: SonaLocale }) {
+function TotalsSection({ report, t, locale }: { report: AnnualReport; t: Translate; locale: SonaLocale }) {
   const games = Math.max(1, report.totalGames)
   const items: Array<{ label: string; value: string; sub: string }> = [
     {
@@ -312,10 +389,25 @@ function TotalsSection({ report, t, locale }: { report: HexMayhemAnnualReport; t
       sub: t('annual.totals.perGame', { value: trimDecimal(report.totalDeaths / games, 1) }),
     },
   ]
+  // 补刀与视野只在峡谷口径里有意义（大乱斗类模式会把数字带偏）
+  if (report.kind === 'rift') {
+    items.push(
+      {
+        label: t('annual.totals.cs'),
+        value: formatBig(report.totalCs, locale),
+        sub: t('annual.totals.csSub', { value: trimDecimal(safe(report.avgCsPerMinute), 1) }),
+      },
+      {
+        label: t('annual.totals.vision'),
+        value: trimDecimal(safe(report.avgVisionScore), 1),
+        sub: t('annual.totals.visionSub'),
+      },
+    )
+  }
 
   return (
     <Section title={t('annual.section.totals')} hint={t('annual.section.totalsHint')} delay={80}>
-      <div className="sona-annual-tiles sona-annual-tiles--3">
+      <div className={`sona-annual-tiles sona-annual-tiles--${items.length % 4 === 0 ? 4 : 3}`}>
         {items.map((item) => (
           <div className="sona-annual-tile" key={item.label}>
             <span className="sona-annual-tile-label">{item.label}</span>
@@ -328,12 +420,14 @@ function TotalsSection({ report, t, locale }: { report: HexMayhemAnnualReport; t
   )
 }
 
-function MonthlySection({ report, t, locale }: { report: HexMayhemAnnualReport; t: Translate; locale: SonaLocale }) {
+function MonthlySection({ report, t, locale }: { report: AnnualReport; t: Translate; locale: SonaLocale }) {
   const months = report.monthly
   if (months.length === 0) return null
   const maxGames = Math.max(1, ...months.map((month) => safe(month.games)))
   const peak = months.reduce((best, month) => (month.games > best.games ? month : best), months[0])
   const monthLabel = (month: number) => (locale === 'zh-CN' ? `${month}月` : EN_MONTHS[month - 1] ?? String(month))
+  // 月均海斗战力只有海斗口径才有
+  const showScore = report.kind === 'hex' && months.some((month) => month.avgHexScore != null)
 
   return (
     <Section
@@ -349,7 +443,7 @@ function MonthlySection({ report, t, locale }: { report: HexMayhemAnnualReport; 
             const height = games > 0 ? Math.max(4, (games / maxGames) * 100) : 0
             const score = month.avgHexScore
             const tooltip = games > 0
-              ? t('annual.monthly.tooltip', {
+              ? t(showScore ? 'annual.monthly.tooltipScore' : 'annual.monthly.tooltip', {
                 month: monthLabel(month.month),
                 games: formatInt(games),
                 winRate: formatPercent(winRate),
@@ -373,11 +467,13 @@ function MonthlySection({ report, t, locale }: { report: HexMayhemAnnualReport; 
                   )}
                 </div>
                 <span className="sona-annual-chart-month">{monthLabel(month.month)}</span>
-                <span
-                  className={`sona-annual-chart-score${score != null && score >= HEX_MAYHEM_AVERAGE_SCORE ? ' sona-annual-chart-score--high' : ''}`}
-                >
-                  {score == null ? '·' : formatInt(score)}
-                </span>
+                {showScore ? (
+                  <span
+                    className={`sona-annual-chart-score${score != null && score >= HEX_MAYHEM_AVERAGE_SCORE ? ' sona-annual-chart-score--high' : ''}`}
+                  >
+                    {score == null ? '·' : formatInt(score)}
+                  </span>
+                ) : null}
               </div>
             )
           })}
@@ -385,10 +481,88 @@ function MonthlySection({ report, t, locale }: { report: HexMayhemAnnualReport; 
         <div className="sona-annual-legend">
           <span><i className="sona-annual-legend-swatch sona-annual-legend-swatch--win" />{t('annual.monthly.legendWin')}</span>
           <span><i className="sona-annual-legend-swatch sona-annual-legend-swatch--loss" />{t('annual.monthly.legendLoss')}</span>
-          <span><i className="sona-annual-legend-swatch sona-annual-legend-swatch--score" />{t('annual.monthly.legendScore')}</span>
+          {showScore ? (
+            <span><i className="sona-annual-legend-swatch sona-annual-legend-swatch--score" />{t('annual.monthly.legendScore')}</span>
+          ) : null}
         </div>
       </div>
     </Section>
+  )
+}
+
+/** 横条分布：全年口径的「模式分布」和峡谷口径的「位置分布」共用 */
+function DistributionSection({ title, hint, rows, total, t, delay }: {
+  title: string
+  hint?: string
+  rows: Array<{ key: string; name: string; games: number; winRate: number }>
+  total: number
+  t: Translate
+  delay: number
+}) {
+  if (rows.length === 0) return null
+  const maxGames = Math.max(1, ...rows.map((row) => safe(row.games)))
+  const totalGames = Math.max(1, safe(total))
+
+  return (
+    <Section title={title} hint={hint} delay={delay}>
+      <div className="sona-annual-card sona-annual-dist">
+        {rows.map((row, index) => (
+          <div className={`sona-annual-dist-row${index === 0 ? ' sona-annual-dist-row--top' : ''}`} key={row.key}>
+            <span className="sona-annual-dist-name" title={row.name}>{row.name}</span>
+            <div className="sona-annual-dist-track">
+              {/* 条长 = 相对最多的一项，金色段 = 胜场占比 */}
+              <div className="sona-annual-dist-bar" style={{ width: `${Math.max(2, (safe(row.games) / maxGames) * 100)}%` }}>
+                <div className="sona-annual-dist-bar-win" style={{ width: `${Math.min(1, Math.max(0, safe(row.winRate))) * 100}%` }} />
+              </div>
+            </div>
+            <span className="sona-annual-dist-meta">
+              {t('annual.dist.meta', { games: formatInt(row.games), share: formatPercent(safe(row.games) / totalGames) })}
+            </span>
+            <span className="sona-annual-dist-rate">{t('annual.dist.winRate', { winRate: formatPercent(row.winRate) })}</span>
+          </div>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+function QueuesSection({ report, t }: { report: AnnualReport; t: Translate }) {
+  if (report.kind !== 'all') return null
+  return (
+    <DistributionSection
+      title={t('annual.section.queues')}
+      hint={t('annual.section.queuesHint', { count: report.queues.length })}
+      rows={report.queues.map((queue) => ({
+        key: String(queue.queueId),
+        name: getQueueName(queue.queueId) || queue.gameMode || String(queue.queueId),
+        games: queue.games,
+        winRate: queue.winRate,
+      }))}
+      total={report.totalGames}
+      t={t}
+      delay={110}
+    />
+  )
+}
+
+function PositionsSection({ report, t }: { report: AnnualReport; t: Translate }) {
+  if (report.kind !== 'rift' || report.positions.length === 0) return null
+  const positionName = (position: AnnualPosition) => (POSITION_KEYS[position] ? t(POSITION_KEYS[position]) : position)
+  return (
+    <DistributionSection
+      title={t('annual.section.positions')}
+      hint={t('annual.section.positionsHint', { position: positionName(report.positions[0].position) })}
+      rows={report.positions.map((item) => ({
+        key: item.position,
+        name: positionName(item.position),
+        games: item.games,
+        winRate: item.winRate,
+      }))}
+      // 占比按「识别出位置的对局」算，个别对局没有位置信息
+      total={report.positions.reduce((sum, item) => sum + safe(item.games), 0)}
+      t={t}
+      delay={110}
+    />
   )
 }
 
@@ -404,7 +578,7 @@ function ChampionMeta({ champion, t }: { champion: AnnualChampionStat; t: Transl
   )
 }
 
-function ChampionsSection({ report, t }: { report: HexMayhemAnnualReport; t: Translate }) {
+function ChampionsSection({ report, t }: { report: AnnualReport; t: Translate }) {
   const [first, ...others] = report.topChampions
   if (!first) return null
   const runnersUp = others.slice(0, 4)
@@ -497,7 +671,7 @@ function getAugmentName(augment: AnnualAugmentStat, t: Translate): string {
   return getAugmentInfo(augment.augmentId)?.name || t('annual.augments.unknown', { id: augment.augmentId })
 }
 
-function AugmentsSection({ report, t }: { report: HexMayhemAnnualReport; t: Translate }) {
+function AugmentsSection({ report, t }: { report: AnnualReport; t: Translate }) {
   if (report.topAugments.length === 0) return null
   const best = report.bestWinRateAugment
 
@@ -538,7 +712,7 @@ function AugmentsSection({ report, t }: { report: HexMayhemAnnualReport; t: Tran
   )
 }
 
-function HighlightsSection({ report, t, locale }: { report: HexMayhemAnnualReport; t: Translate; locale: SonaLocale }) {
+function HighlightsSection({ report, t, locale }: { report: AnnualReport; t: Translate; locale: SonaLocale }) {
   const { highlights } = report
   const cards: Array<{ key: string; label: string; game: AnnualHighlightGame | null; value: string; unit: string }> = [
     {
@@ -583,13 +757,29 @@ function HighlightsSection({ report, t, locale }: { report: HexMayhemAnnualRepor
       value: formatInt(highlights.bestHexScore?.hexScore),
       unit: t('annual.highlight.unitHexScore'),
     },
+    {
+      key: 'cs',
+      label: t('annual.highlight.mostCs'),
+      game: highlights.mostCs,
+      value: formatInt(highlights.mostCs?.cs),
+      unit: t('annual.highlight.unitCs'),
+    },
+    {
+      key: 'vision',
+      label: t('annual.highlight.mostVision'),
+      game: highlights.mostVision,
+      value: formatInt(highlights.mostVision?.visionScore),
+      unit: t('annual.highlight.unitVision'),
+    },
   ]
+  // 各口径专属的卡（海斗战力 / 补刀 / 视野）在其他口径下为 null，直接滤掉
   const visible = cards.filter((card): card is typeof card & { game: AnnualHighlightGame } => card.game != null)
   if (visible.length === 0) return null
 
   return (
     <Section title={t('annual.section.highlights')} hint={t('annual.section.highlightsHint')} delay={320}>
-      <div className="sona-annual-highlights">
+      {/* 三列排不满时，最后一行的 1 / 2 张卡拉宽补齐 */}
+      <div className={`sona-annual-highlights sona-annual-highlights--rem${visible.length % 3}`}>
         {visible.map((card) => (
           <div className={`sona-annual-highlight sona-annual-highlight--${card.key}`} key={card.key}>
             <div className="sona-annual-highlight-head">
@@ -617,7 +807,7 @@ function HighlightsSection({ report, t, locale }: { report: HexMayhemAnnualRepor
   )
 }
 
-function FunSection({ report, t, locale }: { report: HexMayhemAnnualReport; t: Translate; locale: SonaLocale }) {
+function FunSection({ report, t, locale }: { report: AnnualReport; t: Translate; locale: SonaLocale }) {
   const night = report.latestNightGame
   const tiles: Array<{ key: string; label: string; value: string; sub: string; accent?: boolean }> = []
 
@@ -655,13 +845,13 @@ function FunSection({ report, t, locale }: { report: HexMayhemAnnualReport; t: T
       key: 'win-streak',
       label: t('annual.fun.winStreak'),
       value: formatInt(report.longestWinStreak),
-      sub: t('annual.fun.winStreakSub'),
+      sub: t(kindKey(report.kind, 'fun.winStreakSub')),
     },
     {
       key: 'loss-streak',
       label: t('annual.fun.lossStreak'),
       value: formatInt(report.longestLossStreak),
-      sub: t('annual.fun.lossStreakSub'),
+      sub: t(kindKey(report.kind, 'fun.lossStreakSub')),
     },
     {
       key: 'penta',
@@ -684,7 +874,7 @@ function FunSection({ report, t, locale }: { report: HexMayhemAnnualReport; t: T
       key: 'unique',
       label: t('annual.fun.uniqueChampions'),
       value: formatInt(report.uniqueChampions),
-      sub: t('annual.fun.uniqueChampionsSub'),
+      sub: t(kindKey(report.kind, 'fun.uniqueChampionsSub')),
     },
   )
 
@@ -707,7 +897,7 @@ function FunSection({ report, t, locale }: { report: HexMayhemAnnualReport; t: T
             <span className="sona-annual-timeline-date">{formatDate(report.firstGameAt, locale)}</span>
           </div>
           <div className="sona-annual-timeline-line">
-            <span>{t('annual.fun.timelineSpan', { games: formatInt(report.totalGames) })}</span>
+            <span>{t(kindKey(report.kind, 'fun.timelineSpan'), { games: formatInt(report.totalGames) })}</span>
           </div>
           <div className="sona-annual-timeline-end sona-annual-timeline-end--last">
             <span className="sona-annual-timeline-label">{t('annual.fun.lastGame')}</span>
@@ -719,7 +909,7 @@ function FunSection({ report, t, locale }: { report: HexMayhemAnnualReport; t: T
   )
 }
 
-function TeammatesSection({ report, t }: { report: HexMayhemAnnualReport; t: Translate }) {
+function TeammatesSection({ report, t }: { report: AnnualReport; t: Translate }) {
   if (report.topTeammates.length === 0) return null
   const maxGames = Math.max(1, ...report.topTeammates.map((mate) => safe(mate.games)))
 
@@ -746,7 +936,7 @@ function TeammatesSection({ report, t }: { report: HexMayhemAnnualReport; t: Tra
 }
 
 function Report({ report, t, locale, onRegenerate }: {
-  report: HexMayhemAnnualReport
+  report: AnnualReport
   t: Translate
   locale: SonaLocale
   onRegenerate: () => void
@@ -757,6 +947,8 @@ function Report({ report, t, locale, onRegenerate }: {
   return (
     <div className="sona-annual-report">
       <HeroCard report={report} t={t} />
+      <QueuesSection report={report} t={t} />
+      <PositionsSection report={report} t={t} />
       <TotalsSection report={report} t={t} locale={locale} />
       <MonthlySection report={report} t={t} locale={locale} />
       <ChampionsSection report={report} t={t} />
@@ -767,7 +959,7 @@ function Report({ report, t, locale, onRegenerate }: {
 
       <footer className="sona-annual-footer">
         <div className="sona-annual-footer-text">
-          <span className="sona-annual-footer-sign">{t('annual.footer.sign', { year: report.year })}</span>
+          <span className="sona-annual-footer-sign">{t(kindKey(report.kind, 'footer.sign'), { year: report.year })}</span>
           <span>
             {Number.isNaN(generatedAt.getTime()) ? '' : t('annual.footer.generatedAt', { time: generatedText })}
             {t('annual.footer.note')}
@@ -781,14 +973,13 @@ function Report({ report, t, locale, onRegenerate }: {
 
 // ==================== 页面 ====================
 
-export function HexAnnualPage() {
+export function AnnualReportPage() {
   const { t, locale } = useI18n()
-  const [phase, setPhase] = useState<Phase>(() => {
-    const report = getReusableReport()
-    return report ? { kind: 'ready', report } : { kind: 'intro' }
-  })
+  const [kind, setKind] = useState<AnnualReportKind>(() => lastKind)
+  const [phase, setPhase] = useState<Phase>(() => getInitialPhase(lastKind))
   const [progress, setProgress] = useState<AnnualReportProgress | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   // 离开页面时中止还在进行的拉取
   useEffect(() => {
@@ -798,7 +989,7 @@ export function HexAnnualPage() {
     }
   }, [])
 
-  const generate = useCallback(async (force: boolean) => {
+  const generate = useCallback(async (target: AnnualReportKind, force: boolean) => {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -806,7 +997,7 @@ export function HexAnnualPage() {
     setPhase({ kind: 'loading' })
 
     try {
-      const report = await loadHexMayhemAnnualReport(ANNUAL_YEAR, {
+      const report = await loadAnnualReport(target, ANNUAL_YEAR, {
         force,
         signal: controller.signal,
         onProgress: (next) => {
@@ -814,7 +1005,13 @@ export function HexAnnualPage() {
         },
       })
       if (controller.signal.aborted) return
-      lastReport = report
+      if (force) {
+        // 数据层的 force 会清掉这一年所有口径的缓存，其他口径的旧报告也一并作废，下次切过去会用新数据重新汇总
+        for (const other of KINDS) {
+          if (other !== target) delete lastReports[other]
+        }
+      }
+      lastReports[target] = report
       setPhase({ kind: 'ready', report })
     } catch (error) {
       if (controller.signal.aborted) return
@@ -824,30 +1021,54 @@ export function HexAnnualPage() {
     }
   }, [])
 
+  const selectKind = useCallback((next: AnnualReportKind) => {
+    if (next === lastKind) return
+    // 加载中切换口径：先中止当前请求
+    abortRef.current?.abort()
+    abortRef.current = null
+    lastKind = next
+    setKind(next)
+    setProgress(null)
+    scrollRef.current?.scrollTo({ top: 0 })
+
+    const report = getReusableReport(next)
+    if (report) {
+      setPhase({ kind: 'ready', report })
+    } else if (canGenerateInstantly()) {
+      // 全部战绩已经在数据层缓存里，直接汇总，不用再经过开场页
+      void generate(next, false)
+    } else {
+      setPhase({ kind: 'intro' })
+    }
+  }, [generate])
+
   const cancel = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
     // 取消「重新生成」时回到上一份报告，否则回到开场
-    const report = getReusableReport()
-    setPhase(report ? { kind: 'ready', report } : { kind: 'intro' })
+    setPhase(getInitialPhase(lastKind))
   }, [])
+
+  const hasReport = phase.kind === 'ready' && phase.report.totalGames > 0
 
   let body: ReactNode
   if (phase.kind === 'intro') {
     body = (
-      <div className="sona-annual-stage">
+      <div className="sona-annual-stage" key={`intro-${kind}`}>
         <div className="sona-annual-emblem" aria-hidden="true">
           <span className="sona-annual-emblem-year">{ANNUAL_YEAR}</span>
         </div>
-        <h2 className="sona-annual-stage-title">{t('annual.intro.title', { year: ANNUAL_YEAR })}</h2>
-        <p className="sona-annual-stage-text">{t('annual.intro.text')}</p>
-        <SonaButton onClick={() => void generate(false)}>{t('annual.action.generate', { year: ANNUAL_YEAR })}</SonaButton>
-        <p className="sona-annual-stage-note">{t('annual.intro.note')}</p>
+        <h2 className="sona-annual-stage-title">{t(kindKey(kind, 'intro.title'), { year: ANNUAL_YEAR })}</h2>
+        <p className="sona-annual-stage-text">{t(kindKey(kind, 'intro.text'))}</p>
+        <SonaButton onClick={() => void generate(kind, false)}>
+          {t(kindKey(kind, 'action.generate'), { year: ANNUAL_YEAR })}
+        </SonaButton>
+        <p className="sona-annual-stage-note">{t(kindKey(kind, 'intro.note'))}</p>
       </div>
     )
   } else if (phase.kind === 'loading') {
     body = (
-      <div className="sona-annual-stage">
+      <div className="sona-annual-stage" key={`loading-${kind}`}>
         <div className="sona-annual-emblem sona-annual-emblem--loading" aria-hidden="true">
           <span className="sona-annual-emblem-year">{ANNUAL_YEAR}</span>
         </div>
@@ -861,7 +1082,7 @@ export function HexAnnualPage() {
             </div>
             <div className="sona-annual-progress-stat--hex">
               <strong>{formatInt(progress?.matchedGames)}</strong>
-              <span>{t('annual.loading.matched')}</span>
+              <span>{t(kindKey(kind, 'loading.matched'))}</span>
             </div>
             <div>
               <strong>{formatInt(progress?.pages)}</strong>
@@ -869,36 +1090,74 @@ export function HexAnnualPage() {
             </div>
           </div>
         </div>
-        <p className="sona-annual-stage-note">{t('annual.loading.note')}</p>
+        <p className="sona-annual-stage-note">{t(kindKey(kind, 'loading.note'))}</p>
         <SonaButton variant="secondary" onClick={cancel}>{t('common.cancel')}</SonaButton>
       </div>
     )
   } else if (phase.kind === 'error') {
     body = (
-      <div className="sona-annual-stage">
+      <div className="sona-annual-stage" key={`error-${kind}`}>
         <div className="sona-annual-emblem sona-annual-emblem--error" aria-hidden="true">
           <span className="sona-annual-emblem-year">!</span>
         </div>
         <h2 className="sona-annual-stage-title">{t('annual.error.title')}</h2>
         <p className="sona-annual-stage-text">{t('annual.error.text')}</p>
         {phase.message ? <pre className="sona-annual-error-detail">{phase.message}</pre> : null}
-        <SonaButton onClick={() => void generate(true)}>{t('annual.action.retry')}</SonaButton>
+        {/* 重试不带 force：已经拉到的其他口径缓存不必跟着作废 */}
+        <SonaButton onClick={() => void generate(kind, false)}>{t('annual.action.retry')}</SonaButton>
       </div>
     )
   } else if (phase.report.totalGames <= 0) {
     body = (
-      <div className="sona-annual-stage">
+      <div className="sona-annual-stage" key={`empty-${kind}`}>
         <div className="sona-annual-emblem sona-annual-emblem--empty" aria-hidden="true">
           <span className="sona-annual-emblem-year">0</span>
         </div>
-        <h2 className="sona-annual-stage-title">{t('annual.empty.title', { year: phase.report.year })}</h2>
-        <p className="sona-annual-stage-text">{t('annual.empty.text')}</p>
-        <SonaButton variant="secondary" onClick={() => void generate(true)}>{t('annual.action.regenerate')}</SonaButton>
+        <h2 className="sona-annual-stage-title">{t(kindKey(kind, 'empty.title'), { year: phase.report.year })}</h2>
+        <p className="sona-annual-stage-text">{t(kindKey(kind, 'empty.text'))}</p>
+        <SonaButton variant="secondary" onClick={() => void generate(kind, true)}>{t('annual.action.regenerate')}</SonaButton>
       </div>
     )
   } else {
-    body = <Report report={phase.report} t={t} locale={locale} onRegenerate={() => void generate(true)} />
+    // key 带上口径与生成时间：切换口径 / 重新生成后入场动画和数字滚动会重新播放
+    body = (
+      <Report
+        key={`${phase.report.kind}-${phase.report.generatedAt}`}
+        report={phase.report}
+        t={t}
+        locale={locale}
+        onRegenerate={() => void generate(kind, true)}
+      />
+    )
   }
 
-  return <div className="sona-annual">{body}</div>
+  return (
+    <div className="sona-annual" ref={scrollRef}>
+      {/* 口径切换栏：吸顶，滚动到报告中段也能直接切换 */}
+      <div className="sona-annual-bar">
+        <div className="sona-annual-tabs" role="tablist">
+          {KINDS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              role="tab"
+              aria-selected={item === kind}
+              className={`sona-annual-tab${item === kind ? ' sona-annual-tab--active' : ''}`}
+              onClick={() => selectKind(item)}
+            >
+              {t(TAB_KEYS[item])}
+            </button>
+          ))}
+        </div>
+        {hasReport ? (
+          <button type="button" className="sona-annual-bar-action" onClick={() => void generate(kind, true)}>
+            {t('annual.action.regenerate')}
+          </button>
+        ) : (
+          <span className="sona-annual-bar-year">{ANNUAL_YEAR}</span>
+        )}
+      </div>
+      {body}
+    </div>
+  )
 }

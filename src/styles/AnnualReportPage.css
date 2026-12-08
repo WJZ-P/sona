@@ -1,4 +1,4 @@
-/* Sona 2026 海斗总结 */
+/* Sona 2026 年度总结（全年 / 峡谷 / 海斗） */
 
 .sona-annual {
   --sona-annual-gold: #c8aa6e;
@@ -11,9 +11,11 @@
   --sona-annual-accent: #c8aa6e;
   --sona-annual-accent-rgb: 200, 170, 110;
 
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow-y: auto;
-  padding: 20px 24px 24px;
+  padding: 0 24px 24px;
   box-sizing: border-box;
   color: var(--sona-annual-muted);
   font-variant-numeric: tabular-nums;
@@ -33,15 +35,105 @@
 }
 .sona-annual::-webkit-scrollbar-thumb:hover { background: rgba(200, 170, 110, 0.35); }
 
+/* ==================== 口径切换栏（吸顶） ==================== */
+
+.sona-annual-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -24px 16px;
+  padding: 12px 24px 0;
+  /* 不透明底色：滚动时报告内容从下面穿过，不能透出来 */
+  background: #010a13;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.2);
+  box-shadow: 0 6px 14px rgba(1, 10, 19, 0.75);
+}
+
+.sona-annual-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.sona-annual-tab {
+  position: relative;
+  margin: 0 0 -1px;
+  padding: 8px 18px 9px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--sona-annual-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  outline: none;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.sona-annual-tab:hover { color: var(--sona-annual-gold-light); }
+
+.sona-annual-tab--active {
+  color: var(--sona-annual-gold-light);
+  background: linear-gradient(180deg, rgba(200, 170, 110, 0.16), rgba(200, 170, 110, 0.02));
+  border-color: rgba(200, 170, 110, 0.35);
+  cursor: default;
+}
+
+/* 选中项底部的金色高光线，盖住切换栏的底边 */
+.sona-annual-tab--active::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  left: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--sona-annual-gold-dark), var(--sona-annual-gold-light), var(--sona-annual-gold-dark));
+  box-shadow: 0 0 8px rgba(200, 170, 110, 0.6);
+}
+
+.sona-annual-bar-action {
+  margin-bottom: 6px;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--sona-annual-muted);
+  background: transparent;
+  border: 1px solid rgba(200, 170, 110, 0.2);
+  outline: none;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.sona-annual-bar-action:hover {
+  color: var(--sona-annual-gold-light);
+  border-color: var(--sona-annual-gold);
+}
+
+.sona-annual-bar-year {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 2px;
+  color: var(--sona-annual-gold-dark);
+}
+
 /* ==================== 开场 / 加载 / 错误 / 空状态 ==================== */
 
 .sona-annual-stage {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-height: 100%;
   padding: 12px 40px;
   text-align: center;
   animation: sona-annual-rise 0.5s ease both;
@@ -210,7 +302,77 @@
 .sona-annual-report {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: 22px;
+}
+
+/* ---- 横条分布（模式分布 / 位置分布） ---- */
+
+.sona-annual-dist {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 16px;
+}
+
+.sona-annual-dist-row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 132px 84px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.08);
+}
+
+.sona-annual-dist-row:last-child { border-bottom: none; }
+
+.sona-annual-dist-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: #cdc6b4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sona-annual-dist-row--top .sona-annual-dist-name { color: var(--sona-annual-gold-light); }
+
+.sona-annual-dist-track {
+  height: 8px;
+  background: rgba(160, 155, 140, 0.1);
+}
+
+/* 整条 = 局数（负场底色），金色段 = 胜场，与月度柱状图同一套语义 */
+.sona-annual-dist-bar {
+  height: 100%;
+  border: 1px solid rgba(200, 170, 110, 0.3);
+  background: rgba(120, 90, 40, 0.22);
+  transform-origin: left center;
+  animation: sona-annual-grow-x 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sona-annual-dist-bar-win {
+  height: 100%;
+  background: linear-gradient(90deg, var(--sona-annual-gold-dark), var(--sona-annual-gold));
+}
+
+.sona-annual-dist-row--top .sona-annual-dist-bar {
+  border-color: var(--sona-annual-gold-light);
+  box-shadow: 0 0 10px rgba(200, 170, 110, 0.3);
+}
+
+.sona-annual-dist-meta {
+  font-size: 12px;
+  color: var(--sona-annual-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sona-annual-dist-rate {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sona-annual-gold);
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* ---- 人设大卡 ---- */
@@ -242,6 +404,7 @@
 .sona-annual-hero--unkillable { --sona-annual-accent: #7fb2e5; --sona-annual-accent-rgb: 127, 178, 229; }
 .sona-annual-hero--teamfighter { --sona-annual-accent: #e0b04a; --sona-annual-accent-rgb: 224, 176, 74; }
 .sona-annual-hero--healer { --sona-annual-accent: #5fd39a; --sona-annual-accent-rgb: 95, 211, 154; }
+.sona-annual-hero--visionary { --sona-annual-accent: #d4e157; --sona-annual-accent-rgb: 212, 225, 87; }
 .sona-annual-hero--grinder { --sona-annual-accent: #c8aa6e; --sona-annual-accent-rgb: 200, 170, 110; }
 .sona-annual-hero--night-owl { --sona-annual-accent: #9d8cf0; --sona-annual-accent-rgb: 157, 140, 240; }
 .sona-annual-hero--one-trick { --sona-annual-accent: #e56fa8; --sona-annual-accent-rgb: 229, 111, 168; }
@@ -949,11 +1112,19 @@
 
 /* ---- 高光时刻 ---- */
 
+/* 6 栏网格，每张卡占 2 栏 = 三列；最后一行排不满时把剩下的卡拉宽补齐 */
 .sona-annual-highlights {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
+
+.sona-annual-highlights > .sona-annual-highlight { grid-column: span 2; }
+/* 余 1 张（比如峡谷的 7 张）：最后 4 张改成两行各 2 张，排成 3 + 2 + 2，避免最后一张独占整行 */
+.sona-annual-highlights--rem1 > .sona-annual-highlight:nth-last-child(-n + 4) { grid-column: span 3; }
+/* 只有 1 张时占满整行 */
+.sona-annual-highlights--rem1 > .sona-annual-highlight:only-child { grid-column: 1 / -1; }
+.sona-annual-highlights--rem2 > .sona-annual-highlight:nth-last-child(-n + 2) { grid-column: span 3; }
 
 .sona-annual-highlight {
   --sona-annual-hl: 200, 170, 110;
@@ -982,6 +1153,8 @@
 .sona-annual-highlight--tank { --sona-annual-hl: 127, 178, 229; }
 .sona-annual-highlight--long { --sona-annual-hl: 157, 140, 240; }
 .sona-annual-highlight--score { --sona-annual-hl: 10, 200, 185; }
+.sona-annual-highlight--cs { --sona-annual-hl: 224, 176, 74; }
+.sona-annual-highlight--vision { --sona-annual-hl: 212, 225, 87; }
 
 .sona-annual-highlight-head {
   display: flex;
