@@ -1473,7 +1473,7 @@ const GAME_ANALYSIS_MOCK: NonNullable<GameAnalysisModalProps['mockData']> = {
     {
       puuid: 'mock-blue-1', summonerId: 1, summonerName: '暗夜猎手 #CN1', championId: 67, teamParticipantId: 1, selectedPosition: 'top',
       winRate: 75, wins: 30, total: 40, kdaNum: 5.2, avgK: 8.2, avgD: 4.1, avgA: 13.1,
-      rankText: '最强王者 单双', rankColor: '#f1c40f', rating: '战神', premadeGroup: 'A', isBroadcaster: false,
+      rankText: '最强王者 1426胜点 单双', rankColor: '#f1c40f', rating: '战神', premadeGroup: 'A', isBroadcaster: false,
       recentGames: [
         { championId: 67, win: true, kills: 12, deaths: 3, assists: 8 },
         { championId: 67, win: true, kills: 7, deaths: 5, assists: 11 },
@@ -1485,7 +1485,7 @@ const GAME_ANALYSIS_MOCK: NonNullable<GameAnalysisModalProps['mockData']> = {
     {
       puuid: 'mock-blue-2', summonerId: 2, summonerName: '疾风剑豪 #JP2', championId: 157, teamParticipantId: 1, selectedPosition: 'mid',
       winRate: 62, wins: 31, total: 50, kdaNum: 2.1, avgK: 9.5, avgD: 7.8, avgA: 6.9,
-      rankText: '傲世宗师 单双', rankColor: '#e74c3c', rating: '猛将', premadeGroup: 'A', isBroadcaster: false,
+      rankText: '傲世宗师 687胜点 单双', rankColor: '#e74c3c', rating: '猛将', premadeGroup: 'A', isBroadcaster: false,
       recentGames: [
         { championId: 157, win: false, kills: 11, deaths: 9, assists: 3 },
         { championId: 157, win: true, kills: 15, deaths: 5, assists: 4 },
@@ -1497,7 +1497,7 @@ const GAME_ANALYSIS_MOCK: NonNullable<GameAnalysisModalProps['mockData']> = {
     {
       puuid: 'mock-blue-3', summonerId: 3, summonerName: '光辉女郎 #KR3', championId: 99, teamParticipantId: 3, selectedPosition: 'jungle',
       winRate: 55, wins: 22, total: 40, kdaNum: 4.8, avgK: 5.1, avgD: 3.2, avgA: 10.3,
-      rankText: '超凡大师 单双', rankColor: '#9b59b6', rating: '神射', premadeGroup: null, isBroadcaster: false,
+      rankText: '超凡大师 356胜点 单双', rankColor: '#9b59b6', rating: '神射', premadeGroup: null, isBroadcaster: false,
       recentGames: [
         { championId: 99, win: true, kills: 4, deaths: 2, assists: 16 },
         { championId: 99, win: true, kills: 7, deaths: 3, assists: 12 },
@@ -1509,7 +1509,7 @@ const GAME_ANALYSIS_MOCK: NonNullable<GameAnalysisModalProps['mockData']> = {
     {
       puuid: 'mock-blue-4', summonerId: 4, summonerName: '盲僧 #SEA4', championId: 64, teamParticipantId: 4, selectedPosition: 'bot',
       winRate: 48, wins: 24, total: 50, kdaNum: 3.3, avgK: 7.3, avgD: 5.8, avgA: 11.8,
-      rankText: '璀璨钻石 II 单双', rankColor: '#3498db', rating: '先锋', premadeGroup: null, isBroadcaster: false,
+      rankText: '璀璨钻石 II 45胜点 单双', rankColor: '#3498db', rating: '先锋', premadeGroup: null, isBroadcaster: false,
       recentGames: [
         { championId: 64, win: true, kills: 8, deaths: 4, assists: 14 },
         { championId: 64, win: false, kills: 5, deaths: 7, assists: 9 },
@@ -1521,7 +1521,7 @@ const GAME_ANALYSIS_MOCK: NonNullable<GameAnalysisModalProps['mockData']> = {
     {
       puuid: 'mock-blue-5', summonerId: 5, summonerName: '锤石 #EU5', championId: 412, teamParticipantId: 5, selectedPosition: 'utility',
       winRate: 25, wins: 8, total: 32, kdaNum: 2.8, avgK: 2.1, avgD: 5.3, avgA: 12.8,
-      rankText: '流光翡翠 IV 灵活', rankColor: '#00d084', rating: '坚守', premadeGroup: null, isBroadcaster: false,
+      rankText: '流光翡翠 IV 12胜点 灵活', rankColor: '#00d084', rating: '坚守', premadeGroup: null, isBroadcaster: false,
       recentGames: [
         { championId: 412, win: false, kills: 1, deaths: 7, assists: 14 },
         { championId: 412, win: false, kills: 3, deaths: 4, assists: 18 },

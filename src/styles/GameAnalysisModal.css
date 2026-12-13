@@ -299,7 +299,7 @@
 /* ---- 玩家信息 (名称 + 段位) ---- */
 
 .sga-player-info {
-  width: 200px;
+  width: 224px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -362,6 +362,7 @@
 }
 
 .sga-player-rank {
+  max-width: 100%;
   font-size: 11px;
   font-weight: 500;
   overflow: hidden;

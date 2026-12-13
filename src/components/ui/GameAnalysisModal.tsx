@@ -303,26 +303,31 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
               const queues = r.queueMap as Record<string, Record<string, unknown>> | undefined
               if (queues) {
                 type QueueKey = 'RANKED_SOLO_5x5' | 'RANKED_FLEX_SR'
-                const candidates: { key: QueueKey; label: string; tier: string; division: string }[] = []
-                for (const [key, label] of [['RANKED_SOLO_5x5', t('rank.queue.RANKED_SOLO_5x5')], ['RANKED_FLEX_SR', t('rank.queue.RANKED_FLEX_SR')]] as [QueueKey, string][]) {
+                const candidates: { key: QueueKey; label: string; tier: string; division: string; leaguePoints: number | null }[] = []
+                // 面板一行要放下 段位 + 胜点 + 队列 + 评价，队列名用短写
+                for (const [key, label] of [['RANKED_SOLO_5x5', t('rank.queueShort.RANKED_SOLO_5x5')], ['RANKED_FLEX_SR', t('rank.queueShort.RANKED_FLEX_SR')]] as [QueueKey, string][]) {
                   const q = queues[key]
                   if (!q) continue
                   const tier = (q.tier as string) ?? ''
                   const division = (q.division as string) ?? ''
+                  const leaguePoints = typeof q.leaguePoints === 'number' ? q.leaguePoints : null
                   if (tier && tier !== 'UNRANKED') {
-                    candidates.push({ key, label, tier, division })
+                    candidates.push({ key, label, tier, division, leaguePoints })
                   }
                 }
                 if (candidates.length > 0) {
-                  // 择最高段位
+                  // 择最高段位；段位和小段都相同时保持单双在前，不按胜点比较
                   candidates.sort((a, b) => {
                     const ta = TIER_ORDER.indexOf(a.tier)
                     const tb = TIER_ORDER.indexOf(b.tier)
                     if (ta !== tb) return tb - ta
-                    return (DIV_ORDER[a.division] ?? 0) - (DIV_ORDER[b.division] ?? 0)
+                    return (DIV_ORDER[b.division] ?? 0) - (DIV_ORDER[a.division] ?? 0)
                   })
                   const best = candidates[0]
-                  rankText = t(`rank.${best.tier}` as Parameters<typeof t>[0]) + (best.division && best.division !== 'NA' ? ` ${best.division}` : '') + ` ${best.label}`
+                  rankText = t(`rank.${best.tier}` as Parameters<typeof t>[0])
+                    + (best.division && best.division !== 'NA' ? ` ${best.division}` : '')
+                    + (best.leaguePoints != null ? ` ${t('rank.leaguePoints', { lp: best.leaguePoints })}` : '')
+                    + ` ${best.label}`
                   rankColor = RANK_COLORS[best.tier] ?? RANK_COLORS.UNRANKED
                 }
               }
