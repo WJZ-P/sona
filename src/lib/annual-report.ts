@@ -262,6 +262,8 @@ const KIND_FILTERS: Record<AnnualReportKind, (game: SgpGameSummaryLol) => boolea
 // ==================== 拉取 ====================
 
 const PAGE_SIZE = 100
+/** 确认单页能返回满 PAGE_SIZE 条之后，每批并发请求的页数 */
+const PAGE_CONCURRENCY = 3
 /** 安全上限：防止接口异常时无限翻页。全部战绩最多 8000 局，单个队列最多 4000 局 */
 const MAX_PAGES_ALL = 80
 const MAX_PAGES_PER_QUEUE = 40
@@ -364,35 +366,58 @@ async function fetchYearGames(
 
   for (const tag of tags) {
     let startIndex = 0
-    for (let page = 0; page < maxPages; page++) {
+    let pagesFetched = 0
+    // 第一页先单独请求；确认接口单页能返回满 PAGE_SIZE 条之后，才按固定偏移并发请求后面的页
+    let parallel = false
+    let finished = false
+
+    while (!finished && pagesFetched < maxPages) {
       if (options.signal?.aborted) throw new DOMException('已取消', 'AbortError')
 
-      const resp = await lcu.getSgpMatchHistory(puuid, { startIndex, count: PAGE_SIZE, tag: tag || undefined })
+      const batchSize = parallel ? Math.min(PAGE_CONCURRENCY, maxPages - pagesFetched) : 1
+      const offsets = Array.from({ length: batchSize }, (_, i) => startIndex + i * PAGE_SIZE)
+      const responses = await Promise.all(
+        offsets.map((offset) => lcu.getSgpMatchHistory(puuid, { startIndex: offset, count: PAGE_SIZE, tag: tag || undefined })),
+      )
       // 请求进行中无法中断，回来后再检查一次，避免取消后仍然写入缓存
       if (options.signal?.aborted) throw new DOMException('已取消', 'AbortError')
-      const games = resp.games ?? []
-      progress.pages++
-      progress.scannedGames += games.length
 
-      let reachedOlderYear = false
-      for (const game of games) {
-        const startedAt = getGameStartedAt(game)
-        // 缺少时间戳的对局无法判断年份，跳过；不能当成更早的对局，否则会提前停止翻页
-        if (!startedAt) continue
-        if (startedAt < yearStart) {
-          reachedOlderYear = true
-          continue
+      // 按从新到旧的顺序处理这一批
+      for (let i = 0; i < responses.length; i++) {
+        const games = responses[i].games ?? []
+        pagesFetched++
+        progress.pages++
+        progress.scannedGames += games.length
+
+        let reachedOlderYear = false
+        for (const game of games) {
+          const startedAt = getGameStartedAt(game)
+          // 缺少时间戳的对局无法判断年份，跳过；不能当成更早的对局，否则会提前停止翻页
+          if (!startedAt) continue
+          if (startedAt < yearStart) {
+            reachedOlderYear = true
+            continue
+          }
+          if (startedAt >= yearEnd || !keep(game)) continue
+          if (!collected.has(game.json.gameId) && progressFilter(game)) progress.matchedGames++
+          collected.set(game.json.gameId, game)
         }
-        if (startedAt >= yearEnd || !keep(game)) continue
-        if (!collected.has(game.json.gameId) && progressFilter(game)) progress.matchedGames++
-        collected.set(game.json.gameId, game)
+        startIndex = offsets[i] + games.length
+
+        // 战绩按新到旧返回：已经翻到更早的年份，或者没有更多数据，就停止。
+        // 不用「不足一页」判断结束：接口单页上限可能小于 PAGE_SIZE，那样第一页之后就会误停。
+        if (reachedOlderYear || games.length === 0) {
+          finished = true
+          break
+        }
+        // 这一页没装满：同一批里按固定偏移取回的后续页会跳过一段对局，丢弃它们，从实际位置逐页继续
+        if (games.length < PAGE_SIZE) {
+          parallel = false
+          break
+        }
+        parallel = true
       }
       options.onProgress?.({ ...progress })
-
-      // 战绩按新到旧返回：已经翻到更早的年份，或者没有更多数据，就停止。
-      // 不用「不足一页」判断结束：接口单页上限可能小于 PAGE_SIZE，那样第一页之后就会误停。
-      if (reachedOlderYear || games.length === 0) break
-      startIndex += games.length
     }
   }
 

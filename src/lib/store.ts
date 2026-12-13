@@ -341,11 +341,17 @@ const DEFAULT_CONFIG: SonaConfig = {
 const KEY_PREFIX = 'sona:'
 
 type ConfigKey = keyof SonaConfig
+
+/** 配置落盘的合并周期 */
+const WRITE_DELAY_MS = 200
 type ChangeListener<K extends ConfigKey = ConfigKey> = (value: SonaConfig[K], key: K) => void
 
 class SonaStore {
   private listeners = new Map<ConfigKey, Set<ChangeListener>>()
   private cache: SonaConfig
+  /** 等待写盘的配置：同一个键在一个写盘周期内只保留最新值 */
+  private pendingWrites = new Map<ConfigKey, unknown>()
+  private flushTimer: number | null = null
 
   constructor() {
     // 启动时把所有配置加载到内存缓存中
@@ -354,6 +360,10 @@ class SonaStore {
       (loaded as Record<string, unknown>)[key] = this.readFromDisk(key)
     }
     this.cache = loaded
+
+    // 页面卸载（重载 / 关闭客户端）前把还没落盘的配置写掉
+    window.addEventListener('pagehide', () => this.flush())
+    window.addEventListener('beforeunload', () => this.flush())
   }
 
   /**
@@ -371,7 +381,7 @@ class SonaStore {
     if (old === value) return
 
     this.cache[key] = value
-    DataStore.set(`${KEY_PREFIX}${key}`, value)
+    this.scheduleWrite(key, value)
 
     // 触发变化监听
     const keyListeners = this.listeners.get(key)
@@ -441,7 +451,36 @@ class SonaStore {
     return result
   }
 
+  /** 立即把等待中的配置写入磁盘 */
+  flush() {
+    if (this.flushTimer != null) {
+      window.clearTimeout(this.flushTimer)
+      this.flushTimer = null
+    }
+    for (const [key, value] of this.pendingWrites) {
+      DataStore.set(`${KEY_PREFIX}${key}`, value)
+    }
+    this.pendingWrites.clear()
+  }
+
   // ---- 内部方法 ----
+
+  /**
+   * 合并写盘。
+   *
+   * DataStore 每次 set 都会同步重写整个文件；热更新把本体代码（约 1MB）也存在里面之后，
+   * 一次写入要占用主线程约 10ms。拖动滑块会每秒触发几十次 set，直接写盘会明显卡顿。
+   * 内存缓存和变化监听仍然立即生效，只有落盘被合并成每个周期一次。
+   */
+  private scheduleWrite(key: ConfigKey, value: unknown) {
+    this.pendingWrites.set(key, value)
+    if (this.flushTimer != null) return
+    this.flushTimer = window.setTimeout(() => {
+      this.flushTimer = null
+      this.flush()
+    }, WRITE_DELAY_MS)
+  }
+
 
   private readFromDisk<K extends ConfigKey>(key: K): SonaConfig[K] {
     const stored = DataStore.get<SonaConfig[K]>(`${KEY_PREFIX}${key}`)
