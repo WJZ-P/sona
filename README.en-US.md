@@ -89,7 +89,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🌟 | **Champion Select Assist** | Adds 5 win-rate particle tiers to teammate portraits, shows win rate and KDA, and opens match history on click. |
 | 🔒 | **Privacy / Anonymous Mode Support** | Keeps teammate analysis working when names are hidden, restores real names beside client aliases, and tracks player swaps. |
 | 🏷️ | **Champion Tier Badges** | Shows OP.GG tier badges on the champion grid, bench, and teammate portraits (ARAM Mayhem uses ARAM.GG data). The grid and teammate portraits have separate switches, both off by default. |
-| 📈 | **Game Analysis Popup** | Displays both teams' win rate, KDA, rank, and premade groups after entering game; a "Game Analysis" button in the in-game panel reopens it any time. |
+| 📈 | **Game Analysis Popup** | Displays both teams' win rate, KDA, rank with LP, and premade groups after entering game; a "Game Analysis" button in the in-game panel reopens it any time. |
 | 🚪 | **Champion Select Quit Button** | Adds a quick exit button to non-custom champion select so you can return to the lobby. |
 | 🔁 | **Auto Return to Lobby** | Returns to lobby after a game while keeping your premade, with "auto queue" or "return only" modes and retry logic. |
 | 🛡️ | **Balance Buff Tooltip** | Shows mode-specific balance modifiers on hover in ARAM (including ARAM Mayhem), URF, One for All, Nexus Blitz, Arena, and Ultimate Spellbook. Data is synced automatically every week. |
