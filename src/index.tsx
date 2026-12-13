@@ -124,6 +124,11 @@ function tryGuardContainer(): boolean {
   const runtime = getRuntime()
   if (runtime.container?.isConnected) return true
   if (runtime.container) {
+    // 宿主重建 DOM 时会在原位置留下一份同 id、无事件的 HTML 副本，不删掉的话
+    // getElementById 会先拿到它
+    document.querySelectorAll(`#${CONTAINER_ID}`).forEach((el) => {
+      if (el !== runtime.container) el.remove()
+    })
     appendContainer(runtime.container)
     logger.warn('Detected host DOM refresh; restored app container')
   }

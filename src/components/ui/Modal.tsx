@@ -1,9 +1,46 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import '@/styles/Modal.css'
 
 /** 退场动画 0.2s，略留余量后强制卸载，避免 animationend 不触发时卡死 */
 const CLOSE_ANIMATION_FALLBACK_MS = 400
+
+const OVERLAY_CLASS = 'sona-modal-overlay'
+
+/** 当前由 React 管理的弹窗遮罩节点 */
+const liveOverlays = new Set<HTMLElement>()
+
+/**
+ * 客户端宿主 DOM 重建后的自愈
+ *
+ * 客户端启动阶段（例如游戏进行中重开客户端）宿主会把 body 内容整体重建一遍，效果等同
+ * innerHTML 重新赋值：原节点被摘下，原位置换成一份外观相同、但没有任何事件监听、状态
+ * 冻结的 HTML 副本。弹窗看得见却点不动，React 卸载时还会因为原节点已不在 body 里抛出
+ * removeChild NotFoundError，副本就永远留在屏幕上。
+ *
+ * 这里删掉所有不受 React 管理的遮罩副本，再把真正的遮罩节点放回 body。
+ */
+function recoverModalOverlays() {
+  const host = document.body
+  if (!host) return
+
+  let removed = 0
+  document.querySelectorAll<HTMLElement>(`.${OVERLAY_CLASS}`).forEach((el) => {
+    if (liveOverlays.has(el)) return
+    el.remove()
+    removed++
+  })
+
+  let restored = 0
+  liveOverlays.forEach((el) => {
+    if (el.isConnected) return
+    host.appendChild(el)
+    restored++
+  })
+
+  // 直接拼进字符串：客户端日志文件只记录格式串，不记录 %s 参数
+  console.warn(`[Sona][Modal] 检测到客户端重建页面：恢复弹窗 ${restored} 个，清理失效副本 ${removed} 个`)
+}
 
 export interface ModalProps {
   /** 是否显示 */
@@ -162,6 +199,28 @@ export function Modal({
     return () => window.removeEventListener('pointerdown', handlePointerDown, true)
   }, [mounted, closing, requestClose])
 
+  // 宿主 DOM 重建时把弹窗放回去，见 recoverModalOverlays
+  //
+  // 用 layout effect 登记：遮罩一进 DOM 就在册，其他弹窗的自愈逻辑不会把它误当成副本删掉。
+  // 只观察 html / body 的直接子节点，开销很小；body 整个被替换时 html 那一层也能收到变动。
+  useLayoutEffect(() => {
+    if (!mounted) return
+    const overlay = overlayRef.current
+    if (!overlay) return
+
+    liveOverlays.add(overlay)
+    const observer = new MutationObserver(() => {
+      if (!overlay.isConnected) recoverModalOverlays()
+    })
+    observer.observe(document.documentElement, { childList: true })
+    if (document.body) observer.observe(document.body, { childList: true })
+
+    return () => {
+      observer.disconnect()
+      liveOverlays.delete(overlay)
+    }
+  }, [mounted])
+
   // ESC 关闭
   useEffect(() => {
     if (!open) return
@@ -279,7 +338,7 @@ export function Modal({
     height: typeof height === 'number' ? `${height}px` : height,
   }
 
-  const overlayClass = `sona-modal-overlay${closing ? ' sona-modal-closing' : ''}`
+  const overlayClass = `${OVERLAY_CLASS}${closing ? ' sona-modal-closing' : ''}`
   const dialogClass = `sona-modal-dialog${closing ? ' sona-modal-closing' : ''}`
 
   const handleOverlayMouseDown = (e: MouseEvent<HTMLDivElement>) => {

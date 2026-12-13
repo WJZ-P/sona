@@ -57,13 +57,17 @@ function cleanupGameAnalysisModal() {
     window.clearTimeout(gameAnalysisCloseTimer)
     gameAnalysisCloseTimer = null
   }
-  if (gameAnalysisRoot) {
-    gameAnalysisRoot.unmount()
-    gameAnalysisRoot = null
-  }
-  if (gameAnalysisContainer) {
-    gameAnalysisContainer.remove()
-    gameAnalysisContainer = null
+  const root = gameAnalysisRoot
+  const container = gameAnalysisContainer
+  gameAnalysisRoot = null
+  gameAnalysisContainer = null
+  try {
+    root?.unmount()
+  } catch (err) {
+    // 宿主 DOM 被重建过时 React 可能找不到原节点；状态照样清空，下次打开重新建 root
+    logger.warn(`[GameAnalysis] 卸载弹窗出错：${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    container?.remove()
   }
 }
 
