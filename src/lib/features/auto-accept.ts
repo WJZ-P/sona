@@ -7,6 +7,19 @@ import type { LCUEventMessage, GameflowPhase, ReadyCheck } from '@/lib/lcu'
 
 const AUTO_ACCEPT_MAX_DELAY_MS = 15000
 
+/**
+ * ready-check 主动轮询间隔（毫秒）。
+ *
+ * 兜底通道：部分客户端（如国服新版云顶 / 虚幻引擎赛季）匹配成功时，
+ * /lol-gameflow/v1/gameflow-phase 与 /lol-matchmaking/v1/ready-check
+ * 事件不会推送到插件的 WebSocket 监听器，仅靠事件驱动的自动接受会失效。
+ * 定时主动查询 ready-check 状态可覆盖这类场景。
+ */
+const READY_CHECK_POLL_INTERVAL_MS = 1000
+
+/** 轮询定时器，仅在自动接受开启时运行 */
+let readyCheckPollTimer: ReturnType<typeof setInterval> | null = null
+
 let autoAcceptUnsub: (() => void) | null = null
 /** ready-check 事件取消订阅，用于监听玩家自己的拒绝（兜底保护） */
 let readyCheckUnsub: (() => void) | null = null
@@ -81,6 +94,61 @@ function scheduleAcceptMatch() {
 }
 
 /**
+ * 轮询兜底：主动查询 ready-check 状态。
+ *
+ * 背景：部分客户端（国服新版云顶 / 虚幻引擎赛季）匹配成功时不会向插件
+ * 推送 gameflow-phase 或 ready-check 事件，纯事件驱动的自动接受会失效。
+ * 这里每秒查一次状态，与事件通道共用 hasAcceptedThisReadyCheck /
+ * userDeclinedThisSession 标志，因此不会重复接受，也不会覆盖玩家主动拒绝。
+ *
+ * 一轮 ready-check 的结束判断：state 不再是 InProgress（进入选人/超时/ everyone
+ * ready）或 ready-check 消失（返回 null），此时重置单次标志，让下一局可再接受。
+ */
+async function pollReadyCheckOnce(): Promise<void> {
+  let rc: ReadyCheck | null
+  try {
+    rc = await lcu.getReadyCheck()
+  } catch {
+    // ready-check 接口在未匹配时可能返回错误，属正常情况，静默忽略
+    return
+  }
+
+  // 没有进行中的确认窗口 → 重置单次标志
+  if (!rc || rc.state !== 'InProgress') {
+    if (hasAcceptedThisReadyCheck) {
+      hasAcceptedThisReadyCheck = false
+    }
+    // 主动查一次 phase：回到大厅/空闲即新会话，解除"玩家主动拒绝"暂停。
+    // 不依赖 gameflow-phase 事件，因为兜底场景正是该事件不推送的客户端。
+    try {
+      const phase = await lcu.getGameflowPhase()
+      if (phase === 'Lobby' || phase === 'None') {
+        userDeclinedThisSession = false
+      }
+    } catch {
+      // phase 接口偶发失败可忽略，下一轮轮询会再试
+    }
+    return
+  }
+
+  // 玩家已主动拒绝 → 暂停（与事件通道同一保护逻辑）
+  if (rc.playerResponse === 'Declined') {
+    suppressAutoAcceptForDecline('poll-ready-check')
+    return
+  }
+
+  // 本轮已接受过 / 本会话玩家拒绝过 → 跳过，避免重复接受或覆盖拒绝意图
+  if (hasAcceptedThisReadyCheck || userDeclinedThisSession) return
+
+  // 检测到一个待确认窗口，接受一次
+  if (rc.playerResponse === 'None') {
+    hasAcceptedThisReadyCheck = true
+    logger.info('[AutoAccept] 轮询检测到 ready-check（兜底通道）')
+    scheduleAcceptMatch()
+  }
+}
+
+/**
  * 因玩家主动拒绝而暂停自动接受：
  *   - 同步取消待执行的延迟接受（关键：哪怕延迟还没到也立刻撤销）
  *   - 标记本轮已处理 + 本会话暂停，避免被重新匹配后秒接
@@ -151,13 +219,22 @@ export function updateAutoAccept(enabled: boolean) {
         suppressAutoAcceptForDecline('ready-check')
       }
     })
-    logger.info('Auto accept enabled ✓')
+    // 兜底轮询：兼容不推送上述事件的新版客户端（如国服云顶）
+    if (!readyCheckPollTimer) {
+      void pollReadyCheckOnce()  // 启动即查一次，缩短首局响应
+      readyCheckPollTimer = setInterval(() => void pollReadyCheckOnce(), READY_CHECK_POLL_INTERVAL_MS)
+    }
+    logger.info('Auto accept enabled ✓ (with polling fallback)')
   } else if (!enabled && autoAcceptUnsub) {
     autoAcceptUnsub()
     autoAcceptUnsub = null
     if (readyCheckUnsub) {
       readyCheckUnsub()
       readyCheckUnsub = null
+    }
+    if (readyCheckPollTimer) {
+      clearInterval(readyCheckPollTimer)
+      readyCheckPollTimer = null
     }
     hasAcceptedThisReadyCheck = false
     userDeclinedThisSession = false
