@@ -1,4 +1,5 @@
 import { lcu } from '@/lib/lcu'
+import { DEFAULT_NAME_EFFECT, NAME_EFFECT_MODES, normalizeNameEffect, sameNameEffect, type NameEffect } from './name-effect-config'
 
 const LEGACY_AVATAR_PAYLOAD_PREFIX = 'sona-avatar:v1:'
 const LEGACY_JSON_PAYLOAD_VERSION = 2
@@ -16,11 +17,7 @@ const ZERO_WIDTH_INDEX = new Map(ZERO_WIDTH_ALPHABET.map((char, index) => [char,
 const AVATAR_STATUS_START = '\u200B\u200C\u200D\u2060'
 const AVATAR_STATUS_END = '\u2060\u200D\u200C\u200B'
 
-export interface SummonerNameGradientEffect {
-  startColor: string
-  endColor: string
-  angle: number
-}
+export type SummonerNameGradientEffect = NameEffect
 
 export interface SonaStatusPayload {
   avatarUrl?: string
@@ -37,6 +34,8 @@ interface CompactStatusPayload {
   v: 3
   a?: string
   n?: string
+  // Keep n unchanged so older clients can still render the gradient.
+  e?: [mode: number, speed: number, intensity: number]
 }
 
 interface StatusPayloadPatch {
@@ -106,16 +105,12 @@ function normalizeColor(value: string): string | null {
   return null
 }
 
-function normalizeNameGradient(value: SummonerNameGradientEffect): SummonerNameGradientEffect | null {
+function normalizeNameGradient(value: Pick<NameEffect, 'startColor' | 'endColor' | 'angle'>): NameEffect | null {
   const startColor = normalizeColor(value.startColor)
   const endColor = normalizeColor(value.endColor)
   if (!startColor || !endColor) return null
 
-  return {
-    startColor,
-    endColor,
-    angle: Math.min(Math.max(Math.round(Number(value.angle) || 0), 0), 360),
-  }
+  return normalizeNameEffect({ ...value, startColor, endColor })
 }
 
 function compactAvatarUrl(value: string): string {
@@ -168,8 +163,14 @@ function toCompactPayload(payload: SonaStatusPayload): CompactStatusPayload {
   if (payload.avatarUrl && isValidAvatarUrl(payload.avatarUrl)) compact.a = compactAvatarUrl(payload.avatarUrl)
 
   if (payload.nameGradient) {
-    const gradient = packNameGradient(payload.nameGradient)
-    if (gradient) compact.n = gradient
+    const effect = normalizeNameEffect(payload.nameGradient)
+    const gradient = packNameGradient(effect)
+    if (gradient) {
+      compact.n = gradient
+      if (effect.mode !== 'flow' || effect.speed !== DEFAULT_NAME_EFFECT.speed || effect.intensity !== DEFAULT_NAME_EFFECT.intensity) {
+        compact.e = [NAME_EFFECT_MODES.indexOf(effect.mode), effect.speed, effect.intensity]
+      }
+    }
   }
 
   return compact
@@ -218,7 +219,15 @@ function parseCompactPayload(value: string): SonaStatusPayload | null {
     }
 
     if (typeof compact.n === 'string') {
-      payload.nameGradient = unpackNameGradient(compact.n) ?? undefined
+      const gradient = unpackNameGradient(compact.n)
+      if (gradient && Array.isArray(compact.e)) {
+        const [mode, speed, intensity] = compact.e
+        payload.nameGradient = normalizeNameEffect({
+          ...gradient, mode: Number.isInteger(mode) ? NAME_EFFECT_MODES[mode] : undefined, speed, intensity,
+        })
+      } else if (gradient) {
+        payload.nameGradient = gradient
+      }
     }
 
     return payload
@@ -363,21 +372,6 @@ async function applyStatusPayloadPatch(patch: StatusPayloadPatch, fallbackStatus
   )
 }
 
-function isSameNameGradient(
-  actual: SummonerNameGradientEffect | undefined,
-  expected: SummonerNameGradientEffect,
-): boolean {
-  const normalizedExpected = normalizeNameGradient(expected)
-  const normalizedActual = actual ? normalizeNameGradient(actual) : null
-  return Boolean(
-    normalizedExpected
-    && normalizedActual
-    && normalizedActual.startColor === normalizedExpected.startColor
-    && normalizedActual.endColor === normalizedExpected.endColor
-    && normalizedActual.angle === normalizedExpected.angle,
-  )
-}
-
 function isStatusPayloadPatchPersisted(
   statusMessage: string | null | undefined,
   patch: StatusPayloadPatch,
@@ -388,7 +382,7 @@ function isStatusPayloadPatchPersisted(
     if (patch.avatarUrl === null && payload.avatarUrl) return false
   }
   if (patch.nameGradient !== undefined) {
-    if (patch.nameGradient && !isSameNameGradient(payload.nameGradient, patch.nameGradient)) return false
+    if (patch.nameGradient && !sameNameEffect(payload.nameGradient, patch.nameGradient)) return false
     if (patch.nameGradient === null && payload.nameGradient) return false
   }
   return true

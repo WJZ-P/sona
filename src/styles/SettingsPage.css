@@ -300,41 +300,140 @@
   gap: 10px;
 }
 
-.sona-name-effect-preview-stage {
+.sona-name-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+
+.sona-name-modes button,
+.sona-name-stage-header button {
+  color: #a09b8c;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.sona-name-modes button {
+  position: relative;
   display: flex;
+  justify-content: center;
   align-items: center;
-  justify-content: flex-start;
-  min-height: 92px;
-  padding: 12px 18px;
+  gap: 6px;
+  min-height: 35px;
+  font-size: 14px;
+  font-weight: 700;
+  background: #010a1373;
+  border: 1px solid #785a2859;
+  border-radius: 3px;
+}
+
+.sona-name-modes button:hover,
+.sona-name-stage-header button:hover {
+  color: #f0e6d2;
+}
+
+.sona-name-modes button[aria-pressed="true"] {
+  background: linear-gradient(0deg, #c8aa6e26, #c8aa6e0a);
+  color: #f0e6d2;
+  border-color: #c8aa6e;
+}
+
+.sona-name-modes button[aria-pressed="true"]::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 5px;
+  height: 5px;
+  background: #f6d48f;
+  transform: rotate(45deg);
+}
+
+/* Only the current sample and the hovered tile need to animate. */
+.sona-name-modes button:not(:hover, :focus-visible, [aria-pressed="true"]) span {
+  animation-play-state: paused;
+  animation-delay: -.48s;
+}
+
+.sona-name-modes button:hover,
+.sona-name-modes button:focus-visible {
+  border-color: #c8aa6e99;
+  background-color: #17314980;
+}
+
+.sona-name-palettes {
+  position: absolute;
+  bottom: 13px;
+  display: flex;
+  gap: 6px;
+}
+
+.sona-name-palettes button {
+  width: 18px;
+  height: 15px;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.sona-name-palettes button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  outline: 1px solid #f0e6d2;
+  outline-offset: 2px;
+}
+
+.sona-name-effect-preview-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  min-width: 0;
+  padding: 32px 12px 38px;
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% 0%, rgba(200, 170, 110, 0.09), transparent 62%),
-    rgba(1, 10, 19, 0.42);
+    radial-gradient(ellipse at center, #15375280, transparent 75%),
+    linear-gradient(#92cfff08 1px, transparent 1px) center / 18px 18px,
+    linear-gradient(90deg, #92cfff08 1px, transparent 1px) center / 18px 18px,
+    #010a13bf;
   border: 1px solid rgba(200, 170, 110, 0.22);
   border-radius: 5px;
 }
 
-.sona-name-effect-preview {
-  display: inline-block;
-  max-width: 240px;
-  overflow: hidden;
-  color: transparent;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-size: 200% 100%;
-  background-repeat: repeat;
-  animation: sona-name-preview-water-flow 3.6s linear infinite;
-  will-change: background-position;
+.sona-name-stage-header {
+  position: absolute;
+  inset: 9px 10px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #c8aa6e;
+  font-size: 11px;
 }
 
-.sona-name-effect-colors {
-  justify-content: flex-start;
+.sona-name-stage-header button {
+  padding: 3px;
+}
+
+.sona-name-effect-preview {
+  max-width: 100%;
+  min-width: 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sona-name-effect-controls .sona-slider {
+  grid-template-columns: minmax(70px, auto) minmax(0, 1fr) 42px;
+  gap: 10px;
+}
+
+.sona-name-effect-controls .sona-slider-input {
+  width: 100%;
+  min-width: 0;
 }
 
 .sona-name-effect-controls {
@@ -386,11 +485,6 @@
   .sona-name-effect-settings {
     grid-template-columns: 1fr;
   }
-}
-
-@keyframes sona-name-preview-water-flow {
-  from { background-position: 200% center; }
-  to { background-position: 0% center; }
 }
 
 .sona-wallpaper-dropzone {

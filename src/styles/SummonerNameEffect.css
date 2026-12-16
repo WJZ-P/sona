@@ -1,0 +1,269 @@
+/* Animate the stops rather than the element: vertical gradients also flow,
+   and the final frame matches the first at every angle. */
+@property --sona-name-phase {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+[data-sona-name-gradient] {
+  --sona-ink: repeating-linear-gradient(
+    var(--sona-name-gradient-angle),
+    var(--sona-name-gradient-start) calc(var(--sona-name-phase) - 100%),
+    var(--sona-name-gradient-end) calc(var(--sona-name-phase) - 50%),
+    var(--sona-name-gradient-start) var(--sona-name-phase)
+  );
+  background-image: var(--sona-ink) !important;
+  background-size: 100% 100% !important;
+  background-repeat: repeat !important;
+  background-clip: text !important;
+  -webkit-background-clip: text !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none;
+  animation: sona-name-flow var(--sona-name-period) linear infinite;
+}
+
+@keyframes sona-name-flow {
+  to { --sona-name-phase: 100%; }
+}
+
+/* Incommensurate tile sizes break up the grain without per-name canvases. */
+[data-sona-name-gradient="noise"] {
+  --sona-grain-light: rgba(255, 255, 255, var(--sona-name-power));
+  --sona-grain-dark: rgba(0, 8, 32, calc(.85 * var(--sona-name-power)));
+  background-image:
+    radial-gradient(circle at 1px 1px, var(--sona-grain-light) .65px, transparent 1px),
+    radial-gradient(circle at 2px 2px, var(--sona-grain-dark) .7px, transparent 1.2px),
+    radial-gradient(circle at 3px 1px, var(--sona-grain-light) .5px, transparent 1px),
+    var(--sona-ink) !important;
+  background-size: 5px 3px, 4px 7px, 3px 5px, 100% 100% !important;
+  animation: sona-name-flow var(--sona-name-period) linear infinite,
+    sona-name-grain calc(var(--sona-name-period) / 5) steps(9) infinite;
+}
+
+@keyframes sona-name-grain {
+  from { background-position: 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 20px 12px, -12px 35px, 15px -10px, 0 0; }
+}
+
+/* Short RGB split bursts with a quiet interval for readability. */
+[data-sona-name-gradient="glitch"] {
+  --sona-split: calc(.16em * var(--sona-name-power));
+  --sona-cyan: rgba(40, 255, 255, var(--sona-name-power));
+  --sona-pink: rgba(255, 30, 114, var(--sona-name-power));
+  background-image: repeating-linear-gradient(0deg, transparent 0 3px,
+    rgba(5, 12, 28, calc(.55 * var(--sona-name-power))) 3px 4px), var(--sona-ink) !important;
+  animation: sona-name-flow var(--sona-name-period) linear infinite,
+    sona-name-glitch var(--sona-name-period) steps(1) infinite;
+}
+
+span.player-name__game-name[data-sona-name-gradient="glitch"] {
+  display: inline-block;
+}
+
+@keyframes sona-name-glitch {
+  0%, 16%, 23%, 66%, 100% { translate: 0; text-shadow: none; }
+  12%, 62% {
+    translate: calc(-.5 * var(--sona-split)) 0;
+    text-shadow: var(--sona-split) 0 var(--sona-cyan), calc(-1 * var(--sona-split)) 0 var(--sona-pink);
+  }
+  14%, 20%, 64% {
+    translate: var(--sona-split) 0;
+    text-shadow: calc(-1 * var(--sona-split)) 0 var(--sona-cyan), var(--sona-split) 0 var(--sona-pink);
+  }
+}
+
+[data-sona-name-gradient="neon"] {
+  animation: sona-name-flow var(--sona-name-period) linear infinite,
+    sona-name-glow var(--sona-name-period) ease-in-out infinite;
+}
+
+@keyframes sona-name-glow {
+  0%, 100% { text-shadow: 0 0 .3em color-mix(in srgb, var(--sona-name-gradient-start) calc(30% * var(--sona-name-power)), transparent); }
+  50% {
+    text-shadow:
+      0 0 .2em color-mix(in srgb, var(--sona-name-gradient-end) calc(85% * var(--sona-name-power)), transparent),
+      0 0 .55em color-mix(in srgb, var(--sona-name-gradient-start) calc(95% * var(--sona-name-power)), transparent);
+  }
+}
+
+/* Keep every layer clipped to the original glyphs, including on reused roster rows. */
+[data-sona-name-gradient] {
+  --sona-fx-white: rgba(255, 255, 255, var(--sona-name-power));
+  --sona-fx-amount: calc(100% * var(--sona-name-power));
+  --sona-fx-flow: sona-name-flow var(--sona-name-period) linear infinite;
+}
+
+[data-sona-name-gradient="prism"] {
+  --sona-spectrum: repeating-linear-gradient(var(--sona-name-gradient-angle),
+    rgba(255, 75, 148, var(--sona-name-power)) calc(var(--sona-name-phase) - 100%),
+    rgba(255, 224, 55, var(--sona-name-power)) calc(var(--sona-name-phase) - 80%),
+    rgba(92, 255, 132, var(--sona-name-power)) calc(var(--sona-name-phase) - 60%),
+    rgba(22, 225, 255, var(--sona-name-power)) calc(var(--sona-name-phase) - 40%),
+    rgba(161, 90, 255, var(--sona-name-power)) calc(var(--sona-name-phase) - 20%),
+    rgba(255, 75, 148, var(--sona-name-power)) var(--sona-name-phase));
+  background-image: var(--sona-spectrum), var(--sona-ink) !important;
+}
+
+[data-sona-name-gradient="chrome"] {
+  background-image:
+    linear-gradient(112deg, transparent 42%, var(--sona-fx-white) 49%, transparent 55%),
+    linear-gradient(180deg, transparent 12%, var(--sona-fx-white) 43% 48%,
+      rgba(9, 20, 52, var(--sona-name-power)) 50%, var(--sona-fx-white) 72%, transparent 88%),
+    var(--sona-ink) !important;
+  background-size: 210% 100%, 100% 100%, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-polish var(--sona-name-period) ease-in-out infinite;
+}
+
+@keyframes sona-name-polish {
+  0%, 12% { background-position: 110% 0, 0 0, 0 0; }
+  76%, 100% { background-position: -10% 0, 0 0, 0 0; }
+}
+
+[data-sona-name-gradient="stars"] {
+  background-image:
+    radial-gradient(ellipse 3px 1px, var(--sona-fx-white) 28%, transparent),
+    radial-gradient(ellipse 1px 3px, var(--sona-fx-white) 28%, transparent),
+    radial-gradient(circle, var(--sona-fx-white) .9px, transparent 1.4px),
+    linear-gradient(135deg, rgba(65, 14, 168, var(--sona-name-power)), transparent 65%, rgba(255, 60, 192, var(--sona-name-power))),
+    var(--sona-ink) !important;
+  background-size: 13px 11px, 13px 11px, 7px 9px, 100% 100%, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-stardust var(--sona-name-period) linear infinite;
+}
+
+@keyframes sona-name-stardust {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 39px -22px, 39px -22px, 14px -9px, 0 0, 0 0; }
+}
+
+[data-sona-name-gradient="flame"] {
+  background-image:
+    radial-gradient(ellipse 44% 58% at 50% 100%, rgba(255, 245, 126, var(--sona-name-power)) 30%, transparent 100%),
+    linear-gradient(0deg, var(--sona-fx-white), rgba(255, 115, 0, var(--sona-name-power)) 45%, rgba(255, 12, 26, var(--sona-name-power)) 70%, transparent),
+    var(--sona-ink) !important;
+  background-size: .63em 100%, 100% 100%, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-burn calc(var(--sona-name-period) * .45) ease-in-out infinite;
+}
+
+@keyframes sona-name-burn {
+  0%, 45%, 100% { background-position: 0 0, 0 0, 0 0; text-shadow: 0 -.06em .18em rgba(255, 97, 0, var(--sona-name-power)); }
+  23%, 70% { background-position: .25em -.14em, 0 0, 0 0; text-shadow: -.05em -.23em .29em rgba(255, 48, 0, var(--sona-name-power)); }
+}
+
+[data-sona-name-gradient="holo"] {
+  background-image:
+    linear-gradient(0deg, transparent 42%, rgba(0, 255, 244, var(--sona-name-power)) 48%, var(--sona-fx-white) 50%, transparent 52%),
+    repeating-linear-gradient(0deg, rgba(9, 61, 108, var(--sona-name-power)) 0 1px, transparent 1px 3px),
+    var(--sona-ink) !important;
+  background-size: 100% 200%, 100% 3px, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-scan var(--sona-name-period) ease-in-out infinite;
+}
+
+@keyframes sona-name-scan {
+  0%, 100% { background-position: 0 0, 0 0, 0 0; }
+  50% { background-position: 0 100%, 0 3px, 0 0; }
+}
+
+[data-sona-name-gradient="matrix"] {
+  --sona-rain: radial-gradient(ellipse 1.7px 75% at 50% 73%, var(--sona-fx-white) 10%, rgba(0, 255, 84, var(--sona-name-power)) 20%, transparent 98%);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 3px, rgba(0, 32, 12, var(--sona-name-power)) 3px 4px),
+    var(--sona-rain), var(--sona-rain), var(--sona-ink) !important;
+  background-size: 4px 100%, 8px 17px, 8px 23px, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-rain calc(var(--sona-name-period) / 2) steps(18) infinite;
+}
+
+@keyframes sona-name-rain {
+  from { background-position: 0 0, 0 0, 4px 0, 0 0; }
+  to { background-position: 0 0, 0 68px, 4px 69px, 0 0; }
+}
+
+[data-sona-name-gradient="bolt"] {
+  --sona-bolt: rgba(106, 228, 255, var(--sona-name-power));
+  background-image: repeating-linear-gradient(122deg, transparent 0 .6em,
+    var(--sona-bolt) .68em, var(--sona-fx-white) .72em, transparent .81em 1.3em),
+    var(--sona-ink) !important;
+  animation: var(--sona-fx-flow), sona-name-bolt var(--sona-name-period) steps(1) infinite;
+}
+
+@keyframes sona-name-bolt {
+  0%, 24%, 72%, 100% { background-position: 0 0, 0 0; text-shadow: 0 0 .15em var(--sona-bolt); }
+  18%, 64% { background-position: .3em -.1em, 0 0; text-shadow: .04em -.06em .24em var(--sona-fx-white), -.1em 0 .45em var(--sona-bolt); }
+  21%, 68% { background-position: -.1em 0, 0 0; text-shadow: -.07em .04em .12em var(--sona-bolt); }
+}
+
+@property --sona-name-spin {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+[data-sona-name-gradient="vortex"] {
+  background-image:
+    repeating-conic-gradient(from var(--sona-name-spin) at 50% 50%,
+      transparent, rgba(58, 255, 183, var(--sona-name-power)) 35deg,
+      rgba(185, 68, 255, var(--sona-name-power)) 72deg, transparent 120deg),
+    var(--sona-ink) !important;
+  background-size: 1.9em 100%, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-spin var(--sona-name-period) linear infinite;
+}
+
+@keyframes sona-name-spin {
+  to { --sona-name-spin: 360deg; }
+}
+
+[data-sona-name-gradient="echo"] {
+  --sona-trail: calc(.26em * var(--sona-name-power));
+  --sona-near: color-mix(in srgb, var(--sona-name-gradient-end) calc(.7 * var(--sona-fx-amount)), transparent);
+  --sona-far: color-mix(in srgb, var(--sona-name-gradient-start) calc(.4 * var(--sona-fx-amount)), transparent);
+  animation: var(--sona-fx-flow), sona-name-echo var(--sona-name-period) ease-in-out infinite;
+}
+
+@keyframes sona-name-echo {
+  0%, 50%, 100% { text-shadow: 0 0 transparent, 0 0 transparent; }
+  25% { text-shadow: var(--sona-trail) 0 var(--sona-near), calc(2 * var(--sona-trail)) 0 var(--sona-far); }
+  75% { text-shadow: calc(-1 * var(--sona-trail)) 0 var(--sona-near), calc(-2 * var(--sona-trail)) 0 var(--sona-far); }
+}
+
+[data-sona-name-gradient="tide"] {
+  background-image:
+    radial-gradient(ellipse 57% 43% at 50% 75%, rgba(0, 121, 255, var(--sona-name-power)) 74%,
+      rgba(60, 255, 240, var(--sona-name-power)) 88%, var(--sona-fx-white) 96%, transparent 100%),
+    var(--sona-ink) !important;
+  background-size: 1.55em 160%, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-tide var(--sona-name-period) ease-in-out infinite;
+}
+
+@keyframes sona-name-tide {
+  0%, 100% { background-position: 0 10%, 0 0; }
+  50% { background-position: 1.55em 58%, 0 0; }
+}
+
+[data-sona-name-gradient="candy"] {
+  --sona-stripe: repeating-linear-gradient(calc(var(--sona-name-gradient-angle) + 35deg),
+    var(--sona-fx-white) calc(var(--sona-name-phase) - 25%) calc(var(--sona-name-phase) - 20%),
+    rgba(255, 67, 143, var(--sona-name-power)) calc(var(--sona-name-phase) - 20%) calc(var(--sona-name-phase) - 12%),
+    transparent calc(var(--sona-name-phase) - 12%) var(--sona-name-phase));
+  background-image: var(--sona-stripe), var(--sona-ink) !important;
+}
+
+[data-sona-name-gradient="laser"] {
+  background-image:
+    linear-gradient(105deg, transparent 39%, rgba(255, 25, 110, var(--sona-name-power)) 48%,
+      var(--sona-fx-white) 50% 51%, transparent 52%),
+    linear-gradient(75deg, transparent 48%, var(--sona-fx-white) 49% 50%,
+      rgba(0, 255, 232, var(--sona-name-power)) 52%, transparent 61%),
+    var(--sona-ink) !important;
+  background-size: 220% 100%, 220% 100%, 100% 100% !important;
+  animation: var(--sona-fx-flow), sona-name-laser calc(var(--sona-name-period) / 2) linear infinite;
+}
+
+@keyframes sona-name-laser {
+  from { background-position: 100% 0, 0 0, 0 0; }
+  to { background-position: 0 0, 100% 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sona-name-gradient] { animation: none !important; }
+}

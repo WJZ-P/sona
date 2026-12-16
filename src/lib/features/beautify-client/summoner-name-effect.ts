@@ -3,7 +3,8 @@ import { deobfuscateChampSelectPuuid } from '@/lib/champ-select-puuid'
 import { injector } from '@/lib/InjectorManager'
 import { lcu, LcuEventUri } from '@/lib/lcu'
 import type { ChampSelectSession, ChatFriend, GameflowPhase, LCUEventMessage, Lobby } from '@/lib/lcu'
-import type { SonaConfig } from '@/lib/store'
+import { DEFAULT_NAME_EFFECT, nameEffectVariables, normalizeNameEffect, sameNameEffect, type NameEffectConfig } from './name-effect-config'
+import '@/styles/SummonerNameEffect.css'
 import {
   clearNameGradientFromStatusMessage,
   decodeSonaStatusPayload,
@@ -22,12 +23,7 @@ const PLAYER_NAME_SELECTORS = [PROFILE_NAME_SELECTOR, CHAMP_SELECT_NAME_SELECTOR
 const PLAYER_NAME_SELECTOR = PLAYER_NAME_SELECTORS.join(', ')
 const FRIENDS_URI = '/lol-chat/v1/friends'
 const EFFECT_ATTR = 'data-sona-name-gradient'
-const STYLE_ID = 'sona-summoner-name-effect-style'
-const START_COLOR_VAR = '--sona-name-gradient-start'
-const END_COLOR_VAR = '--sona-name-gradient-end'
-const ANGLE_VAR = '--sona-name-gradient-angle'
-
-type SummonerNameEffectConfig = SonaConfig['beautifySummonerNameEffect']
+const EFFECT_VARS = Object.keys(nameEffectVariables(DEFAULT_NAME_EFFECT))
 
 interface ChampSelectPlayerIdentity {
   isSelf: boolean
@@ -36,12 +32,7 @@ interface ChampSelectPlayerIdentity {
   names: string[]
 }
 
-let config: SummonerNameEffectConfig = {
-  enabled: false,
-  startColor: '#c8aa6e',
-  endColor: '#4a9eff',
-  angle: 90,
-}
+let config: NameEffectConfig = { enabled: false, ...DEFAULT_NAME_EFFECT }
 let registered = false
 let ownPuuid = ''
 let ownSummonerId = ''
@@ -91,70 +82,8 @@ function normalizeCellId(value: string | number | null | undefined): string {
   return /^\d+$/.test(normalized) ? normalized : ''
 }
 
-function getEffectSelector(): string {
-  return PLAYER_NAME_SELECTORS.map((selector) => `${selector}[${EFFECT_ATTR}]`).join(',\n')
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max)
-}
-
-function normalizeColor(value: string, fallback: string): string {
-  const color = value.trim().toLowerCase()
-  return /^#[0-9a-f]{6}$/.test(color) ? color : fallback
-}
-
 function getOwnEffect(): SummonerNameGradientEffect | null {
-  if (!config.enabled) return null
-  return {
-    startColor: normalizeColor(config.startColor, '#c8aa6e'),
-    endColor: normalizeColor(config.endColor, '#4a9eff'),
-    angle: clamp(Math.round(Number(config.angle) || 0), 0, 360),
-  }
-}
-
-function effectsEqual(
-  left: SummonerNameGradientEffect | null | undefined,
-  right: SummonerNameGradientEffect | null | undefined,
-): boolean {
-  if (!left || !right) return !left && !right
-  return left.startColor === right.startColor
-    && left.endColor === right.endColor
-    && left.angle === right.angle
-}
-
-function ensureEffectStyle() {
-  let style = document.getElementById(STYLE_ID)
-  if (style) return
-
-  style = document.createElement('style')
-  style.id = STYLE_ID
-
-  style.textContent = `
-    ${getEffectSelector()} {
-      background-image: linear-gradient(
-        var(${ANGLE_VAR}, 90deg),
-        var(${START_COLOR_VAR}, #c8aa6e) 0%,
-        var(${END_COLOR_VAR}, #4a9eff) 50%,
-        var(${START_COLOR_VAR}, #c8aa6e) 100%
-      ) !important;
-      background-size: 200% 100% !important;
-      background-repeat: repeat !important;
-      background-clip: text !important;
-      -webkit-background-clip: text !important;
-      color: transparent !important;
-      -webkit-text-fill-color: transparent !important;
-      animation: sona-name-water-flow 3.6s linear infinite;
-      will-change: background-position;
-    }
-
-    @keyframes sona-name-water-flow {
-      from { background-position: 200% center; }
-      to { background-position: 0% center; }
-    }
-  `
-  document.head.appendChild(style)
-  logger.debug('[NameEffect] Effect stylesheet attached to document.head')
+  return config.enabled ? config : null
 }
 
 function getComposedAttribute(element: Element, attributeNames: string[]): string {
@@ -326,22 +255,19 @@ function getEffectForElement(element: HTMLElement): SummonerNameGradientEffect |
 
 function clearElementEffect(element: HTMLElement) {
   element.removeAttribute(EFFECT_ATTR)
-  element.style.removeProperty(START_COLOR_VAR)
-  element.style.removeProperty(END_COLOR_VAR)
-  element.style.removeProperty(ANGLE_VAR)
+  for (const key of EFFECT_VARS) element.style.removeProperty(key)
   styledElements.delete(element)
 }
 
 function applyElementEffect(element: HTMLElement, effect: SummonerNameGradientEffect) {
-  element.setAttribute(EFFECT_ATTR, 'true')
-  element.style.setProperty(START_COLOR_VAR, effect.startColor)
-  element.style.setProperty(END_COLOR_VAR, effect.endColor)
-  element.style.setProperty(ANGLE_VAR, `${effect.angle}deg`)
+  if (element.getAttribute(EFFECT_ATTR) !== effect.mode) element.setAttribute(EFFECT_ATTR, effect.mode)
+  for (const [key, value] of Object.entries(nameEffectVariables(effect))) {
+    if (element.style.getPropertyValue(key) !== value) element.style.setProperty(key, value)
+  }
   styledElements.add(element)
 }
 
 function tryApplySummonerNameEffects(): boolean {
-  ensureEffectStyle()
   const elements = document.querySelectorAll<HTMLElement>(PLAYER_NAME_SELECTOR)
   let appliedCount = 0
 
@@ -355,8 +281,7 @@ function tryApplySummonerNameEffects(): boolean {
   })
 
   Array.from(styledElements).forEach((element) => {
-    if (!element.isConnected) styledElements.delete(element)
-    else if (!element.matches(PLAYER_NAME_SELECTOR)) clearElementEffect(element)
+    if (!element.isConnected || !element.matches(PLAYER_NAME_SELECTOR)) clearElementEffect(element)
   })
 
   const profileNameCount = document.querySelectorAll(PROFILE_NAME_SELECTOR).length
@@ -662,12 +587,13 @@ function loadOwnIdentity(): Promise<void> {
 
 async function syncOwnStatusPayload() {
   if (statusSyncPromise) return statusSyncPromise
+  const effect = getOwnEffect()
 
   statusSyncPromise = (async () => {
-    const effect = getOwnEffect()
     const chatMe = await lcu.getChatMe()
+    if (!sameNameEffect(effect, getOwnEffect())) return
     const currentEffect = decodeSonaStatusPayload(chatMe.statusMessage)?.nameGradient
-    if (effectsEqual(effect, currentEffect)) {
+    if (sameNameEffect(effect, currentEffect)) {
       logger.debug('[NameEffect] Status payload already synchronized: %s', effect ? 'enabled' : 'disabled')
       return
     }
@@ -682,6 +608,8 @@ async function syncOwnStatusPayload() {
     })
     .finally(() => {
       statusSyncPromise = null
+      // A slider edit during a pending write may have lost its debounce timer.
+      if (!sameNameEffect(effect, getOwnEffect()) && statusSyncTimer == null) scheduleStatusSync()
     })
 
   return statusSyncPromise
@@ -791,13 +719,8 @@ export function initSummonerNameEffect() {
   scheduleStartupProbe()
 }
 
-export function updateSummonerNameEffect(nextConfig: SummonerNameEffectConfig) {
-  config = {
-    enabled: Boolean(nextConfig.enabled),
-    startColor: normalizeColor(nextConfig.startColor, '#c8aa6e'),
-    endColor: normalizeColor(nextConfig.endColor, '#4a9eff'),
-    angle: clamp(Math.round(Number(nextConfig.angle) || 0), 0, 360),
-  }
+export function updateSummonerNameEffect(nextConfig: NameEffectConfig) {
+  config = { ...normalizeNameEffect(nextConfig), enabled: Boolean(nextConfig.enabled) }
   logger.debug(
     '[NameEffect] Config updated: enabled=%s colors=%s,%s angle=%d',
     config.enabled,
