@@ -362,7 +362,7 @@ async function fetchYearGames(
   const yearStart = new Date(year, 0, 1).getTime()
   const yearEnd = new Date(year + 1, 0, 1).getTime()
   const progress: AnnualReportProgress = { pages: 0, scannedGames: 0, matchedGames: 0 }
-  const collected = new Map<number, SgpGameSummaryLol>()
+  const collected = new Map<number | string, SgpGameSummaryLol>()
 
   for (const tag of tags) {
     let startIndex = 0
@@ -384,23 +384,29 @@ async function fetchYearGames(
 
       // 按从新到旧的顺序处理这一批
       for (let i = 0; i < responses.length; i++) {
-        const games = responses[i].games ?? []
+        const page = responses[i]?.games
+        const games = Array.isArray(page) ? page : []
         pagesFetched++
         progress.pages++
         progress.scannedGames += games.length
 
         let reachedOlderYear = false
-        for (const game of games) {
-          const startedAt = getGameStartedAt(game)
+        // 用原始条数翻页，坏记录只影响自身，不影响后一页的偏移量。
+        for (const raw of games) {
+          const startedAt = getGameStartedAt(raw)
           // 缺少时间戳的对局无法判断年份，跳过；不能当成更早的对局，否则会提前停止翻页
           if (!startedAt) continue
           if (startedAt < yearStart) {
             reachedOlderYear = true
             continue
           }
-          if (startedAt >= yearEnd || !keep(game)) continue
-          if (!collected.has(game.json.gameId) && progressFilter(game)) progress.matchedGames++
-          collected.set(game.json.gameId, game)
+          if (startedAt >= yearEnd) continue
+          const game = prepareReportGame(raw, puuid)
+          if (!game || !keep(game)) continue
+          const id = game.json.gameId || game.metadata?.match_id
+          if (!id || collected.has(id)) continue
+          if (progressFilter(game)) progress.matchedGames++
+          collected.set(id, game)
         }
         startIndex = offsets[i] + games.length
 
@@ -424,8 +430,30 @@ async function fetchYearGames(
   return Array.from(collected.values())
 }
 
-function getGameStartedAt(game: SgpGameSummaryLol): number {
-  return game.json.gameStartTimestamp || game.json.gameCreation || 0
+function getGameStartedAt(game: SgpGameSummaryLol | null | undefined): number {
+  const data = game?.json
+  for (const timestamp of [data?.gameStartTimestamp, data?.gameCreation]) {
+    // 非法时间（如 0 或秒级占位值）不应被当作已经翻到了往年。
+    if (typeof timestamp === 'number' && Number.isSafeInteger(timestamp)
+      && timestamp >= 1e12 && timestamp <= 8.64e15) return timestamp
+  }
+  return 0
+}
+
+function prepareReportGame(game: SgpGameSummaryLol, puuid: string): SgpGameSummaryLol | null {
+  const data = game.json
+  if (!Array.isArray(data.participants)) return null
+  const participants = data.participants.filter((p) => p && typeof p === 'object')
+  const me = participants.find((p) => p.puuid === puuid)
+  // 缺失胜负不能算作负场。过滤后再去重，以免残缺副本挤掉有效战绩。
+  if (!me || typeof me.win !== 'boolean' || getDurationSec(game, me) < MIN_GAME_DURATION_SEC) return null
+  const gameMode = typeof data.gameMode === 'string' ? data.gameMode : ''
+  if (participants.length === data.participants.length && gameMode === data.gameMode) return game
+  return { ...game, json: { ...data, gameMode, participants } }
+}
+
+function stat(value: number): number {
+  return Number.isFinite(value) && value >= 0 ? value : 0
 }
 
 // ==================== 汇总 ====================
@@ -442,12 +470,9 @@ const DAMAGE_SHARE_BASELINE = 0.28
 const VISION_PER_MINUTE_BASELINE = 1.6
 
 function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGames: SgpGameSummaryLol[]): AnnualReport {
-  // 只保留找得到自己、且不是重开局的对局，按时间从旧到新排序
+  // 原始缓存只包含 prepareReportGame 验证过的对局。
   const games = rawGames
-    .map((game) => ({ game, me: game.json.participants.find((p) => p.puuid === puuid) }))
-    .filter((item): item is { game: SgpGameSummaryLol; me: SgpParticipantLol } => {
-      return Boolean(item.me) && getDurationSec(item.game, item.me!) >= MIN_GAME_DURATION_SEC
-    })
+    .map((game) => ({ game, me: game.json.participants.find((p) => p.puuid === puuid)! }))
     .sort((a, b) => getGameStartedAt(a.game) - getGameStartedAt(b.game))
 
   const isHex = kind === 'hex'
@@ -472,6 +497,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
   let totalTime = 0
   let kills = 0, deaths = 0, assists = 0
   let damage = 0, healing = 0, damageTaken = 0, gold = 0, cs = 0, vision = 0
+  let visionGames = 0, csTime = 0
   let doubles = 0, triples = 0, quadras = 0, pentas = 0
   let winStreak = 0, lossStreak = 0, longestWin = 0, longestLoss = 0
   let scoreSum = 0, scoreCount = 0
@@ -502,9 +528,12 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     const date = new Date(startedAt)
     const durationSec = getDurationSec(game, me)
     const minutes = Math.max(durationSec / 60, 1)
-    const hexScore = isHex ? calculateHexMayhemGameScore(game, puuid)?.score ?? null : null
+    const score = isHex ? calculateHexMayhemGameScore(game, puuid)?.score : null
+    const hexScore = score != null && Number.isFinite(score) ? score : null
     const myHealing = getHealing(me)
-    const myCs = (me.totalMinionsKilled || 0) + (me.neutralMinionsKilled || 0)
+    const myCs = stat(me.totalMinionsKilled) + stat(me.neutralMinionsKilled)
+    const hasCs = Number.isFinite(me.totalMinionsKilled) || Number.isFinite(me.neutralMinionsKilled)
+    const hasVision = Number.isFinite(me.visionScore)
     const queueId = game.json.queueId
     const riftGame = isRiftGame(game)
     const highlight: AnnualHighlightGame = {
@@ -513,14 +542,14 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       startedAt,
       championId: me.championId,
       win: me.win,
-      kills: me.kills,
-      deaths: me.deaths,
-      assists: me.assists,
-      damageToChampions: me.totalDamageDealtToChampions,
+      kills: stat(me.kills),
+      deaths: stat(me.deaths),
+      assists: stat(me.assists),
+      damageToChampions: stat(me.totalDamageDealtToChampions),
       healing: myHealing,
-      damageTaken: me.totalDamageTaken,
+      damageTaken: stat(me.totalDamageTaken),
       cs: myCs,
-      visionScore: me.visionScore || 0,
+      visionScore: stat(me.visionScore),
       durationSec,
       hexScore,
     }
@@ -528,35 +557,37 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     // ---- 总量 ----
     if (me.win) wins++
     totalTime += durationSec
-    kills += me.kills
-    deaths += me.deaths
-    assists += me.assists
-    damage += me.totalDamageDealtToChampions
+    kills += highlight.kills
+    deaths += highlight.deaths
+    assists += highlight.assists
+    damage += highlight.damageToChampions
     healing += myHealing
-    damageTaken += me.totalDamageTaken
-    gold += me.goldEarned
+    damageTaken += highlight.damageTaken
+    gold += stat(me.goldEarned)
     cs += myCs
-    vision += me.visionScore || 0
-    doubles += me.doubleKills
-    triples += me.tripleKills
-    quadras += me.quadraKills
-    pentas += me.pentaKills
+    if (hasCs) csTime += durationSec
+    if (hasVision) visionGames++
+    vision += highlight.visionScore
+    doubles += stat(me.doubleKills)
+    triples += stat(me.tripleKills)
+    quadras += stat(me.quadraKills)
+    pentas += stat(me.pentaKills)
     if (RANKED_QUEUE_IDS.has(queueId)) rankedGames++
 
     // ---- 人设用的比例 ----
     const baseline = riftGame ? PERSONA_BASELINES.rift : PERSONA_BASELINES.other
-    const team = game.json.participants.filter((p) => p.teamId === me.teamId)
-    const teamDamage = team.reduce((sum, p) => sum + p.totalDamageDealtToChampions, 0)
-    const teamKills = team.reduce((sum, p) => sum + p.kills, 0)
-    damageShareSum += teamDamage > 0 ? me.totalDamageDealtToChampions / teamDamage : 0
-    killParticipationSum += teamKills > 0 ? (me.kills + me.assists) / teamKills : 0
+    const team = game.json.participants.filter((p) => me.teamId != null && p.teamId === me.teamId)
+    const teamDamage = team.reduce((sum, p) => sum + stat(p.totalDamageDealtToChampions), 0)
+    const teamKills = team.reduce((sum, p) => sum + stat(p.kills), 0)
+    damageShareSum += teamDamage > 0 ? highlight.damageToChampions / teamDamage : 0
+    killParticipationSum += teamKills > 0 ? (highlight.kills + highlight.assists) / teamKills : 0
     killParticipationBaseline += baseline.killParticipation
-    deathsBaseline += baseline.deaths
-    allyHealing += (me.totalHealsOnTeammates || 0) + (me.totalDamageShieldedOnTeammates || 0)
+    if (Number.isFinite(me.deaths)) deathsBaseline += baseline.deaths
+    allyHealing += stat(me.totalHealsOnTeammates) + stat(me.totalDamageShieldedOnTeammates)
     allyHealingBaseline += baseline.allyHealing
-    if (riftGame) {
+    if (riftGame && hasVision) {
       riftGames++
-      riftVisionPerMinuteSum += (me.visionScore || 0) / minutes
+      riftVisionPerMinuteSum += highlight.visionScore / minutes
     }
 
     // ---- 连胜 / 连败 ----
@@ -598,10 +629,10 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     }
     champion.games++
     if (me.win) champion.wins++
-    champion.kills += me.kills
-    champion.deaths += me.deaths
-    champion.assists += me.assists
-    champions.set(me.championId, champion)
+    champion.kills += highlight.kills
+    champion.deaths += highlight.deaths
+    champion.assists += highlight.assists
+    if (me.championId > 0) champions.set(me.championId, champion)
 
     // ---- 海克斯强化（海斗专属） ----
     if (isHex) {
@@ -650,17 +681,19 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     }
 
     // ---- 高光 ----
-    highlights.mostDamage = pickMax(highlights.mostDamage, highlight, (g) => g.damageToChampions)
-    highlights.mostKills = pickMax(highlights.mostKills, highlight, (g) => g.kills)
-    highlights.mostHealing = pickMax(highlights.mostHealing, highlight, (g) => g.healing)
-    highlights.mostDamageTaken = pickMax(highlights.mostDamageTaken, highlight, (g) => g.damageTaken)
+    if (Number.isFinite(me.totalDamageDealtToChampions)) highlights.mostDamage = pickMax(highlights.mostDamage, highlight, (g) => g.damageToChampions)
+    if (Number.isFinite(me.kills)) highlights.mostKills = pickMax(highlights.mostKills, highlight, (g) => g.kills)
+    if ([me.totalHeal, me.totalHealsOnTeammates, me.totalDamageShieldedOnTeammates].some(Number.isFinite)) {
+      highlights.mostHealing = pickMax(highlights.mostHealing, highlight, (g) => g.healing)
+    }
+    if (Number.isFinite(me.totalDamageTaken)) highlights.mostDamageTaken = pickMax(highlights.mostDamageTaken, highlight, (g) => g.damageTaken)
     highlights.longestGame = pickMax(highlights.longestGame, highlight, (g) => g.durationSec)
     if (hexScore != null) {
       highlights.bestHexScore = pickMax(highlights.bestHexScore, highlight, (g) => g.hexScore ?? 0)
     }
     if (isRift) {
-      highlights.mostCs = pickMax(highlights.mostCs, highlight, (g) => g.cs)
-      highlights.mostVision = pickMax(highlights.mostVision, highlight, (g) => g.visionScore)
+      if (hasCs) highlights.mostCs = pickMax(highlights.mostCs, highlight, (g) => g.cs)
+      if (hasVision) highlights.mostVision = pickMax(highlights.mostVision, highlight, (g) => g.visionScore)
     }
   }
 
@@ -699,8 +732,8 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     totalDamageTaken: damageTaken,
     totalGold: gold,
     totalCs: cs,
-    avgCsPerMinute: totalTime > 0 ? cs / (totalTime / 60) : 0,
-    avgVisionScore: totalGames > 0 ? vision / totalGames : 0,
+    avgCsPerMinute: csTime > 0 ? cs / (csTime / 60) : 0,
+    avgVisionScore: ratio(vision, visionGames),
     doubleKills: doubles,
     tripleKills: triples,
     quadraKills: quadras,
@@ -735,7 +768,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
   report.persona = pickPersona(report, {
     damageShare: totalGames > 0 ? damageShareSum / totalGames / DAMAGE_SHARE_BASELINE : 0,
     killParticipation: killParticipationBaseline > 0 ? killParticipationSum / killParticipationBaseline : 0,
-    survival: deaths > 0 ? deathsBaseline / deaths : 2,
+    survival: deaths > 0 ? deathsBaseline / deaths : deathsBaseline > 0 ? 2 : 0,
     allyHealing: allyHealingBaseline > 0 ? allyHealing / allyHealingBaseline : 0,
     // 视野只在峡谷对局里有意义，且至少 20 局峡谷才参与判定
     vision: riftGames >= 20 ? riftVisionPerMinuteSum / riftGames / VISION_PER_MINUTE_BASELINE : 0,
@@ -772,11 +805,11 @@ function pickPersona(
 // ==================== 工具 ====================
 
 function getDurationSec(game: SgpGameSummaryLol, me: SgpParticipantLol): number {
-  return me.timePlayed || game.json.gameDuration || 0
+  return stat(me.timePlayed) || stat(game.json.gameDuration)
 }
 
 function getHealing(p: SgpParticipantLol): number {
-  return (p.totalHeal || 0) + (p.totalHealsOnTeammates || 0) + (p.totalDamageShieldedOnTeammates || 0)
+  return stat(p.totalHeal) + stat(p.totalHealsOnTeammates) + stat(p.totalDamageShieldedOnTeammates)
 }
 
 function getAugmentIds(p: SgpParticipantLol): number[] {
@@ -785,7 +818,7 @@ function getAugmentIds(p: SgpParticipantLol): number[] {
 }
 
 function getPosition(p: SgpParticipantLol): AnnualPosition | null {
-  const value = (p.teamPosition || p.individualPosition || '').toUpperCase()
+  const value = String(p.teamPosition || p.individualPosition || '').toUpperCase()
   return (POSITIONS as string[]).includes(value) ? value as AnnualPosition : null
 }
 
