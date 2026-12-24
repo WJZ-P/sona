@@ -3,41 +3,44 @@ import { store } from '@/lib/store'
 import { lcu, LcuEventUri } from '@/lib/lcu'
 import type { LCUEventMessage, GameflowPhase, ReadyCheck } from '@/lib/lcu'
 
-// ==================== 自动接受对局 ====================
+// ==================== Auto accept match ====================
 
 const AUTO_ACCEPT_MAX_DELAY_MS = 15000
 
 let autoAcceptUnsub: (() => void) | null = null
-/** ready-check 事件取消订阅，用于监听玩家自己的拒绝（兜底保护） */
+/** Unsubscribe handle for ready-check events, used to watch for the player's own decline (fallback safety net) */
 let readyCheckUnsub: (() => void) | null = null
-/** 记录当次 ReadyCheck 已调度的定时器，phase 离开 ReadyCheck 要清掉防止误触 */
+/** Timer scheduled for the current ReadyCheck; clear it when phase leaves ReadyCheck to avoid accidental accepts */
 let autoAcceptTimer: ReturnType<typeof setTimeout> | null = null
 /**
- * 本次 ReadyCheck 是否已经自动接受过。
+ * Whether we already auto-accepted during this ReadyCheck.
  *
- * ReadyCheck 期间相关事件会持续推送，若每次都接受，玩家手动拒绝后会被立刻再次接受，
- * 与"允许接受后再拒绝"功能冲突。这里只在进入 ReadyCheck 时接受一次，
- * 离开 ReadyCheck（拒绝/超时/进入选人）后重置，使下一次匹配仍能自动接受。
+ * Events keep firing during ReadyCheck; accepting every time would immediately re-accept
+ * after the player manually declines, conflicting with the "allow decline after accept"
+ * feature. So we accept only once when entering ReadyCheck, and reset on leaving ReadyCheck
+ * (decline/timeout/entering champ select) so the next match can still be auto-accepted.
  */
 let hasAcceptedThisReadyCheck = false
 /**
- * 用户在本次匹配会话中是否主动拒绝过。
+ * Whether the user actively declined during this matchmaking session.
  *
- * 玩家点拒绝后，客户端往往会立刻重新匹配并再次弹 ReadyCheck，
- * 若此时自动接受又秒接，玩家的"拒绝"意图会被反复覆盖（拒了又被接）。
- * 因此玩家一旦主动拒绝就暂停自动接受，直到玩家回到大厅（Lobby/None）
- * 重新发起匹配、或主动接受时再恢复。由"允许接受后再拒绝"功能通知。
+ * After the player clicks decline, the client often immediately re-queues and pops ReadyCheck
+ * again; if auto accept instant-accepts it, the player's "decline" intent gets overridden
+ * repeatedly (declined and then accepted anyway). So once the player actively declines we pause
+ * auto accept until the player returns to the lobby (Lobby/None) to queue again, or actively
+ * accepts. Notified by the "allow decline after accept" feature.
  */
 let userDeclinedThisSession = false
 
 /**
- * 计算本次 accept 的延迟毫秒数：
- *   - minMs / maxMs 任一不是有限数、负数、或 max > 15000 → 视为无延迟（秒接）
- *   - min > max → 非法，秒接
- *   - min === max → 固定延迟
- *   - 否则 [min, max] 闭区间随机
+ * Computes the delay in ms for this accept:
+ *   - If minMs / maxMs is non-finite, negative, or max > 15000 -> treat as no delay (instant accept)
+ *   - min > max -> invalid, instant accept
+ *   - min === max -> fixed delay
+ *   - otherwise random in the closed interval [min, max]
  *
- * 这里严格校验：哪怕是"玩家手滑输了 99999"这种也不会真睡那么久，直接秒接兜底。
+ * Validation is strict: even if "the player fat-fingered 99999", we never actually sleep that long
+ * and fall back to instant accept.
  */
 function computeAcceptDelayMs(): number {
   const minMs = store.get('autoAcceptDelayMin')
@@ -48,16 +51,16 @@ function computeAcceptDelayMs(): number {
     minMs >= 0 && maxMs >= 0 &&
     maxMs <= AUTO_ACCEPT_MAX_DELAY_MS &&
     minMs <= maxMs &&
-    maxMs > 0  // 全 0 = 用户没配 = 秒接
+    maxMs > 0  // all zero = user didn't configure = instant accept
 
   if (!isValidRange) return 0
 
-  // [min, max] 均匀随机
+  // uniform random in [min, max]
   return Math.round(minMs + Math.random() * (maxMs - minMs))
 }
 
 function scheduleAcceptMatch() {
-  // 清理可能残留的上次调度（防御性）
+  // Clear any leftover timer from the previous schedule (defensive)
   if (autoAcceptTimer) {
     clearTimeout(autoAcceptTimer)
     autoAcceptTimer = null
@@ -75,15 +78,15 @@ function scheduleAcceptMatch() {
   if (delayMs === 0) {
     doAccept()
   } else {
-    logger.info('[AutoAccept] 随机延迟 %dms 后接受', delayMs)
+    logger.info('[AutoAccept] accepting after random delay of %dms', delayMs)
     autoAcceptTimer = setTimeout(doAccept, delayMs)
   }
 }
 
 /**
- * 因玩家主动拒绝而暂停自动接受：
- *   - 同步取消待执行的延迟接受（关键：哪怕延迟还没到也立刻撤销）
- *   - 标记本轮已处理 + 本会话暂停，避免被重新匹配后秒接
+ * Pauses auto accept because the player actively declined:
+ *   - synchronously cancels any pending delayed accept (crucial: cancel immediately even if the delay hasn't elapsed)
+ *   - marks this round as handled + pauses for the session, so re-queuing doesn't instant-accept
  */
 function suppressAutoAcceptForDecline(source: string) {
   const hadPending = autoAcceptTimer != null
@@ -92,30 +95,30 @@ function suppressAutoAcceptForDecline(source: string) {
     autoAcceptTimer = null
   }
 
-  // 已处于暂停且无待执行定时器时不重复打日志
+  // Don't log again if already paused with no pending timer
   if (userDeclinedThisSession && !hadPending) return
 
   userDeclinedThisSession = true
   hasAcceptedThisReadyCheck = true
-  logger.info('[AutoAccept] 玩家主动拒绝(%s)，已取消待执行接受并暂停自动接受直至回到大厅', source)
+  logger.info('[AutoAccept] player declined (%s); cancelled pending accept and paused auto accept until back in lobby', source)
 }
 
 /**
- * 通知：玩家主动拒绝了对局（来自"允许接受后再拒绝"功能的点击）。
- * 同步取消尚未触发的延迟接受，防止"延迟 3s、玩家 2s 点拒绝却仍被接受"。
+ * Notification: the player actively declined the match (clicked in the "allow decline after accept" feature).
+ * Synchronously cancels a not-yet-fired delayed accept, preventing "3s delay, player declines at 2s, still accepted".
  */
 export function notifyUserManuallyDeclined() {
   suppressAutoAcceptForDecline('click')
 }
 
 /**
- * 通知：玩家主动接受了对局（来自"允许接受后再拒绝"功能）。
- * 解除"主动拒绝"暂停，使后续仍可自动接受。
+ * Notification: the player actively accepted the match (clicked in the "allow decline after accept" feature).
+ * Lifts the "active decline" pause so auto accept can resume.
  */
 export function notifyUserManuallyAccepted() {
   if (userDeclinedThisSession) {
     userDeclinedThisSession = false
-    logger.info('[AutoAccept] 检测到玩家主动接受，恢复自动接受')
+    logger.info('[AutoAccept] player actively accepted; resuming auto accept')
   }
 }
 
@@ -124,27 +127,29 @@ export function updateAutoAccept(enabled: boolean) {
     autoAcceptUnsub = lcu.observe(LcuEventUri.GAMEFLOW_PHASE_CHANGE, (event: LCUEventMessage) => {
       const phase = event.data as GameflowPhase
       if (phase === 'ReadyCheck') {
-        // 每次 ReadyCheck 只接受一次；玩家本会话已主动拒绝过则不再自动接受
+        // Accept only once per ReadyCheck; skip auto accept if the player already actively declined this session
         if (!hasAcceptedThisReadyCheck && !userDeclinedThisSession) {
           hasAcceptedThisReadyCheck = true
           scheduleAcceptMatch()
         }
       } else {
-        // 离开 ReadyCheck（玩家手动拒绝 / 自动超时 / 队友拒绝 / 进入选人）时重置单次标志，
-        // 让下一次匹配仍可自动接受；并清掉可能残留的延迟定时器防止误触
+        // Leaving ReadyCheck (player manually declined / timed out / teammate declined / entered champ select):
+        // reset the once-per-check flag so the next match can still be auto-accepted; also clear any leftover
+        // delayed timer to avoid accidental accepts
         hasAcceptedThisReadyCheck = false
         if (autoAcceptTimer) {
           clearTimeout(autoAcceptTimer)
           autoAcceptTimer = null
         }
-        // 回到大厅 / 空闲 = 新的匹配会话，解除"主动拒绝"暂停
+        // Back in lobby / idle = new matchmaking session, lift the "active decline" pause
         if (phase === 'Lobby' || phase === 'None') {
           userDeclinedThisSession = false
         }
       }
     })
-    // 兜底保护：不依赖"允许接受后再拒绝"功能，只要本玩家响应变 Declined
-    // （原生按钮 / 我们的按钮 / 任何途径），立即取消待执行接受并暂停
+    // Fallback safety net: independent of the "allow decline after accept" feature; as soon as this
+    // player's response becomes Declined (native button / our button / any route), immediately cancel
+    // pending accepts and pause
     readyCheckUnsub = lcu.observe(LcuEventUri.READY_CHECK, (event: LCUEventMessage) => {
       const rc = event.data as ReadyCheck | null
       if (rc?.playerResponse === 'Declined') {

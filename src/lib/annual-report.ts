@@ -1,11 +1,11 @@
 /**
- * 年度总结
+ * Year in Review
  *
- * 分页拉取当前账号某一年的战绩，按「全年 / 峡谷 / 海斗」三种口径汇总成年度报告。
- * 只依赖 SGP 战绩接口（失败时 lcu 内部会回退到客户端原生战绩接口）。
+ * Paginates through the current account's match history for a given year, then aggregates it into an annual report under three scopes: "All / Rift / Hextech ARAM".
+ * Only depends on the SGP match history API (on failure, lcu internally falls back to the client's native match history API).
  *
- * - 全年总结与峡谷总结需要拉取该年全部战绩（不带队列过滤）；
- * - 海斗总结按海斗队列的 tag 拉取，局数少、速度快；如果本次运行已经拉过全部战绩，直接从中筛选。
+ * - The All and Rift summaries need to fetch every match in the year (without a queue filter);
+ * - The Hextech ARAM summary fetches by Hextech ARAM queue tag, so it's fast with few matches; if this run already fetched all matches, it filters from them directly.
  */
 import type { SgpGameSummaryLol, SgpParticipantLol } from '@/types/sgp'
 import { lcu, queueIdToTag } from '@/lib/lcu'
@@ -16,9 +16,9 @@ import {
   isHexMayhemGame,
 } from '@/lib/hex-mayhem-score'
 
-// ==================== 报告结构（UI 只依赖这些类型） ====================
+// ==================== Report structures (the UI only depends on these types) ====================
 
-/** all = 全年所有模式；rift = 召唤师峡谷（排位 / 匹配 / 快速模式，不含人机与自定义）；hex = 海克斯大乱斗 */
+/** all = every mode in the year; rift = Summoner's Rift (Ranked / Normal / Swiftplay, excluding Co-op vs. AI and customs); hex = Hextech ARAM */
 export type AnnualReportKind = 'all' | 'rift' | 'hex'
 
 export interface AnnualChampionStat {
@@ -36,7 +36,7 @@ export interface AnnualChampionStat {
 
 export interface AnnualAugmentStat {
   augmentId: number
-  /** 选到该强化的局数 */
+  /** Number of games in which this augment was picked */
   picks: number
   wins: number
   /** 0-1 */
@@ -47,7 +47,7 @@ export interface AnnualTeammateStat {
   puuid: string
   gameName: string
   tagLine: string
-  /** 同队局数 */
+  /** Number of games on the same team */
   games: number
   wins: number
   /** 0-1 */
@@ -64,7 +64,7 @@ export interface AnnualPositionStat {
   winRate: number
 }
 
-/** 按队列统计；UI 用 getQueueName(queueId) 显示名字，如「排位赛 单排/双排」 */
+/** Stats by queue; the UI shows the name via getQueueName(queueId), e.g. "Ranked Solo/Duo" */
 export interface AnnualQueueStat {
   queueId: number
   gameMode: string
@@ -74,11 +74,11 @@ export interface AnnualQueueStat {
   winRate: number
 }
 
-/** 单局高光（用于「最高伤害」「最多击杀」等卡片） */
+/** Single-game highlight (used for cards like "Most Damage", "Most Kills", etc.) */
 export interface AnnualHighlightGame {
   gameId: number
   queueId: number
-  /** 对局开始时间（毫秒时间戳） */
+  /** Match start time (ms timestamp) */
   startedAt: number
   championId: number
   win: boolean
@@ -88,12 +88,12 @@ export interface AnnualHighlightGame {
   damageToChampions: number
   healing: number
   damageTaken: number
-  /** 补刀数（小兵 + 野怪） */
+  /** CS (minions + jungle monsters) */
   cs: number
   visionScore: number
-  /** 对局时长（秒） */
+  /** Match duration (seconds) */
   durationSec: number
-  /** 这局的海斗战力（1000-4000），非海斗对局为 null */
+  /** This game's Hextech ARAM rating (1000-4000); null for non-Hextech ARAM games */
   hexScore: number | null
 }
 
@@ -102,27 +102,27 @@ export interface AnnualMonthStat {
   month: number
   games: number
   wins: number
-  /** 该月各局海斗战力的平均值；非海斗报告或该月没有海斗对局时为 null */
+  /** Average Hextech ARAM rating of games in this month; null for non-Hextech ARAM reports or months with no Hextech ARAM games */
   avgHexScore: number | null
 }
 
-/** 根据数据挑出的「年度人设」，UI 用 kind + id 选择文案与配色 */
+/** The "annual persona" picked from the data; the UI uses kind + id to choose copy and colors */
 export type AnnualPersonaId =
-  | 'damage-dealer' // 伤害制造机：场均伤害占比高
-  | 'unkillable' // 不死之身：场均死亡少
-  | 'teamfighter' // 团战发动机：参团率高
-  | 'healer' // 奶妈天使：对队友治疗 + 护盾高
-  | 'visionary' // 视野大师：分均视野高（只在峡谷对局足够多时出现）
-  | 'grinder' // 劳模：局数很多
-  | 'night-owl' // 夜猫子：深夜局占比高
-  | 'one-trick' // 绝活哥：最常玩英雄占比高
-  | 'all-rounder' // 六边形战士：兜底
+  | 'damage-dealer' // Damage dealer: high average damage share
+  | 'unkillable' // Unkillable: few deaths per game
+  | 'teamfighter' // Teamfight engine: high kill participation
+  | 'healer' // Guardian angel: high healing + shielding for teammates
+  | 'visionary' // Vision master: high vision per minute (only appears when there are enough Rift games)
+  | 'grinder' // Grinder: lots of games
+  | 'night-owl' // Night owl: high share of late-night games
+  | 'one-trick' // One-trick: high share of most-played champion
+  | 'all-rounder' // All-rounder: fallback
 
 export interface AnnualReport {
   kind: AnnualReportKind
   year: number
   puuid: string
-  /** 报告生成时间（毫秒时间戳） */
+  /** Report generation time (ms timestamp) */
   generatedAt: number
 
   totalGames: number
@@ -130,24 +130,24 @@ export interface AnnualReport {
   losses: number
   /** 0-1 */
   winRate: number
-  /** 总游戏时长（秒） */
+  /** Total time played (seconds) */
   totalTimePlayedSec: number
 
   totalKills: number
   totalDeaths: number
   totalAssists: number
-  /** 全年 (K + A) / max(D, 1) */
+  /** Yearly (K + A) / max(D, 1) */
   kda: number
   totalDamageToChampions: number
-  /** 自身治疗 + 对队友治疗 + 对队友护盾 */
+  /** Self healing + healing to teammates + shielding on teammates */
   totalHealing: number
   totalDamageTaken: number
   totalGold: number
-  /** 总补刀（小兵 + 野怪） */
+  /** Total CS (minions + jungle monsters) */
   totalCs: number
-  /** 分均补刀 */
+  /** CS per minute */
   avgCsPerMinute: number
-  /** 场均视野得分 */
+  /** Average vision score per game */
   avgVisionScore: number
 
   doubleKills: number
@@ -155,45 +155,45 @@ export interface AnnualReport {
   quadraKills: number
   pentaKills: number
 
-  /** 最长连胜 / 连败（按时间顺序） */
+  /** Longest win streak / loss streak (chronological) */
   longestWinStreak: number
   longestLossStreak: number
 
-  /** 海斗专属：全年各局海斗战力的平均值（1000-4000，2500 为平均水平）；其他报告为 null */
+  /** Hextech ARAM only: average Hextech ARAM rating across the year's games (1000-4000, 2500 is average); null for other reports */
   avgHexScore: number | null
-  /** 海斗专属：单局最高海斗战力；其他报告为 null */
+  /** Hextech ARAM only: highest single-game Hextech ARAM rating; null for other reports */
   bestHexScore: number | null
 
-  /** 第一局与最后一局的时间（毫秒时间戳） */
+  /** Start times of the first and last game (ms timestamps) */
   firstGameAt: number | null
   lastGameAt: number | null
-  /** 开局时间最晚的一局（按 0:00-5:59 视为「深夜」，越接近 6 点越晚） */
+  /** The game that started latest at night (0:00-5:59 counts as "late night", closer to 6 AM is later) */
   latestNightGame: AnnualHighlightGame | null
-  /** 0:00-5:59 开局的局数 */
+  /** Number of games started between 0:00 and 5:59 */
   nightGames: number
-  /** 一天之内打得最多的日期（YYYY-MM-DD）与局数 */
+  /** Date with the most games in a single day (YYYY-MM-DD) and the game count */
   busiestDay: { date: string; games: number } | null
 
-  /** 按局数排序的英雄，最多 10 个 */
+  /** Champions sorted by games, up to 10 */
   topChampions: AnnualChampionStat[]
-  /** 不同英雄数量 */
+  /** Number of unique champions */
   uniqueChampions: number
-  /** 至少 5 局里胜率最高的英雄 */
+  /** Champion with the highest win rate among those with at least 5 games */
   bestWinRateChampion: AnnualChampionStat | null
 
-  /** 海斗专属：按选择次数排序的海克斯强化，最多 12 个；其他报告为空数组 */
+  /** Hextech ARAM only: Hextech augments sorted by pick count, up to 12; empty array for other reports */
   topAugments: AnnualAugmentStat[]
-  /** 海斗专属：至少 5 次选择里胜率最高的强化；其他报告为 null */
+  /** Hextech ARAM only: augment with the highest win rate among those picked at least 5 times; null for other reports */
   bestWinRateAugment: AnnualAugmentStat | null
 
-  /** 峡谷专属：五个位置的局数与胜率，按局数排序，没打过的位置不出现；其他报告为空数组 */
+  /** Rift only: games and win rate for the five positions, sorted by games; unplayed positions are omitted; empty array for other reports */
   positions: AnnualPositionStat[]
-  /** 排位局数（单双排 420 + 灵活组排 440） */
+  /** Ranked games (Solo/Duo 420 + Flex 440) */
   rankedGames: number
-  /** 按队列统计，按局数排序，最多 8 个（全年总结里就是「模式分布」） */
+  /** Stats by queue, sorted by games, up to 8 (this is the "mode distribution" in the All summary) */
   queues: AnnualQueueStat[]
 
-  /** 同队至少 3 局的队友，按局数排序，最多 5 个（通常就是开黑搭子） */
+  /** Teammates who shared a team for at least 3 games, sorted by games, up to 5 (usually your premade partners) */
   topTeammates: AnnualTeammateStat[]
 
   highlights: {
@@ -202,44 +202,44 @@ export interface AnnualReport {
     mostHealing: AnnualHighlightGame | null
     mostDamageTaken: AnnualHighlightGame | null
     longestGame: AnnualHighlightGame | null
-    /** 海斗专属，其他报告为 null */
+    /** Hextech ARAM only, null for other reports */
     bestHexScore: AnnualHighlightGame | null
-    /** 峡谷专属，其他报告为 null */
+    /** Rift only, null for other reports */
     mostCs: AnnualHighlightGame | null
-    /** 峡谷专属，其他报告为 null */
+    /** Rift only, null for other reports */
     mostVision: AnnualHighlightGame | null
   }
 
-  /** 1-12 月，固定 12 项 */
+  /** Months 1-12, always 12 items */
   monthly: AnnualMonthStat[]
 
   persona: AnnualPersonaId
 }
 
 export interface AnnualReportProgress {
-  /** 已请求的页数 */
+  /** Number of pages requested */
   pages: number
-  /** 已扫描的对局数（含其他年份 / 其他模式） */
+  /** Number of games scanned (including other years / other modes) */
   scannedGames: number
-  /** 已收集到的、属于本次报告口径的对局数 */
+  /** Number of collected games that belong to this report's scope */
   matchedGames: number
 }
 
 export interface LoadAnnualReportOptions {
   onProgress?: (progress: AnnualReportProgress) => void
   signal?: AbortSignal
-  /** 忽略缓存重新拉取 */
+  /** Ignore the cache and refetch */
   force?: boolean
 }
 
-// ==================== 口径 ====================
+// ==================== Scopes ====================
 
 const SUMMONERS_RIFT_MAP_ID = 11
 const RIFT_GAME_MODES = new Set(['CLASSIC', 'SWIFTPLAY'])
 const RANKED_QUEUE_IDS = new Set([420, 440])
 const POSITIONS: AnnualPosition[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 
-/** 召唤师峡谷的玩家对战：排位、匹配、快速模式；不含人机、自定义、无限火力等 */
+/** Summoner's Rift PvP: Ranked, Normal, Swiftplay; excludes Co-op vs. AI, customs, URF, etc. */
 export function isRiftGame(game: SgpGameSummaryLol): boolean {
   const { mapId, gameMode, queueId } = game.json
   if (mapId !== SUMMONERS_RIFT_MAP_ID || !RIFT_GAME_MODES.has((gameMode ?? '').toUpperCase())) return false
@@ -247,7 +247,7 @@ export function isRiftGame(game: SgpGameSummaryLol): boolean {
   return getQueue(queueId)?.category !== 'VersusAi'
 }
 
-/** 全年口径：所有匹配出来的对局，不含自定义房间与训练模式 */
+/** All scope: every matched game, excluding custom lobbies and Practice Tool */
 function isCountedGame(game: SgpGameSummaryLol): boolean {
   if (!game.json.queueId || game.json.queueId <= 0) return false
   return (game.json.gameMode ?? '').toUpperCase() !== 'PRACTICETOOL'
@@ -259,24 +259,24 @@ const KIND_FILTERS: Record<AnnualReportKind, (game: SgpGameSummaryLol) => boolea
   hex: isHexMayhemGame,
 }
 
-// ==================== 拉取 ====================
+// ==================== Fetching ====================
 
 const PAGE_SIZE = 100
-/** 确认单页能返回满 PAGE_SIZE 条之后，每批并发请求的页数 */
+/** Number of pages per concurrent batch after confirming a single page returns a full PAGE_SIZE entries */
 const PAGE_CONCURRENCY = 3
-/** 安全上限：防止接口异常时无限翻页。全部战绩最多 8000 局，单个队列最多 4000 局 */
+/** Safety cap: prevents infinite pagination if the API misbehaves. At most 8000 games in total, 4000 per queue */
 const MAX_PAGES_ALL = 80
 const MAX_PAGES_PER_QUEUE = 40
-/** 少于这个时长视为重开局，不计入 */
+/** Games shorter than this are treated as remakes and excluded */
 const MIN_GAME_DURATION_SEC = 180
 const NIGHT_END_HOUR = 6
 
-/** 已拉取的原始战绩：`${puuid}:${year}:all` 为全部战绩，`${puuid}:${year}:hex` 为海斗队列战绩 */
+/** Fetched raw match history: `${puuid}:${year}:all` for all games, `${puuid}:${year}:hex` for Hextech ARAM queue games */
 const rawGamesCache = new Map<string, SgpGameSummaryLol[]>()
 const reportCache = new Map<string, AnnualReport>()
 
 /**
- * 生成某一年某种口径的年度总结。同一账号在本次客户端运行期间会缓存，传 force 重新拉取。
+ * Build the Year in Review for a given year and scope. Cached per account for the current client run; pass force to refetch.
  */
 export async function loadAnnualReport(
   kind: AnnualReportKind,
@@ -284,7 +284,7 @@ export async function loadAnnualReport(
   options: LoadAnnualReportOptions = {},
 ): Promise<AnnualReport> {
   const puuid = getPuuid() || (await lcu.getSummonerInfo()).puuid
-  if (!puuid) throw new Error('无法获取当前账号的 PUUID')
+  if (!puuid) throw new Error('Unable to get the current account PUUID')
 
   const reportKey = `${puuid}:${year}:${kind}`
   const cached = reportCache.get(reportKey)
@@ -294,7 +294,7 @@ export async function loadAnnualReport(
   const yearPrefix = `${puuid}:${year}:`
   const allKey = `${yearPrefix}all`
   const hexKey = `${yearPrefix}hex`
-  // force 时不读原始战绩缓存，但也不提前清空：拉取中途失败或被取消时，其他口径已有的报告仍然可用
+  // On force, don't read the raw match cache, but don't clear it early either: if fetching fails or is cancelled midway, existing reports for other scopes remain usable
   const cachedAll = options.force ? undefined : rawGamesCache.get(allKey)
   const cachedHex = options.force ? undefined : rawGamesCache.get(hexKey)
   const freshRaw = new Map<string, SgpGameSummaryLol[]>()
@@ -311,7 +311,7 @@ export async function loadAnnualReport(
       freshRaw.set(hexKey, hexGames)
       games = hexGames.filter(filter)
     } else {
-      // 资源还没加载好时拿不到海斗队列 ID，只能拉全部战绩再本地筛选
+      // When assets haven't finished loading, Hextech ARAM queue IDs are unavailable, so fetch all games and filter locally
       const all = await fetchAllGames(puuid, year, filter, options)
       freshRaw.set(allKey, all)
       games = all.filter(filter)
@@ -324,7 +324,7 @@ export async function loadAnnualReport(
 
   const report = buildReport(kind, year, puuid, games)
 
-  // 拉取成功后才更新缓存。重新生成时，这一年其他口径的旧报告与新数据不一致，一并丢弃
+  // Only update the cache after fetching succeeds. On regeneration, old reports for other scopes of this year are inconsistent with the new data, so discard them too
   if (options.force) {
     for (const key of [...reportCache.keys()]) {
       if (key.startsWith(yearPrefix)) reportCache.delete(key)
@@ -346,9 +346,9 @@ function fetchAllGames(
 }
 
 /**
- * 按 tag 逐个分页拉取某一年的战绩。
- * @param keep 决定哪些对局要收集
- * @param progressFilter 决定进度里的 matchedGames 统计哪些对局（默认与 keep 相同）
+ * Paginate through one year's match history tag by tag.
+ * @param keep decides which games to collect
+ * @param progressFilter decides which games count toward matchedGames in progress (defaults to the same as keep)
  */
 async function fetchYearGames(
   puuid: string,
@@ -367,22 +367,22 @@ async function fetchYearGames(
   for (const tag of tags) {
     let startIndex = 0
     let pagesFetched = 0
-    // 第一页先单独请求；确认接口单页能返回满 PAGE_SIZE 条之后，才按固定偏移并发请求后面的页
+    // Fetch the first page separately; only after confirming the API returns a full PAGE_SIZE page do we request later pages concurrently at fixed offsets
     let parallel = false
     let finished = false
 
     while (!finished && pagesFetched < maxPages) {
-      if (options.signal?.aborted) throw new DOMException('已取消', 'AbortError')
+      if (options.signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
 
       const batchSize = parallel ? Math.min(PAGE_CONCURRENCY, maxPages - pagesFetched) : 1
       const offsets = Array.from({ length: batchSize }, (_, i) => startIndex + i * PAGE_SIZE)
       const responses = await Promise.all(
         offsets.map((offset) => lcu.getSgpMatchHistory(puuid, { startIndex: offset, count: PAGE_SIZE, tag: tag || undefined })),
       )
-      // 请求进行中无法中断，回来后再检查一次，避免取消后仍然写入缓存
-      if (options.signal?.aborted) throw new DOMException('已取消', 'AbortError')
+      // Requests can't be interrupted mid-flight; check again after they return so nothing is written to the cache after cancellation
+      if (options.signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
 
-      // 按从新到旧的顺序处理这一批
+      // Process this batch newest to oldest
       for (let i = 0; i < responses.length; i++) {
         const page = responses[i]?.games
         const games = Array.isArray(page) ? page : []
@@ -391,10 +391,10 @@ async function fetchYearGames(
         progress.scannedGames += games.length
 
         let reachedOlderYear = false
-        // 用原始条数翻页，坏记录只影响自身，不影响后一页的偏移量。
+        // Paginate using the raw count; a bad record only affects itself and not the next page's offset.
         for (const raw of games) {
           const startedAt = getGameStartedAt(raw)
-          // 缺少时间戳的对局无法判断年份，跳过；不能当成更早的对局，否则会提前停止翻页
+          // Games without a timestamp can't be placed in a year; skip them, and don't treat them as older games or pagination would stop early
           if (!startedAt) continue
           if (startedAt < yearStart) {
             reachedOlderYear = true
@@ -410,13 +410,13 @@ async function fetchYearGames(
         }
         startIndex = offsets[i] + games.length
 
-        // 战绩按新到旧返回：已经翻到更早的年份，或者没有更多数据，就停止。
-        // 不用「不足一页」判断结束：接口单页上限可能小于 PAGE_SIZE，那样第一页之后就会误停。
+        // Match history comes back newest to oldest: stop once we've reached an earlier year or there's no more data.
+        // Don't use "fewer than a page" to detect the end: the API's per-page limit may be lower than PAGE_SIZE, which would stop early right after the first page.
         if (reachedOlderYear || games.length === 0) {
           finished = true
           break
         }
-        // 这一页没装满：同一批里按固定偏移取回的后续页会跳过一段对局，丢弃它们，从实际位置逐页继续
+        // This page wasn't full: later pages in the same batch fetched at fixed offsets skipped some games, so discard them and continue page by page from the actual position
         if (games.length < PAGE_SIZE) {
           parallel = false
           break
@@ -433,7 +433,7 @@ async function fetchYearGames(
 function getGameStartedAt(game: SgpGameSummaryLol | null | undefined): number {
   const data = game?.json
   for (const timestamp of [data?.gameStartTimestamp, data?.gameCreation]) {
-    // 非法时间（如 0 或秒级占位值）不应被当作已经翻到了往年。
+    // Invalid timestamps (like 0 or second-level placeholders) must not be treated as having reached an earlier year.
     if (typeof timestamp === 'number' && Number.isSafeInteger(timestamp)
       && timestamp >= 1e12 && timestamp <= 8.64e15) return timestamp
   }
@@ -445,7 +445,7 @@ function prepareReportGame(game: SgpGameSummaryLol, puuid: string): SgpGameSumma
   if (!Array.isArray(data.participants)) return null
   const participants = data.participants.filter((p) => p && typeof p === 'object')
   const me = participants.find((p) => p.puuid === puuid)
-  // 缺失胜负不能算作负场。过滤后再去重，以免残缺副本挤掉有效战绩。
+  // A missing win/loss must not be counted as a loss. Filter before deduplicating so an incomplete copy doesn't crowd out a valid match.
   if (!me || typeof me.win !== 'boolean' || getDurationSec(game, me) < MIN_GAME_DURATION_SEC) return null
   const gameMode = typeof data.gameMode === 'string' ? data.gameMode : ''
   if (participants.length === data.participants.length && gameMode === data.gameMode) return game
@@ -456,11 +456,11 @@ function stat(value: number): number {
   return Number.isFinite(value) && value >= 0 ? value : 0
 }
 
-// ==================== 汇总 ====================
+// ==================== Aggregation ====================
 
 /**
- * 人设判定的基准值：大致对应「这个模式里明显高于普通玩家」的水平。
- * 峡谷与大乱斗类模式差别很大，按每局所在的模式分别累加基准，混合口径（全年）也不会失真。
+ * Persona baseline values: roughly the level "clearly above an average player in this mode".
+ * Rift and ARAM-like modes differ a lot, so baselines are accumulated separately per game's mode; mixed scopes (All) stay accurate too.
  */
 const PERSONA_BASELINES = {
   rift: { killParticipation: 0.65, deaths: 3.5, allyHealing: 7000 },
@@ -470,7 +470,7 @@ const DAMAGE_SHARE_BASELINE = 0.28
 const VISION_PER_MINUTE_BASELINE = 1.6
 
 function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGames: SgpGameSummaryLol[]): AnnualReport {
-  // 原始缓存只包含 prepareReportGame 验证过的对局。
+  // The raw cache only contains games validated by prepareReportGame.
   const games = rawGames
     .map((game) => ({ game, me: game.json.participants.find((p) => p.puuid === puuid)! }))
     .sort((a, b) => getGameStartedAt(a.game) - getGameStartedAt(b.game))
@@ -505,7 +505,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
   let nightGames = 0
   let latestNight: { minutes: number; game: AnnualHighlightGame } | null = null
 
-  // 人设用：实际值与基准值分别累加，最后取比值
+  // For personas: accumulate actual values and baseline values separately, then take the ratio
   let damageShareSum = 0
   let killParticipationSum = 0, killParticipationBaseline = 0
   let deathsBaseline = 0
@@ -554,7 +554,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       hexScore,
     }
 
-    // ---- 总量 ----
+    // ---- Totals ----
     if (me.win) wins++
     totalTime += durationSec
     kills += highlight.kills
@@ -574,7 +574,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     pentas += stat(me.pentaKills)
     if (RANKED_QUEUE_IDS.has(queueId)) rankedGames++
 
-    // ---- 人设用的比例 ----
+    // ---- Ratios for personas ----
     const baseline = riftGame ? PERSONA_BASELINES.rift : PERSONA_BASELINES.other
     const team = game.json.participants.filter((p) => me.teamId != null && p.teamId === me.teamId)
     const teamDamage = team.reduce((sum, p) => sum + stat(p.totalDamageDealtToChampions), 0)
@@ -590,7 +590,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       riftVisionPerMinuteSum += highlight.visionScore / minutes
     }
 
-    // ---- 连胜 / 连败 ----
+    // ---- Win/loss streaks ----
     if (me.win) {
       winStreak++
       lossStreak = 0
@@ -601,7 +601,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     longestWin = Math.max(longestWin, winStreak)
     longestLoss = Math.max(longestLoss, lossStreak)
 
-    // ---- 海斗战力 ----
+    // ---- Hextech ARAM rating ----
     if (hexScore != null) {
       scoreSum += hexScore
       scoreCount++
@@ -609,12 +609,12 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       monthlyScoreCount[date.getMonth()]++
     }
 
-    // ---- 月度 ----
+    // ---- Monthly ----
     const month = monthly[date.getMonth()]
     month.games++
     if (me.win) month.wins++
 
-    // ---- 时间 ----
+    // ---- Time ----
     const dayKey = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
     days.set(dayKey, (days.get(dayKey) ?? 0) + 1)
     if (date.getHours() < NIGHT_END_HOUR) {
@@ -623,7 +623,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       if (!latestNight || minuteOfDay > latestNight.minutes) latestNight = { minutes: minuteOfDay, game: highlight }
     }
 
-    // ---- 英雄 ----
+    // ---- Champions ----
     const champion = champions.get(me.championId) ?? {
       championId: me.championId, games: 0, wins: 0, winRate: 0, kills: 0, deaths: 0, assists: 0, kda: 0,
     }
@@ -634,7 +634,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     champion.assists += highlight.assists
     if (me.championId > 0) champions.set(me.championId, champion)
 
-    // ---- 海克斯强化（海斗专属） ----
+    // ---- Hextech augments (Hextech ARAM only) ----
     if (isHex) {
       for (const augmentId of getAugmentIds(me)) {
         const augment = augments.get(augmentId) ?? { augmentId, picks: 0, wins: 0, winRate: 0 }
@@ -644,7 +644,7 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       }
     }
 
-    // ---- 位置（峡谷专属） ----
+    // ---- Positions (Rift only) ----
     if (isRift) {
       const position = getPosition(me)
       if (position) {
@@ -655,13 +655,13 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       }
     }
 
-    // ---- 队列 ----
+    // ---- Queues ----
     const queue = queues.get(queueId) ?? { queueId, gameMode: game.json.gameMode, games: 0, wins: 0, winRate: 0 }
     queue.games++
     if (me.win) queue.wins++
     queues.set(queueId, queue)
 
-    // ---- 队友 ----
+    // ---- Teammates ----
     for (const mate of team) {
       if (mate.puuid === puuid || !mate.puuid) continue
       const stat = teammates.get(mate.puuid) ?? {
@@ -674,13 +674,13 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
       }
       stat.games++
       if (me.win) stat.wins++
-      // 用最近一次看到的名字，玩家改名后显示新名字
+      // Use the most recently seen name so renamed players show their new name
       stat.gameName = mate.riotIdGameName || mate.summonerName || stat.gameName
       stat.tagLine = mate.riotIdTagline || stat.tagLine
       teammates.set(mate.puuid, stat)
     }
 
-    // ---- 高光 ----
+    // ---- Highlights ----
     if (Number.isFinite(me.totalDamageDealtToChampions)) highlights.mostDamage = pickMax(highlights.mostDamage, highlight, (g) => g.damageToChampions)
     if (Number.isFinite(me.kills)) highlights.mostKills = pickMax(highlights.mostKills, highlight, (g) => g.kills)
     if ([me.totalHeal, me.totalHealsOnTeammates, me.totalDamageShieldedOnTeammates].some(Number.isFinite)) {
@@ -770,14 +770,15 @@ function buildReport(kind: AnnualReportKind, year: number, puuid: string, rawGam
     killParticipation: killParticipationBaseline > 0 ? killParticipationSum / killParticipationBaseline : 0,
     survival: deaths > 0 ? deathsBaseline / deaths : deathsBaseline > 0 ? 2 : 0,
     allyHealing: allyHealingBaseline > 0 ? allyHealing / allyHealingBaseline : 0,
-    // 视野只在峡谷对局里有意义，且至少 20 局峡谷才参与判定
+    // Vision is only meaningful in Rift games, and requires at least 20 Rift games to participate in the decision
     vision: riftGames >= 20 ? riftVisionPerMinuteSum / riftGames / VISION_PER_MINUTE_BASELINE : 0,
   })
   return report
 }
 
 /**
- * 按「最突出」的那一项挑人设：每项都已经换算成「实际值 / 基准值」，取最大的那个，不足 1 就是六边形战士。
+ * Pick the persona by the "most standout" metric: each metric is already converted to "actual / baseline", so take the largest;
+ * if all are below 1, it's the all-rounder.
  */
 function pickPersona(
   report: AnnualReport,
@@ -793,7 +794,7 @@ function pickPersona(
     ['unkillable', scores.survival],
     ['healer', scores.allyHealing],
     ['visionary', scores.vision],
-    // 全年口径包含所有模式，局数门槛相应提高
+    // The All scope includes every mode, so the game threshold is raised accordingly
     ['grinder', games / (report.kind === 'all' ? 800 : 400)],
     ['night-owl', games >= 20 ? (report.nightGames / games) / 0.25 : 0],
     ['one-trick', games >= 20 ? topShare / 0.25 : 0],
@@ -802,7 +803,7 @@ function pickPersona(
   return score >= 1 ? best : 'all-rounder'
 }
 
-// ==================== 工具 ====================
+// ==================== Utilities ====================
 
 function getDurationSec(game: SgpGameSummaryLol, me: SgpParticipantLol): number {
   return stat(me.timePlayed) || stat(game.json.gameDuration)
@@ -826,7 +827,7 @@ function pickMax<T>(current: T | null, candidate: T, value: (item: T) => number)
   return !current || value(candidate) > value(current) ? candidate : current
 }
 
-/** 取 value 最大的一项；并列时取 tieBreak 更大的（比如局数更多、样本更可信的）。 */
+/** Take the item with the largest value; on ties, prefer the larger tieBreak (e.g. more games, a more reliable sample). */
 function pickBest<T>(items: T[], value: (item: T) => number, tieBreak: (item: T) => number = () => 0): T | null {
   return items.reduce<T | null>((best, item) => {
     if (!best) return item

@@ -155,7 +155,7 @@ export function checkForUpdates(): Promise<UpdateState> {
       if (isHandledByDynamicUpdate(latestVersion)) {
         const next: UpdateState = { status: 'latest', info: null, error: '' }
         setState(next)
-        logger.info('[Update] 新版本 %s 由热更新在后台下载，不再提示手动更新。', latestVersion)
+        logger.info('[Update] New version %s is downloaded in the background by hot update; skipping manual update prompt.', latestVersion)
         return next
       }
 
@@ -168,7 +168,7 @@ export function checkForUpdates(): Promise<UpdateState> {
       if (latestVersion === skippedVersion) {
         const next: UpdateState = { status: 'latest', info: null, error: '' }
         setState(next)
-        logger.info('[Update] 已跳过版本 %s，本次不再提示。', latestVersion)
+        logger.info('[Update] Skipped version %s; no prompt this time.', latestVersion)
         return next
       }
 
@@ -180,12 +180,12 @@ export function checkForUpdates(): Promise<UpdateState> {
           latestVersion,
           releaseName: release.name || `Sona v${latestVersion}`,
           releaseUrl: release.html_url || RELEASE_PAGE_URL,
-          releaseBody: release.body || '该版本没有填写更新说明。',
+          releaseBody: release.body || 'No release notes were provided for this version.',
           publishedAt: release.published_at || '',
         },
       }
       setState(next)
-      logger.info('[Update] 检测到新版本: %s -> %s', currentVersion, latestVersion)
+      logger.info('[Update] New version detected: %s -> %s', currentVersion, latestVersion)
       notifyUpdateAvailable(currentVersion, latestVersion)
       return next
     })
@@ -193,7 +193,7 @@ export function checkForUpdates(): Promise<UpdateState> {
       const message = err instanceof Error ? err.message : String(err)
       const next: UpdateState = { status: 'error', info: null, error: message }
       setState(next)
-      logger.warn('[Update] 检查更新失败:', err)
+      logger.warn('[Update] Failed to check for updates:', err)
       return next
     })
     .finally(() => {
@@ -204,8 +204,9 @@ export function checkForUpdates(): Promise<UpdateState> {
 }
 
 /**
- * 运行在壳上且开启了热更新时，新版本由壳在后台下载，不需要提示用户手动下载；
- * 只有新版本要求更高的壳接口（壳写入了 MANUAL_UPDATE_REQUIRED_STORE_KEY）时才照常提示。
+ * When running on the shell with hot update enabled, the shell downloads new versions in the background,
+ * so no manual download prompt is needed. Prompt as usual only when the new version requires a newer shell
+ * API (the shell writes MANUAL_UPDATE_REQUIRED_STORE_KEY).
  */
 function isHandledByDynamicUpdate(latestVersion: string): boolean {
   if (!getShellEnv() || !store.get('dynamicCoreUpdate')) return false
@@ -226,7 +227,7 @@ export function skipUpdateVersion(version: string): UpdateState {
     emit()
   }
 
-  logger.info('[Update] 跳过版本更新提醒: %s', normalizedVersion)
+  logger.info('[Update] Skipping update prompt for version: %s', normalizedVersion)
   return getUpdateState()
 }
 
@@ -240,10 +241,10 @@ function notifyUpdateAvailable(currentVersion: string, latestVersion: string) {
   notifiedVersion = latestVersion
 
   void lcu.sendNotification(
-    '检测到 Sona 新版本',
-    `${currentVersion} → ${latestVersion}，打开 Sona 面板查看更新内容。`,
+    'New Sona version available',
+    `${currentVersion} → ${latestVersion}. Open the Sona panel to see what's new.`,
   ).catch((err) => {
     notifiedVersion = ''
-    logger.warn('[Update] 发送更新通知失败:', err)
+    logger.warn('[Update] Failed to send update notification:', err)
   })
 }

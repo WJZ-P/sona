@@ -1,8 +1,8 @@
 /**
- * 功能管理模块
+ * Feature management module
  *
- * 监听 store 配置变化，自动开启/关闭对应的插件功能。
- * 在 index.tsx 的 load() 中调用 initFeatures() 即可。
+ * Listens for store config changes and automatically enables/disables the corresponding plugin features.
+ * Just call initFeatures() in load() of index.tsx.
  */
 
 import { logger } from '@/index'
@@ -55,7 +55,7 @@ import { getQueue } from '@/lib/assets'
 import { deobfuscateChampSelectPuuid } from '@/lib/champ-select-puuid'
 import { translate } from '@/i18n'
 
-// ==================== 共享：查询队友胜率 ====================
+// ==================== Shared: query teammate win rates ====================
 
 type ChampSelectTeamPlayer = ChampSelectSession['myTeam'][number]
 
@@ -67,7 +67,7 @@ interface TeammateStats {
   obfuscatedPuuid: string
   gameName: string
   tagLine: string
-  winRate: number | null  // null = 查询失败或无战绩
+  winRate: number | null  // null = query failed or no match history
   wins: number
   total: number
   avgK: number
@@ -75,13 +75,13 @@ interface TeammateStats {
   avgA: number
   kdaNum: number
   strengthScore: SonaPlayerStrengthScore | null
-  /** 海斗分，仅当前队列为海克斯大乱斗时计算 */
+  /** Hextech ARAM rating, calculated only when the current queue is Hextech ARAM */
   hexMayhemScore: HexMayhemScore | null
 }
 
 interface TeamStatsResult {
   isBlue: boolean
-  /** 当前队列是否为海克斯大乱斗 */
+  /** Whether the current queue is Hextech ARAM */
   isHexMayhem: boolean
   stats: TeammateStats[]
   queueId: number
@@ -97,7 +97,7 @@ function getPlayerStatsKey(player: Pick<ChampSelectTeamPlayer, 'puuid' | 'summon
 }
 
 function getTeammateStatsKey(stat: TeammateStats): string {
-  // 匿名模式下优先使用会话中的混淆 ID，换楼后仍可与最新 session 稳定对应。
+  // In anonymous mode, prefer the obfuscated ID from the session so it still maps reliably to the latest session after position swaps.
   if (stat.obfuscatedPuuid) return `obfuscated-puuid:${stat.obfuscatedPuuid}`
   if (stat.obfuscatedSummonerId) return `obfuscated-summoner:${stat.obfuscatedSummonerId}`
   if (stat.puuid) return `puuid:${stat.puuid}`
@@ -106,8 +106,8 @@ function getTeammateStatsKey(stat: TeammateStats): string {
 }
 
 /**
- * 正常模式直接使用 puuid；匿名模式则还原 obfuscatedPuuid。
- * 只处理 HIDDEN，避免未来客户端引入其他可见性类型时误判。
+ * Normal mode uses puuid directly; anonymous mode restores obfuscatedPuuid.
+ * Only handle HIDDEN so we do not misjudge if the client introduces other visibility types in the future.
  */
 function resolveChampSelectPuuid(player: ChampSelectTeamPlayer): string {
   if (player.puuid) return player.puuid
@@ -115,15 +115,15 @@ function resolveChampSelectPuuid(player: ChampSelectTeamPlayer): string {
   return deobfuscateChampSelectPuuid(player.obfuscatedPuuid)
 }
 
-/** 去重：同一个 ChampSelect 阶段多个功能需要同一份数据时，复用同一轮请求 */
+/** Deduplication: when multiple features in the same ChampSelect phase need the same data, reuse the same request round */
 let _fetchTeamStatsPromise: Promise<TeamStatsResult> | null = null
 
 /**
- * 查询当前选人阶段所有队友的近期战绩
- * 使用 SGP 接口 + tag 参数按当前游戏模式服务端过滤，拉 100 条
- * 返回 { isBlue, queueId, stats[], fetchCount }
+ * Query recent match history for all teammates in the current champion select phase
+ * Uses the SGP API + tag parameter for server-side filtering by current game mode, fetching 100 entries
+ * Returns { isBlue, queueId, stats[], fetchCount }
  *
- * 多次并发调用会复用同一轮请求（promise 去重）
+ * Concurrent calls reuse the same request round (promise dedup)
  */
 async function fetchTeamStats(): Promise<TeamStatsResult> {
   if (_fetchTeamStatsPromise) return _fetchTeamStatsPromise
@@ -141,21 +141,21 @@ async function _doFetchTeamStats(): Promise<TeamStatsResult> {
   const localPlayer = session.myTeam.find((p) => p.cellId === session.localPlayerCellId)
   const isBlue = localPlayer ? localPlayer.cellId < 5 : true
 
-  // 直接从 ChampSelectSession 拿 queueId，无需额外请求
+  // Get queueId directly from ChampSelectSession without an extra request
   const currentQueueId = session.queueId
-  logger.info('[TeamStats] 当前队列 ID: %d', currentQueueId)
+  logger.info('[TeamStats] Current queue ID: %d', currentQueueId)
 
-  // 将 queueId 转为 SGP tag
+  // Convert queueId to SGP tag
   const tag = queueIdToTag(currentQueueId)
   const isHexMayhem = isHexMayhemGameMode(getQueue(currentQueueId)?.gameMode)
 
-  // 取两个功能中较大的查询局数，确保数据充足（两者共用同一轮请求）
+  // Take the larger match count of the two features to ensure enough data (both share the same request round)
   const FETCH_COUNT = Math.max(
     store.get('champSelectAssistFetchCount') || 50,
     store.get('analyzeTeamPowerFetchCount') || 50,
   )
 
-  /** 构造占位元素：查询失败时仍保留身份信息，供弹窗标题与换楼匹配使用 */
+  /** Build placeholder: keep identity info even when the query fails, for popup title and position-swap matching */
   const placeholder = (
     player: ChampSelectTeamPlayer,
     i: number,
@@ -180,32 +180,32 @@ async function _doFetchTeamStats(): Promise<TeamStatsResult> {
     hexMayhemScore: null,
   })
 
-  // 跳过查不到数据的占位玩家（斗魂模式 myTeam 含空位），其余保留占位以对齐楼层索引
+  // Skip placeholder players with no queryable data (Arena myTeam contains empty slots); keep other placeholders to align floor indices
   const analyzablePlayers = getAnalyzableTeamPlayers(session)
   const hiddenPlayers = analyzablePlayers.filter((player) => player.nameVisibilityType === 'HIDDEN' && !player.puuid)
   if (hiddenPlayers.length > 0) {
     const resolvedCount = hiddenPlayers.filter((player) => Boolean(resolveChampSelectPuuid(player))).length
-    logger.info('[TeamStats] 匿名模式身份还原: %d/%d', resolvedCount, hiddenPlayers.length)
+    logger.info('[TeamStats] Anonymous mode identity restored: %d/%d', resolvedCount, hiddenPlayers.length)
   }
 
   const stats = await Promise.all(analyzablePlayers.map(async (player, i) => {
     const puuid = resolveChampSelectPuuid(player)
     if (!puuid) {
-      logger.warn('[TeamStats] %d楼缺少可查询的 PUUID（visibility=%s）', i + 1, player.nameVisibilityType || 'unknown')
+      logger.warn('[TeamStats] Floor %d is missing a queryable PUUID (visibility=%s)', i + 1, player.nameVisibilityType || 'unknown')
       return placeholder(player, i, '')
     }
 
     const needsIdentityBackfill = !player.gameName || !player.tagLine || !player.summonerId
-    // 匿名模式的 ChampSelectSession 会清空 Riot ID；用已还原的真实 PUUID 从 Summoner 接口回填。
+    // ChampSelectSession in anonymous mode clears Riot ID; backfill it from the Summoner API using the restored real PUUID.
     const identityPromise = needsIdentityBackfill
       ? lcu.getSummonerByPuuid(puuid).catch((error) => {
-          logger.warn('[TeamStats] %d楼 Riot ID 回填失败:', i + 1, error)
+          logger.warn('[TeamStats] Floor %d Riot ID backfill failed:', i + 1, error)
           return null
         })
       : Promise.resolve(null)
 
     try {
-      // 与 SGP 并行请求，避免给队友战力分析增加串行等待时间。
+      // Request in parallel with SGP to avoid adding serial wait time to teammate rating analysis.
       const [resp, summoner] = await Promise.all([
         lcu.getSgpMatchHistory(puuid, {
           startIndex: 0,
@@ -220,7 +220,7 @@ async function _doFetchTeamStats(): Promise<TeamStatsResult> {
       const resolvedIdentity = { summonerId, gameName, tagLine }
 
       if (needsIdentityBackfill && gameName) {
-        logger.info('[TeamStats] %d楼匿名 Riot ID 回填成功 → %s%s', i + 1, gameName, tagLine ? `#${tagLine}` : '')
+        logger.info('[TeamStats] Floor %d anonymous Riot ID backfilled → %s%s', i + 1, gameName, tagLine ? `#${tagLine}` : '')
       }
 
       const receivedGames = resp.games ?? []
@@ -257,12 +257,12 @@ async function _doFetchTeamStats(): Promise<TeamStatsResult> {
       const strengthScore = calculateSonaPlayerStrengthScore(games, puuid)
       const hexMayhemScore = isHexMayhem ? calculateHexMayhemScore(games, puuid) : null
       logger.info(
-        '[TeamStats] %s → 当前模式有效 %d 场 / 返回 %d 场 (queueId=%d, tag=%s)',
+        '[TeamStats] %s → %d valid matches in current mode / %d returned (queueId=%d, tag=%s)',
         gameName,
         total,
         receivedGames.length,
         currentQueueId,
-        tag || '全部',
+        tag || 'all',
       )
 
       return {
@@ -284,8 +284,8 @@ async function _doFetchTeamStats(): Promise<TeamStatsResult> {
         hexMayhemScore,
       } as TeammateStats
     } catch (error) {
-      logger.warn('[TeamStats] %d楼战绩查询失败（visibility=%s）:', i + 1, player.nameVisibilityType || 'unknown', error)
-      // 即使 SGP 失败，也等待已发出的 Summoner 请求，以免弹窗标题和日志再次丢失名字。
+      logger.warn('[TeamStats] Floor %d match history query failed (visibility=%s):', i + 1, player.nameVisibilityType || 'unknown', error)
+      // Even if SGP fails, still await the issued Summoner request so the popup title and logs do not lose the name again.
       const summoner = await identityPromise
       return placeholder(player, i, puuid, {
         summonerId: player.summonerId || summoner?.summonerId || 0,
@@ -298,7 +298,7 @@ async function _doFetchTeamStats(): Promise<TeamStatsResult> {
   return { isBlue, isHexMayhem, queueId: currentQueueId, stats, fetchCount: FETCH_COUNT }
 }
 
-// ==================== 选人阶段头像胜率特效 (champSelectAssist) ====================
+// ==================== Champion select avatar win-rate effects (champSelectAssist) ====================
 
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -315,39 +315,39 @@ const SONA_HIDDEN_REAL_NAME_ATTR = 'data-sona-hidden-real-name'
 const SONA_HIDDEN_NAME_SUFFIX_ATTR = 'data-sona-hidden-name-suffix'
 const SONA_HIDDEN_NAME_STYLE_ID = 'sona-hidden-player-name-style'
 
-/** 每个楼层的完整战绩缓存 */
+/** Full match stats cache per floor */
 let floorStats: TeammateStats[] = []
-/** puuid → TeammateStats 映射，用于换楼后按新顺序重建 floorStats */
+/** puuid → TeammateStats map, used to rebuild floorStats in the new order after position swaps */
 let statsByPuuid = new Map<string, TeammateStats>()
-/** summonerId → TeammateStats 映射，用于 puuid 不可用时兜底匹配 */
+/** summonerId → TeammateStats map, fallback matching when puuid is unavailable */
 let statsBySummonerId = new Map<number, TeammateStats>()
-/** obfuscatedPuuid → TeammateStats 映射，用于匿名模式换楼后的稳定匹配 */
+/** obfuscatedPuuid → TeammateStats map, stable matching after position swaps in anonymous mode */
 let statsByObfuscatedPuuid = new Map<string, TeammateStats>()
-/** obfuscatedSummonerId → TeammateStats 映射，作为匿名模式的第二层兜底 */
+/** obfuscatedSummonerId → TeammateStats map, second fallback for anonymous mode */
 let statsByObfuscatedSummonerId = new Map<number, TeammateStats>()
-/** 当前 DOM 展示顺序签名，用于位置互换后触发重绑 */
+/** Current DOM display order signature, used to trigger rebinding after position swaps */
 let currentChampSelectTeamSignature = ''
-/** 当前选人阶段的队列 ID，用于打开战绩弹窗时自动过滤 */
+/** Queue ID of the current champion select phase, used to auto-filter when opening the match history popup */
 let currentChampSelectQueueId = 0
 
-/** 选人阶段注入的 DOM 引用，离开 ChampSelect 时直接从 ref 清理，不依赖 querySelector */
+/** DOM refs injected during champion select; cleaned directly from refs when leaving ChampSelect without relying on querySelector */
 interface ChampSelectInjectedRef {
-  /** 我们创建的 stats div（胜率/KDA） */
+  /** Our stats div (win rate/KDA) */
   statsDiv: HTMLDivElement
-  /** 我们创建的海斗战力 div（仅海克斯大乱斗，位于名字上方） */
+  /** Our Hextech ARAM rating div (Hextech ARAM only, above the name) */
   hexDiv: HTMLDivElement | null
-  /** 被修改了 style 的 iconContainer */
+  /** iconContainer whose style was modified */
   iconContainer: HTMLElement
-  /** 被修改了 overflow 的 summonerContainer（可能为 null） */
+  /** summonerContainer whose overflow was modified (may be null) */
   summonerContainer: HTMLElement | null
-  /** 被修改了 style 的 playerDetails */
+  /** playerDetails whose style was modified */
   playerDetails: HTMLElement
-  /** iconContainer 上的 click handler，清理时需要 removeEventListener */
+  /** Click handler on iconContainer; removeEventListener is needed on cleanup */
   clickHandler: ((e: Event) => void) | null
 }
 let champSelectInjectedRefs: ChampSelectInjectedRef[] = []
 
-/** 匿名玩家名字增强的 DOM 引用；与战绩引用分开，保证无近期战绩时也能展示真实名字 */
+/** DOM refs for anonymous player name enhancement; separate from stats refs so real names can be shown even without recent matches */
 interface ChampSelectHiddenNameRef {
   nameElement: HTMLElement
   suffixElement: HTMLSpanElement
@@ -358,7 +358,7 @@ interface ChampSelectHiddenNameRef {
 }
 let champSelectHiddenNameRefs: ChampSelectHiddenNameRef[] = []
 
-/** 战绩弹窗的独立 React root */
+/** Standalone React root for the match history popup */
 let matchModalRoot: Root | null = null
 let matchModalContainer: HTMLDivElement | null = null
 
@@ -483,7 +483,7 @@ function cleanupHiddenNameRef(ref: ChampSelectHiddenNameRef) {
 }
 
 function applyHiddenPlayerName(wrapper: Element, stat: TeammateStats, playerKey: string) {
-  // obfuscatedPuuid 只在客户端匿名模式下存在；公开玩家保持客户端原始显示。
+  // obfuscatedPuuid only exists in the client's anonymous mode; public players keep the client's original display.
   if (!stat.obfuscatedPuuid || !stat.gameName) return
 
   const nameElement = wrapper.querySelector('.player-name-wrapper') as HTMLElement | null
@@ -517,7 +517,7 @@ function applyHiddenPlayerName(wrapper: Element, stat: TeammateStats, playerKey:
     if (latestAlias) ref.originalAlias = latestAlias
   }
 
-  // Ember 更新可能移除我们追加的尾缀；每次注入轮询都确保它位于文本末尾。
+  // Ember updates may remove the suffix we appended; each injection poll ensures it sits at the end of the text.
   if (ref.suffixElement.parentElement !== nameElement) {
     nameElement.appendChild(ref.suffixElement)
   } else if (nameElement.lastChild !== ref.suffixElement) {
@@ -529,18 +529,18 @@ function applyHiddenPlayerName(wrapper: Element, stat: TeammateStats, playerKey:
   nameElement.setAttribute(SONA_HIDDEN_NAME_ATTR, 'true')
   nameElement.setAttribute(SONA_HIDDEN_NAME_KEY_ATTR, playerKey)
   nameElement.setAttribute(SONA_HIDDEN_REAL_NAME_ATTR, stat.gameName)
-  nameElement.setAttribute('title', `${fullName} · 匿名模式`)
-  nameElement.setAttribute('aria-label', `${fullName}，匿名模式`)
+  nameElement.setAttribute('title', `${fullName} · Anonymous Mode`)
+  nameElement.setAttribute('aria-label', `${fullName}, Anonymous Mode`)
 
   if (created) {
-    logger.info('[ChampSelect] %d楼匿名名字增强 → %s', stat.floor, fullName)
+    logger.info('[ChampSelect] Floor %d anonymous name enhanced → %s', stat.floor, fullName)
   }
 }
 
 /**
- * 过滤掉查不到数据的占位玩家：puuid 与 obfuscatedPuuid 均为空字符串。
- * 斗魂（Arena）模式所有玩家都在 myTeam（16 人）且夹杂空位占位，
- * 跳过它们避免楼层错位与无意义展示。
+ * Filter out placeholder players with no queryable data: both puuid and obfuscatedPuuid are empty strings.
+ * In Arena all 16 players are in myTeam and mixed with empty-slot placeholders;
+ * skip them to avoid floor misalignment and meaningless display.
  */
 function getAnalyzableTeamPlayers(session: ChampSelectSession): ChampSelectTeamPlayer[] {
   return session.myTeam.filter((player) => Boolean(player.puuid) || Boolean(player.obfuscatedPuuid))
@@ -596,12 +596,12 @@ function buildFloorStatsFromSession(session: ChampSelectSession): TeammateStats[
     .map((player, index) => getCachedStatsForPlayer(player, index + 1))
 }
 
-/** 已挂载的 React root */
+/** Mounted React roots */
 const mountedRoots: { root: Root; container: HTMLDivElement }[] = []
 
-/** 注入任务：给选人头像附加粒子特效 + 右侧战绩信息 */
+/** Injection task: attach particle effects to champion select avatars + match stats on the right */
 function tryInjectChampSelectTier(): boolean {
-  //  这里选择wrapper要额外加一个left，因为对方玩家的信息是看不到的，处理不了
+  //  An extra left selector is needed on the wrapper here, because enemy players' info is hidden and cannot be handled
   const wrappers = document.querySelectorAll('.party.visible .summoner-wrapper.visible.left')
   if (wrappers.length === 0 || floorStats.length === 0) return true
 
@@ -635,7 +635,7 @@ function tryInjectChampSelectTier(): boolean {
     const winRate = stat.winRate
     iconContainer.setAttribute(SONA_PLAYER_KEY_ATTR, playerKey)
 
-    // ---- 粒子特效 ----
+    // ---- Particle effects ----
     if (!iconContainer.querySelector('[data-sona-particle]')) {
       iconContainer.setAttribute(SONA_TIER_ATTR, 'true')
       iconContainer.style.position = 'relative'
@@ -656,17 +656,17 @@ function tryInjectChampSelectTier(): boolean {
       root.render(createElement(ChampSelectIconEffect, { winRate, width: size, height: size }))
       mountedRoots.push({ root, container: mountDiv })
 
-      logger.info('头像粒子特效 → %d楼 胜率%s%% → %s', i + 1, winRate.toFixed(1), config.id)
+      logger.info('Avatar particle effect → floor %d win rate %s%% → %s', i + 1, winRate.toFixed(1), config.id)
     }
 
-    // ---- 头像点击 → 弹出战绩弹窗 ----
+    // ---- Avatar click → open match history popup ----
     let clickHandler: ((e: Event) => void) | null = null
     if (!iconContainer.hasAttribute(SONA_CLICK_ATTR) && stat.puuid) {
       iconContainer.setAttribute(SONA_CLICK_ATTR, 'true')
       iconContainer.style.cursor = 'pointer'
       const boundPlayerKey = playerKey
       clickHandler = (e: Event) => {
-        // 放行 swap 按钮等内部交互元素的点击
+        // Allow clicks on inner interactive elements like the swap button
         const target = e.target as HTMLElement
         if (target.closest('.swap-button-component, .swap-button-btn')) return
 
@@ -683,7 +683,7 @@ function tryInjectChampSelectTier(): boolean {
       iconContainer.addEventListener('click', clickHandler, true)
     }
 
-    // ---- player-details 下方战绩文字 ----
+    // ---- Match stats text below player-details ----
     const playerDetails = wrapper.querySelector('.player-details') as HTMLElement | null
     if (playerDetails && !playerDetails.querySelector(`[${SONA_STATS_ATTR}]`)) {
         playerDetails.style.position = 'relative'
@@ -700,7 +700,7 @@ function tryInjectChampSelectTier(): boolean {
 
         const winSpan = document.createElement('span')
         winSpan.style.cssText = `color:${winColor};font-weight:bold;display:inline-block;min-width:90px;`
-        winSpan.textContent = `${winRate.toFixed(0)}% (${stat.wins}胜/${stat.total - stat.wins}负)`
+        winSpan.textContent = `${winRate.toFixed(0)}% (${stat.wins}W/${stat.total - stat.wins}L)`
 
         const kdaColor = stat.kdaNum >= 5 ? '#5bbd72' : stat.kdaNum >= 3 ? '#c8aa6e' : '#e74c3c'
         const kdaSpan = document.createElement('span')
@@ -711,15 +711,15 @@ function tryInjectChampSelectTier(): boolean {
         statsDiv.appendChild(kdaSpan)
         playerDetails.appendChild(statsDiv)
 
-        // ---- player-details 上方海斗战力（仅海克斯大乱斗有该数据） ----
+        // ---- Hextech ARAM rating above player-details (only available in Hextech ARAM) ----
         const hexDiv = stat.hexMayhemScore ? createHexMayhemScoreDiv(stat.hexMayhemScore.score) : null
         if (hexDiv) playerDetails.appendChild(hexDiv)
 
-        // 记录注入引用，离开 ChampSelect 时直接清理
+        // Record injected refs to clean directly when leaving ChampSelect
         champSelectInjectedRefs.push({ statsDiv, hexDiv, iconContainer, summonerContainer, playerDetails, clickHandler })
 
         logger.info(
-          '[ChampSelect] %d楼战绩更新成功 → %s#%s 胜率%s%% (%d胜/%d负) KDA %s',
+          '[ChampSelect] Floor %d stats updated → %s#%s win rate %s%% (%dW/%dL) KDA %s',
           i + 1,
           stat.gameName ?? '?',
           stat.tagLine ?? '?',
@@ -743,7 +743,7 @@ function getHexMayhemScoreColor(score: number): string {
   return '#e74c3c'
 }
 
-/** 绝对定位在 player-details（名字区域）正上方的海斗战力标签。 */
+/** Hextech ARAM rating label absolutely positioned directly above player-details (name area). */
 function createHexMayhemScoreDiv(score: number): HTMLDivElement {
   const div = document.createElement('div')
   div.setAttribute(SONA_STATS_ATTR, 'hex')
@@ -755,7 +755,7 @@ function createHexMayhemScoreDiv(score: number): HTMLDivElement {
     'font-size:13px',
     'line-height:1',
     'font-weight:bold',
-    // pre：保留文案里「战力」与数字之间的两个空格，同时不换行
+    // pre: preserve the two spaces between the "rating" label and the number while preventing line wrap
     'white-space:pre',
     'pointer-events:none',
     `color:${getHexMayhemScoreColor(score)}`,
@@ -793,16 +793,16 @@ function unregisterTierInjection() {
 }
 
 
-/** 查询胜率并启动头像特效注入 */
+/** Query win rates and start avatar effect injection */
 async function applyChampSelectIconEffects() {
   try {
-    // 先清理上一局的残留
+    // Clean up leftovers from the previous game first
     unregisterTierInjection()
 
     const { stats, queueId } = await fetchTeamStats()
     currentChampSelectQueueId = queueId
     floorStats = stats
-    // 建立 puuid → stats 映射，换楼后可用新 myTeam 顺序重建 floorStats
+    // Build puuid → stats map so floorStats can be rebuilt in the new myTeam order after position swaps
     statsByPuuid.clear()
     statsBySummonerId.clear()
     statsByObfuscatedPuuid.clear()
@@ -816,24 +816,24 @@ async function applyChampSelectIconEffects() {
     currentChampSelectTeamSignature = stats.map(getTeammateStatsKey).join('|')
     registerTierInjection()
 
-    logger.info('头像特效数据就绪，%d 位队友，队列 ID: %d', stats.length, currentChampSelectQueueId)
+    logger.info('Avatar effect data ready: %d teammates, queue ID: %d', stats.length, currentChampSelectQueueId)
   } catch (err) {
-    logger.error('头像特效查询失败:', err)
+    logger.error('Avatar effect query failed:', err)
   }
 }
 
 let champSelectAssistUnsub: (() => void) | null = null
-/** CHAMP_SELECT session 更新监听（用于换楼后重建 floorStats） */
+/** CHAMP_SELECT session update listener (to rebuild floorStats after position swaps) */
 let champSelectUpdateUnsub: (() => void) | null = null
 
 /**
- * 当 ChampSelect session 更新时，检查 myTeam 的 puuid 顺序是否变化，
- * 如果变化（换楼），则按新顺序重建 floorStats 并重新注入
+ * When the ChampSelect session updates, check whether the myTeam puuid order changed;
+ * if so (position swap), rebuild floorStats in the new order and re-inject
  */
 function onChampSelectUpdate(event: LCUEventMessage) {
-  // 只处理 Update 事件
+  // Only handle Update events
   if (event.eventType !== 'Update') return
-  // 数据还没准备好就不处理
+  // Do nothing if data is not ready yet
   if (
     statsByPuuid.size === 0
     && statsBySummonerId.size === 0
@@ -847,16 +847,16 @@ function onChampSelectUpdate(event: LCUEventMessage) {
   const nextSignature = getTeamDisplaySignature(session)
   if (nextSignature === currentChampSelectTeamSignature) return
 
-  logger.info('[ChampSelect] 检测到队友展示顺序或分路变化，重建头像战绩绑定')
+  logger.info('[ChampSelect] Detected teammate display order or position change, rebuilding avatar stats bindings')
 
-  // 清理旧注入并重建
+  // Clean up old injections and rebuild
   cleanupInjectedDOM()
   floorStats = buildFloorStatsFromSession(session)
   currentChampSelectTeamSignature = nextSignature
   tryInjectChampSelectTier()
 }
 
-/** 清理已注入的 DOM（但不重置 floorStats / statsByPuuid / 注入注册状态） */
+/** Clean up injected DOM (but do not reset floorStats / statsByPuuid / injection registration state) */
 function cleanupInjectedDOM() {
   mountedRoots.forEach(({ root, container }) => {
     root.unmount()
@@ -872,7 +872,7 @@ function cleanupInjectedDOM() {
   for (const ref of champSelectInjectedRefs) {
     ref.statsDiv.remove()
     ref.hexDiv?.remove()
-    // 移除 click handler
+    // Remove the click handler
     if (ref.clickHandler) {
       ref.iconContainer.removeEventListener('click', ref.clickHandler, true)
     }
@@ -894,14 +894,14 @@ function updateChampSelectAssist(enabled: boolean) {
     champSelectAssistUnsub = lcu.observe(LcuEventUri.GAMEFLOW_PHASE_CHANGE, (event: LCUEventMessage) => {
       const phase = event.data as GameflowPhase
       if (phase === 'ChampSelect') {
-        // 立即清理上一局残留，确保新局开始时是干净的
+        // Immediately clean up leftovers from the previous game to ensure a clean start for the new game
         unregisterTierInjection()
         applyChampSelectIconEffects()
       } else {
         unregisterTierInjection()
       }
     })
-    // 监听 ChampSelect session 更新，检测换楼
+    // Listen to ChampSelect session updates to detect position swaps
     champSelectUpdateUnsub = lcu.observe(LcuEventUri.CHAMP_SELECT, onChampSelectUpdate)
     logger.info('Champ select assist enabled ✓')
   } else if (!enabled && champSelectAssistUnsub) {
@@ -916,10 +916,10 @@ function updateChampSelectAssist(enabled: boolean) {
   }
 }
 
-// ==================== 选人阶段辅助信息 ====================
+// ==================== Champion select helper info ====================
 
 /**
- * 根据胜率和 KDA 给出 LOL 风格幽默评价
+ * Give a humorous LoL-style rating based on win rate and KDA
  */
 export function getRating(winRate: number, kda: number): string {
   if (winRate >= 75 && kda >= 4.5) return translate('champSelect.rating.godlike')
@@ -946,7 +946,7 @@ const TEAM_POWER_TITLE_KEYS = [
   'strength.teamTier.burden',
 ] as const
 
-/** 牛马检测器用于排名和展示的分数：海克斯大乱斗用海斗分，其余模式用综合评分。 */
+/** Score used by the team power detector for ranking and display: Hextech ARAM uses Hextech ARAM rating; other modes use the overall rating. */
 function getTeamPowerScore(stat: TeammateStats, isHexMayhem: boolean): number | null {
   if (isHexMayhem) return stat.hexMayhemScore?.score ?? null
   return stat.strengthScore?.score ?? null
@@ -971,7 +971,7 @@ async function analyzeTeammates() {
   try {
     const { stats, fetchCount, isHexMayhem } = await fetchTeamStats()
 
-    logger.info('┌─── 队友战绩分析 ───')
+    logger.info('┌─── Teammate match analysis ───')
 
     const chatLines: string[] = [translate('champSelect.teamAnalysis.header', { count: fetchCount })]
     const teamPowerTitles = assignTeamPowerTitles(stats, isHexMayhem)
@@ -980,7 +980,7 @@ async function analyzeTeammates() {
     for (const s of stats) {
       const floor = translate('champSelect.teamAnalysis.floor', { floor: s.floor })
       if (s.winRate == null) {
-        logger.info('│ %s — %s#%s — 无近期战绩或查询失败', floor, s.gameName, s.tagLine)
+        logger.info('│ %s — %s#%s — no recent match history or query failed', floor, s.gameName, s.tagLine)
         chatLines.push(translate('champSelect.teamAnalysis.emptyLine', { floor }))
         continue
       }
@@ -992,10 +992,10 @@ async function analyzeTeammates() {
       const scoreText = powerScore === null ? '--' : isHexMayhem ? String(powerScore) : powerScore.toFixed(1)
 
       logger.info(
-        '│ %s — %s#%s — 近%d场 胜率: %s%% (%d胜%d负) | KDA: %s (%.1f/%.1f/%.1f) | %s: %s | %s',
+        '│ %s — %s#%s — last %d matches, win rate: %s%% (%dW-%dL) | KDA: %s (%.1f/%.1f/%.1f) | %s: %s | %s',
         floor, s.gameName, s.tagLine,
         s.total, winRate, s.wins, s.total - s.wins,
-        kdaStr, s.avgK, s.avgD, s.avgA, isHexMayhem ? '海斗战力' : '综合评分', scoreText, title,
+        kdaStr, s.avgK, s.avgD, s.avgA, isHexMayhem ? 'Hextech ARAM rating' : 'Overall rating', scoreText, title,
       )
 
       chatLines.push(translate(lineKey, { floor, title, winRate, kda: kdaStr, score: scoreText }))
@@ -1003,24 +1003,24 @@ async function analyzeTeammates() {
 
     logger.info('└────────────────────')
 
-    // 等待聊天室就绪后发送
+    // Wait for the chat room to be ready before sending
     const msg = chatLines.join('\n')
     const msgType = store.get('analyzeTeamPowerMsgType') || 'celebration'
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
         await lcu.sendChampSelectMessage(msg, msgType)
-        logger.info('队友分析已发送到聊天框 ✓')
+        logger.info('Team analysis sent to chat ✓')
         break
       } catch {
         if (attempt < 9) {
           await sleep(1000)
         } else {
-          logger.warn('聊天发送失败，聊天室始终未就绪')
+          logger.warn('Failed to send chat message; chat room never became ready')
         }
       }
     }
   } catch (err) {
-    logger.error('队友战绩分析失败:', err)
+    logger.error('Teammate match analysis failed:', err)
   }
 }
 
@@ -1042,7 +1042,7 @@ function updateAnalyzeTeamPower(enabled: boolean) {
   }
 }
 
-// ==================== 选人阶段红蓝方提示 ====================
+// ==================== Champion select blue/red side indicator ====================
 
 async function sendSideIndicator() {
   try {
@@ -1051,26 +1051,26 @@ async function sendSideIndicator() {
     const isBlue = localPlayer ? localPlayer.cellId < 5 : true
     const sideText = isBlue ? translate('champSelect.side.blue') : translate('champSelect.side.red')
 
-    // 注意：选人阶段暂时拿不到本局大乱斗随机地图。
-    // 实测 /lol-gameflow/v1/session 的 map.gameMutator / mapMutator 在 ChampSelect 阶段为空字符串，
-    // 客户端应当是进入游戏后才知道本局随机到嚎哭深渊、屠夫之桥或莲华栈桥，因此这里不展示地图名。
+    // Note: the random ARAM map for this game is not available during champion select.
+    // Testing shows the /lol-gameflow/v1/session map.gameMutator / mapMutator fields are empty strings during ChampSelect;
+    // the client probably only knows whether the game rolled Howling Abyss, Butcher's Bridge, or Bridge of Progress after entering the game, so the map name is not shown here.
     const msg = translate('champSelect.side.message', { side: sideText })
     const msgType = store.get('sideIndicatorMsgType') || 'celebration'
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
         await lcu.sendChampSelectMessage(msg, msgType)
-        logger.info('红蓝方提示已发送 → %s', sideText)
+        logger.info('Side indicator sent → %s', sideText)
         break
       } catch {
         if (attempt < 9) {
           await sleep(1000)
         } else {
-          logger.warn('红蓝方提示发送失败，聊天室始终未就绪')
+          logger.warn('Failed to send side indicator; chat room never became ready')
         }
       }
     }
   } catch (err) {
-    logger.error('红蓝方提示失败:', err)
+    logger.error('Side indicator failed:', err)
   }
 }
 
@@ -1092,12 +1092,12 @@ function updateSideIndicator(enabled: boolean) {
   }
 }
 
-// ==================== 初始化 ====================
+// ==================== Initialization ====================
 
 
 /**
- * 初始化所有功能
- * 根据 store 当前值启用功能，并监听后续变化
+ * Initialize all features
+ * Enable features based on current store values and listen for subsequent changes
  */
 function syncSocialSidebarGlassConfig() {
   const config = {
@@ -1124,9 +1124,9 @@ function syncHomepageBackgroundGlassConfig() {
 }
 
 /**
- * 自定义主页背景只在壁纸模式开启时挂载。
- * 关闭模式时传入 null 会注销注入任务，并移除 viewport 下的视频和背景样式；
- * 已选择的资源路径仍保留在 store 中，重新开启后可以直接恢复。
+ * The custom homepage background is mounted only when wallpaper mode is enabled.
+ * Passing null when disabling the mode unregisters the injection task and removes the video and background styles under the viewport;
+ * the selected asset path remains in the store and can be restored directly when re-enabled.
  */
 function syncHomepageBackground() {
   updateBeautifyHomepageBackground(
@@ -1156,7 +1156,7 @@ function pickRandomHomepageBackgroundOnStartup() {
 
   store.set('beautifyHomepageBackgroundAssetPath', selectedAssetPath)
   store.set('beautifyHomepageBackgroundLastRandomAssetPath', selectedAssetPath)
-  logger.info('[HomepageBackground] 随机启动壁纸：%s', selectedAssetPath)
+  logger.info('[HomepageBackground] Random startup wallpaper: %s', selectedAssetPath)
 }
 
 export function initFeatures() {
@@ -1262,10 +1262,10 @@ export function initFeatures() {
   updateAutoHonor(store.get('autoHonor'))
   store.onChange('autoHonor', updateAutoHonor)
 
-  // 段位伪装：启动时自动应用，配置变化时重新应用
+  // Rank disguise: apply automatically on startup and re-apply when config changes
   updateRankDisguise(store.get('rankDisguise'))
   store.onChange('rankDisguise', updateRankDisguise)
-  // 队列/段位/子段位变化时，如果开关开着就重新应用
+  // Re-apply when queue/tier/division changes if the switch is on
   store.onChange('rankQueue', () => { if (store.get('rankDisguise')) applyRankDisguise() })
   store.onChange('rankTier', () => { if (store.get('rankDisguise')) applyRankDisguise() })
   store.onChange('rankDivision', () => { if (store.get('rankDisguise')) applyRankDisguise() })
@@ -1289,42 +1289,42 @@ export function initFeatures() {
   updateAutoReturnToLobby(store.get('autoReturnToLobby'))
   store.onChange('autoReturnToLobby', updateAutoReturnToLobby)
   store.onChange('autoReturnMode', () => {
-    // 模式变化时，如果功能已启用，重新注册以应用新模式
+    // When the mode changes, re-register if the feature is enabled to apply the new mode
     if (store.get('autoReturnToLobby')) {
       updateAutoReturnToLobby(false)
       updateAutoReturnToLobby(true)
     }
   })
 
-  // 解锁在线状态切换（接管客户端按钮，弹自定义"隐身/手机在线"菜单）
+  // Unlock availability status switching (hijack the client button and show a custom "Invisible/Mobile Online" menu)
   setAvailabilityHijackEnabled(store.get('unlockAvailability'))
   store.onChange('unlockAvailability', setAvailabilityHijackEnabled)
 
-  // 隐藏云顶之弈入口
+  // Hide the Teamfight Tactics entry
   setHideTFTEnabled(store.get('hideTFT'))
   store.onChange('hideTFT', setHideTFTEnabled)
 
-  // 隐藏经典模式入口
+  // Hide the Classic mode entry
   setHideClassicModeEnabled(store.get('hideClassicMode'))
   store.onChange('hideClassicMode', setHideClassicModeEnabled)
 
-  // 隐藏主页右侧导航栏文字
+  // Hide the right-side navbar text on the homepage
   setHideRightNavTextEnabled(store.get('hideRightNavText'))
   store.onChange('hideRightNavText', setHideRightNavTextEnabled)
 
-  // 关闭右下角赛事直播弹窗
+  // Close the esports livestream popup in the bottom-right corner
   updateHideEsportsPopup(store.get('hideEsportsPopup'))
   store.onChange('hideEsportsPopup', updateHideEsportsPopup)
 
-  // 玩家对战模式可见性勾选条
+  // PvP mode visibility checkboxes bar
   updateGameModeFilter(store.get('gameModeFilter'))
   store.onChange('gameModeFilter', updateGameModeFilter)
 
-  // 快速大厅模式（点击 Play 直接进目标队列）
+  // Quick lobby mode (clicking Play goes straight into the target queue)
   updateQuickLobbyMode(store.get('quickLobbyMode'))
   store.onChange('quickLobbyMode', updateQuickLobbyMode)
 
-  // 恢复窗口特效
+  // Restore window effects
   const savedEffect = store.get('windowEffect')
   if (savedEffect && savedEffect !== 'none') {
     Effect.apply(savedEffect as 'acrylic', { color: '#0006' })

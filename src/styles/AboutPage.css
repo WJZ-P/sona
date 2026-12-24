@@ -43,14 +43,14 @@
   line-height: 1.7;
 }
 
-/* ---- 并排行：卡片 + 技术栈 ---- */
+/* ---- Side-by-side row: cards + tech stack ---- */
 .sona-about-row {
   display: flex;
   gap: 24px;
   margin-bottom: 24px;
 }
 
-/* ---- 信息卡片（左半） ---- */
+/* ---- Info cards (left half) ---- */
 .sona-about-cards {
   display: flex;
   flex-direction: column;
@@ -59,7 +59,7 @@
   min-width: 0;
 }
 
-/* ---- 技术栈（右半） ---- */
+/* ---- Tech stack (right half) ---- */
 .sona-about-tech {
   flex: 1;
   min-width: 0;
@@ -119,7 +119,7 @@
   font-weight: 500;
 }
 
-/* ---- 可点击链接卡片 ---- */
+/* ---- Clickable link cards ---- */
 .sona-hex-card-link {
   margin-top: 12px;
   text-decoration: none;

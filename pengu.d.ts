@@ -15,21 +15,21 @@ declare global {
     rcp: {
       preInit: (name: string, callback: (api: unknown) => void) => void
       /**
-       * 当指定 RCP 模块初始化后触发回调。
+       * Fires the callback once the specified RCP module has initialized.
        *
-       * @param name 目标 RCP 模块名（如 'rcp-fe-ember-libs'）
-       * @param callback 收到该模块 api 对象的回调
-       * @param blocking 关键参数：
-       *   - false（默认）：仅对"未来的初始化事件"生效；若目标模块已经初始化过，回调不会补跑。
-       *                    这意味着 Pengu HMR / 页面 reload 后注册的回调可能错过时机。
-       *   - true：即使目标模块已初始化，也会用缓存 api 立即补跑一次回调；
-       *           且目标模块会等回调 Promise 完成才继续后续初始化——
-       *           hook 类用法（如劫持 getEmber）必须传 true，否则可能漏过劫持窗口。
+       * @param name Target RCP module name (e.g. 'rcp-fe-ember-libs')
+       * @param callback Callback that receives the module's api object
+       * @param blocking Important:
+       *   - false (default): only applies to "future initialization events"; if the target module has already initialized, the callback is not replayed.
+       *                     This means callbacks registered after a Pengu HMR / page reload may miss the window.
+       *   - true: even if the target module has already initialized, the callback is immediately replayed once with the cached api;
+       *           and the target module waits for the callback Promise to resolve before continuing initialization --
+       *           hook-style usage (such as hijacking getEmber) must pass true, otherwise the hijack window may be missed.
        */
       postInit: (name: string, callback: (api: unknown) => unknown, blocking?: boolean) => void
       /**
-       * 像 postInit 一样等待 RCP 就绪，但以 Promise 方式返回，**即使目标插件已经加载完也能拿到**。
-       * 是比 postInit 更健壮的选择——不受插件加载时机影响。
+       * Waits for an RCP module to be ready like postInit, but returns a Promise, **and still resolves even if the target plugin has already loaded**.
+       * A more robust choice than postInit -- unaffected by plugin load timing.
        *
        * @example
        *   const chat = await context.rcp.whenReady('rcp-be-lol-chat')
@@ -39,7 +39,7 @@ declare global {
         (name: string): Promise<unknown>
         (names: string[]): Promise<unknown[]>
       }
-      /** 同步获取已注册到 callbacks map 的 RCP 插件（需先通过 whenReady/postInit 注册） */
+      /** Synchronously gets an RCP plugin registered in the callbacks map (must be registered via whenReady/postInit first) */
       get: (name: string) => unknown
     }
     socket: {
@@ -80,31 +80,31 @@ declare global {
   }
 
   /**
-   * DataStore - 持久化存储 API
-   * 数据以 JSON 格式存储在磁盘上
+   * DataStore - persistent storage API
+   * Data is stored on disk in JSON format
    * @see https://pengu.lol/runtime-api/data-store
    */
   const DataStore: {
-    /** 存储数据，返回是否成功 */
+    /** Stores data, returns whether it succeeded */
     set(key: string | number, value: unknown): boolean
-    /** 读取数据，不存在时返回 fallback 或 undefined */
+    /** Reads data, returns fallback or undefined if it does not exist */
     get<T = unknown>(key: string | number, fallback?: T): T | undefined
-    /** 检查键是否存在 */
+    /** Checks whether a key exists */
     has(key: string | number): boolean
-    /** 移除数据，返回是否成功 */
+    /** Removes data, returns whether it succeeded */
     remove(key: string | number): boolean
   }
 
   /**
-   * Effect - 窗口视觉效果 API
+   * Effect - window visual effects API
    * @see https://pengu.dev/runtime-api/effect
    */
   const Effect: {
-    /** 应用窗口视觉效果 */
+    /** Applies a window visual effect */
     apply(name: 'transparent' | 'blurbehind' | 'acrylic' | 'unified' | 'mica' | 'vibrancy', options?: { color?: string; material?: string; alwaysOn?: boolean }): void
-    /** 清除当前效果 */
+    /** Clears the current effect */
     clear(): void
-    /** 设置主题 */
+    /** Sets the theme */
     setTheme(theme: 'light' | 'dark'): void
   }
 

@@ -8,12 +8,12 @@ import '@/styles/RewardsPage.css'
 
 const TARGET_STATUS = 'PENDING_SELECTION'
 
-/** 取奖励组的最大可选数量，缺省为 1 */
+/** Maximum number of selectable rewards in a reward group; defaults to 1 */
 function maxSelections(grant: RewardsGrant): number {
   return grant.rewardGroup.selectionStrategyConfig?.maxSelectionsAllowed ?? 1
 }
 
-/** 取奖励组的最少需选数量，缺省为 1 */
+/** Minimum number of rewards that must be selected in a reward group; defaults to 1 */
 function minSelections(grant: RewardsGrant): number {
   return grant.rewardGroup.selectionStrategyConfig?.minSelectionsAllowed ?? 1
 }
@@ -23,11 +23,11 @@ export function RewardsPage() {
 
   const [grants, setGrants] = useState<RewardsGrant[]>([])
   const [loading, setLoading] = useState(false)
-  // 正在提交的是"领取所选"还是"一键领取"，null 表示空闲
+  // Whether we're submitting "Claim Selected" or "Claim Everything"; null means idle
   const [claiming, setClaiming] = useState<'selected' | 'all' | null>(null)
   const busy = claiming !== null
   const [status, setStatus] = useState('')
-  // grantId -> 已选中的 rewardId 列表
+  // grantId -> list of selected rewardIds
   const [selections, setSelections] = useState<Record<string, string[]>>({})
 
   const load = useCallback(async () => {
@@ -37,7 +37,7 @@ export function RewardsPage() {
       const data = await lcu.getRewardGrants(TARGET_STATUS)
       const pending = (data ?? []).filter((g) => g.info.status === TARGET_STATUS)
       setGrants(pending)
-      // 清理已不存在的 grant 的选择
+      // Clean up selections for grants that no longer exist
       setSelections((prev) => {
         const next: Record<string, string[]> = {}
         for (const g of pending) {
@@ -47,7 +47,7 @@ export function RewardsPage() {
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
-      logger.warn('[RewardsPage] 加载奖励失败: %s', reason)
+      logger.warn('[RewardsPage] Failed to load rewards: %s', reason)
       setStatus(t('rewards.loadFailed', { error: reason }))
     } finally {
       setLoading(false)
@@ -58,14 +58,14 @@ export function RewardsPage() {
     load()
   }, [load])
 
-  // 监听 WS 事件，实时刷新待领取列表
+  // Listen to WS events to refresh the claimable list in real time
   useEffect(() => {
     const unsub = lcu.observe('/lol-rewards/v1/grants', (event) => {
       const data = event.data as RewardsGrant[] | null
       if (!Array.isArray(data)) return
       const pending = data.filter((g) => g?.info?.status === TARGET_STATUS)
       setGrants(pending)
-      // 与 load() 一致：清理已不存在的 grant 的选择，避免「所选 (N)」计数虚高
+      // Same as load(): clean up selections for grants that no longer exist so the "Selected (N)" count doesn't get inflated
       setSelections((prev) => {
         const next: Record<string, string[]> = {}
         for (const g of pending) {
@@ -89,14 +89,14 @@ export function RewardsPage() {
       } else if (cur.length < max) {
         next = [...cur, rewardId]
       } else {
-        // 已达上限：挤掉最早选中的一个，体验更顺手
+        // At the limit: evict the earliest pick so selecting feels smoother
         next = [...cur.slice(1), rewardId]
       }
       return { ...prev, [grant.info.id]: next }
     })
   }, [])
 
-  // 扁平化：所有未领取奖励依次平铺
+  // Flatten: lay out all unclaimed rewards in sequence
   const items = useMemo(
     () => grants.flatMap((grant) => grant.rewardGroup.rewards.map((reward) => ({ grant, reward }))),
     [grants],
@@ -107,7 +107,7 @@ export function RewardsPage() {
     [selections],
   )
 
-  // 满足各自 min/max 约束、可以提交的 grant
+  // Grants that satisfy their own min/max constraints and can be submitted
   const claimableGrants = useMemo(
     () =>
       grants.filter((grant) => {
@@ -118,10 +118,10 @@ export function RewardsPage() {
   )
 
   /**
-   * 已勾选但不满足 min/max 约束的 grant 的提示
+   * Hint for grants that have selections but don't satisfy the min/max constraints
    *
-   * 页面把所有 grant 的奖励拍平展示，看不出哪些奖励同组、每组要选几个；
-   * 只靠置灰按钮的话，用户只勾了 1 个而该组要求选多个时会完全不知道原因。
+   * The page flattens all grants' rewards together, so you can't tell which rewards belong to the same group or how many each group requires;
+   * if we only disabled the button, users who selected just 1 while the group requires more would have no idea why.
    */
   const describeIncompleteGrants = useCallback((): string => {
     return grants
@@ -139,12 +139,12 @@ export function RewardsPage() {
         const need = min >= max
           ? t('rewards.selectHintExact', { count: min })
           : t('rewards.selectHintRange', { min, max })
-        return `「${name}」${need}（${t('rewards.selectedCount', { count: ids.length, max })}）`
+        return `"${name}" ${need} (${t('rewards.selectedCount', { count: ids.length, max })})`
       })
       .join('\n')
   }, [grants, selections, t])
 
-  /** 依次提交一组 grant 的选择，任一失败即中止 */
+  /** Submit a set of grant selections in order; abort on the first failure */
   const submitPicks = useCallback(async (picks: Array<{ grant: RewardsGrant; ids: string[] }>) => {
     const claimedNames: string[] = []
     const claimedIds: string[] = []
@@ -161,7 +161,7 @@ export function RewardsPage() {
         }
       } catch (error) {
         failure = error instanceof Error ? error.message : String(error)
-        logger.warn('[RewardsPage] 领取失败: %s', failure)
+        logger.warn('[RewardsPage] Claim failed: %s', failure)
         break
       }
     }
@@ -178,14 +178,14 @@ export function RewardsPage() {
     if (failure) {
       setStatus(t('rewards.claimFailed', { error: failure }))
     } else {
-      setStatus(t('rewards.claimSuccess', { items: claimedNames.join('、') }))
+      setStatus(t('rewards.claimSuccess', { items: claimedNames.join(', ') }))
     }
   }, [t])
 
   const claimAll = useCallback(async () => {
     if (totalSelected === 0 || busy) return
 
-    // 不满足数量要求的组不提交，但要明确告诉用户还差什么
+    // Don't submit groups that don't meet their count requirements, but clearly tell the user what's still missing
     const incompleteHint = describeIncompleteGrants()
     if (!claimableGrants.length) {
       setStatus(incompleteHint)
@@ -201,7 +201,7 @@ export function RewardsPage() {
     setClaiming(null)
   }, [totalSelected, busy, describeIncompleteGrants, claimableGrants, selections, submitPicks])
 
-  // 一键领取：每个 grant 按可选上限直接取前几个奖励提交，不做任何取舍
+  // Claim everything: for each grant, submit the first rewards up to the selection limit, with no picking involved
   const claimEverything = useCallback(async () => {
     if (!grants.length || busy) return
 

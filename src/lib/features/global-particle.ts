@@ -1,22 +1,23 @@
 import { logger } from '@/index'
 import { injector } from '@/lib/InjectorManager'
 
-// ==================== 全局粒子美化效果 ====================
+// ==================== Global particle cosmetic effect ====================
 
 const GLOBAL_CANVAS_ID = 'sona-global-particle-canvas'
 
-/** 全局粒子的动画清理函数 */
+/** Cleanup function for the global particle animation */
 let globalParticleAnimCleanup: (() => void) | null = null
 
-/** 获取客户端主视图宿主，粒子必须挂载在这里才能正确显示 */
+/** Get the client main view host; particles must be mounted here to display correctly */
 function getGlobalParticleHost(): HTMLElement | null {
   return document.getElementById('rcp-fe-viewport-root')
     ?? null
 }
 
 /**
- * 注入任务：确保全局粒子 canvas 存在并运行
- * 必须等待客户端主视图宿主就绪后才挂载，避免首启时被 loading/iframe 层遮挡
+ * Injection task: ensure the global particle canvas exists and is running
+ * Must wait until the client main view host is ready before mounting, so the first launch
+ * isn't covered by the loading/iframe layer
  */
 function tryInjectGlobalParticle(): boolean {
   const host = getGlobalParticleHost()
@@ -24,14 +25,14 @@ function tryInjectGlobalParticle(): boolean {
 
   const existing = document.getElementById(GLOBAL_CANVAS_ID)
   if (existing instanceof HTMLCanvasElement && existing.isConnected) return true
-  
-  // 有旧动画残留先清掉
+
+  // Clear out any leftover old animation first
   if (globalParticleAnimCleanup) {
     globalParticleAnimCleanup()
     globalParticleAnimCleanup = null
   }
 
-  // 创建并挂载 canvas 到主视图宿主
+  // Create and mount the canvas on the main view host
   const canvas = document.createElement('canvas')
   canvas.id = GLOBAL_CANVAS_ID
   canvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:821;'

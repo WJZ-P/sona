@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n'
 import type { GameflowTeamPlayer, PlayerChampionSelection } from '@/types/lcu'
 import '@/styles/GameAnalysisModal.css'
 
-// ==================== 类型 ====================
+// ==================== Types ====================
 
 interface RecentGame {
   championId: number
@@ -57,7 +57,7 @@ interface PlayerAnalysis {
   rating: string
   premadeGroup: string | null
   recentGames: RecentGame[]
-  /** 匿名模式标记 */
+  /** Anonymous mode flag */
   isBroadcaster: boolean
 }
 
@@ -69,7 +69,7 @@ interface GameInfo {
   queueId: number
 }
 
-// ==================== 段位颜色映射 ====================
+// ==================== Rank color mapping ====================
 
 const RANK_COLORS: Record<string, string> = {
   CHALLENGER: '#f1c40f',
@@ -86,21 +86,21 @@ const RANK_COLORS: Record<string, string> = {
 }
 
 const RANK_NAMES: Record<string, string> = {
-  CHALLENGER: '最强王者',
-  GRANDMASTER: '傲世宗师',
-  MASTER: '超凡大师',
-  DIAMOND: '璀璨钻石',
-  EMERALD: '流光翡翠',
-  PLATINUM: '华贵铂金',
-  GOLD: '荣耀黄金',
-  SILVER: '不屈白银',
-  BRONZE: '英勇青铜',
-  IRON: '坚韧黑铁',
+  CHALLENGER: 'Challenger',
+  GRANDMASTER: 'Grandmaster',
+  MASTER: 'Master',
+  DIAMOND: 'Diamond',
+  EMERALD: 'Emerald',
+  PLATINUM: 'Platinum',
+  GOLD: 'Gold',
+  SILVER: 'Silver',
+  BRONZE: 'Bronze',
+  IRON: 'Iron',
 }
 
 const PREMADE_COLORS = ['#e8a424', '#4a9eff', '#5bbd72', '#e74c3c', '#c084fc']
 
-/** 开黑组对应的卡片背景色（半透明） */
+/** Card background color for premade groups (semi-transparent) */
 const PREMADE_BG_COLORS = [
   'rgba(232, 164, 36, 0.15)',
   'rgba(74, 158, 255, 0.15)',
@@ -110,26 +110,26 @@ const PREMADE_BG_COLORS = [
 ]
 
 /**
- * 超时保护
+ * Timeout protection
  *
- * 客户端刚进入 InProgress 时 LCU 可能被拉游戏的主进程压住，SGP 又是外网请求，
- * 两者都可能长时间不返回。fetch 本身没有超时，`.catch()` 只接得住 reject、
- * 接不住永不 settle 的 Promise，一旦某个请求挂住，Promise.all 就永远不 resolve，
- * `setLoading(false)` 也就永远执行不到，UI 会一直停在加载动画上。
+ * Right as the client enters InProgress, LCU may be bogged down by the game-launch process, and SGP is an external request;
+ * either can take a long time to return. fetch has no built-in timeout, and `.catch()` only catches rejections,
+ * not Promises that never settle. Once a request hangs, Promise.all never resolves,
+ * `setLoading(false)` never runs, and the UI stays stuck on the loading spinner forever.
  */
-/** 单个 LCU 本地请求（gameflow / 当前召唤师）的超时 */
+/** Timeout for a single local LCU request (gameflow / current summoner) */
 const LCU_TIMEOUT_MS = 10_000
-/** 单个玩家的召唤师 / 段位 / 战绩查询超时，超时后该玩家退化为占位数据 */
+/** Timeout for one player's summoner / ranked / match history queries; on timeout the player falls back to placeholder data */
 const PLAYER_TIMEOUT_MS = 15_000
-/** 整轮十人分析的总兜底超时 */
+/** Overall fallback timeout for the whole ten-player analysis */
 const ANALYSIS_TIMEOUT_MS = 45_000
 
-// ==================== 组件 ====================
+// ==================== Component ====================
 
 export interface GameAnalysisModalProps {
   open: boolean
   onClose: () => void
-  /** 调试用：传入 mock 数据直接展示，跳过 LCU 请求 */
+  /** For debugging: pass mock data to render directly and skip LCU requests */
   mockData?: {
     blueTeam: PlayerAnalysis[]
     redTeam: PlayerAnalysis[]
@@ -156,7 +156,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
     setGameInfo(null)
     setPremadeGroups(new Map())
 
-    // Mock 模式：直接使用传入的 mock 数据
+    // Mock mode: use the provided mock data directly
     if (mockData) {
       if (loadToken !== loadTokenRef.current) return
       setBlueTeam(sortTeamByPosition(mockData.blueTeam))
@@ -173,20 +173,20 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
       const teamTwo = session.gameData.teamTwo ?? []
       const selections = session.gameData.playerChampionSelections ?? []
 
-      // playerChampionSelections 是 puuid 的权威来源，始终包含所有 10 人
-      // 索引 0-4 = teamOne（蓝方），5-9 = teamTwo（红方）
-      // 匿名模式玩家会从 teamOne/teamTwo 中消失，但 selections 中依然保留
+      // playerChampionSelections is the authoritative source of puuids and always contains all 10 players
+      // Indexes 0-4 = teamOne (blue side), 5-9 = teamTwo (red side)
+      // Anonymous mode players disappear from teamOne/teamTwo but remain in selections
       const teamSize = Math.ceil(selections.length / 2) || 5
       const selTeamOne = selections.slice(0, teamSize)
       const selTeamTwo = selections.slice(teamSize)
 
-      // puuid → teamParticipantId 映射（仅非匿名模式玩家在 team 中有记录）
+      // puuid → teamParticipantId map (only non-anonymous players are recorded in team)
       const puuidToTeamPlayer = new Map<string, GameflowTeamPlayer>()
       for (const p of [...teamOne, ...teamTwo]) {
         puuidToTeamPlayer.set(p.puuid, p)
       }
 
-      // 判断自己所在队伍：优先从 team 匹配，否则从 selections 索引判断
+      // Determine the local player's team: match in team first, otherwise use the selections index
       const localPuuid = (await withTimeout(lcu.getSummonerInfo(), LCU_TIMEOUT_MS, 'getSummonerInfo')).puuid
       if (loadToken !== loadTokenRef.current) return
       const isInTeamOne = teamOne.some(p => p.puuid === localPuuid)
@@ -200,7 +200,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
         queueId: session.gameData.queue.id,
       })
 
-      // 开黑分组：按 teamParticipantId 聚合（仅非匿名模式玩家）
+      // Premade groups: aggregate by teamParticipantId (non-anonymous players only)
       const groupIdMap = new Map<string, string>()
       const participantGroups = new Map<number, string[]>()
       for (const p of [...teamOne, ...teamTwo]) {
@@ -223,11 +223,11 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
       })
       setPremadeGroups(new Map(groupIdMap))
 
-      // 获取队列 tag 用于战绩过滤
+      // Get the queue tag for match history filtering
       const queueId = session.gameData.queue.id
       const tag = queueIdToTag(queueId)
 
-      // 解析后的玩家信息
+      // Resolved player info
       interface ResolvedPlayer {
         puuid: string
         championId: number
@@ -235,7 +235,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
         isBroadcaster: boolean
       }
 
-      // 从 selections 构建 ResolvedPlayer，通过 puuid 是否在 team 中判断匿名模式
+      // Build ResolvedPlayer from selections; anonymous mode is determined by whether the puuid is in team
       const resolveSelections = (sels: PlayerChampionSelection[]): ResolvedPlayer[] =>
         sels.map(s => ({
           puuid: s.puuid,
@@ -247,12 +247,12 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
       const resolvedTeamOne = resolveSelections(selTeamOne)
       const resolvedTeamTwo = resolveSelections(selTeamTwo)
 
-      // 并行查询所有玩家数据
+      // Query all player data in parallel
       const analyzeTeam = async (players: ResolvedPlayer[]): Promise<PlayerAnalysis[]> => {
         return Promise.all(players.map(async (p) => {
           const isBroadcaster = p.isBroadcaster
 
-          // 默认占位
+          // Default placeholder
           const placeholder: PlayerAnalysis = {
             puuid: p.puuid,
             summonerId: 0,
@@ -275,10 +275,10 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
             isBroadcaster,
           }
 
-          // 匿名模式：selections 仍提供真实 PUUID，统一从 Summoner 接口回填 Riot ID。
-          // 非匿名模式也走同一链路，避免 gameflow 中名字字段为空造成标题缺失。
+          // Anonymous mode: selections still provides the real PUUID, so backfill the Riot ID from the Summoner endpoint.
+          // Non-anonymous mode uses the same path, avoiding a missing title when gameflow's name field is empty.
           try {
-            // 任一请求超时只影响该玩家自己，退化为占位数据，不拖住其余九人
+            // A timeout on any one request affects only this player, who falls back to placeholder data without holding up the other nine
             const [summoner, ranked, sgpResp] = await Promise.all([
               withTimeout(lcu.getSummonerByPuuid(p.puuid), PLAYER_TIMEOUT_MS, `getSummonerByPuuid(${p.puuid})`).catch(() => null),
               withTimeout(lcu.getRankedStats(p.puuid), PLAYER_TIMEOUT_MS, `getRankedStats(${p.puuid})`).catch(() => null),
@@ -293,7 +293,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
               ? `${summoner.gameName} #${summoner.tagLine}`
               : t('common.unknown')
 
-            // 解析排位（取最高段位）
+            // Parse ranked (take the highest tier)
             let rankText = t('gameAnalysis.unranked')
             let rankColor = RANK_COLORS.UNRANKED
             const TIER_ORDER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
@@ -304,7 +304,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
               if (queues) {
                 type QueueKey = 'RANKED_SOLO_5x5' | 'RANKED_FLEX_SR'
                 const candidates: { key: QueueKey; label: string; tier: string; division: string; leaguePoints: number | null }[] = []
-                // 面板一行要放下 段位 + 胜点 + 队列 + 评价，队列名用短写
+                // One row must fit tier + LP + queue + rating, so use short queue names
                 for (const [key, label] of [['RANKED_SOLO_5x5', t('rank.queueShort.RANKED_SOLO_5x5')], ['RANKED_FLEX_SR', t('rank.queueShort.RANKED_FLEX_SR')]] as [QueueKey, string][]) {
                   const q = queues[key]
                   if (!q) continue
@@ -316,7 +316,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
                   }
                 }
                 if (candidates.length > 0) {
-                  // 择最高段位；段位和小段都相同时保持单双在前，不按胜点比较
+                  // Pick the highest tier; when tier and division are equal, keep Solo/Duo first and do not compare LP
                   candidates.sort((a, b) => {
                     const ta = TIER_ORDER.indexOf(a.tier)
                     const tb = TIER_ORDER.indexOf(b.tier)
@@ -333,7 +333,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
               }
             }
 
-            // 解析战绩
+            // Parse match history
             if (!sgpResp || !sgpResp.games?.length) {
               return { ...placeholder, summonerName, rankText, rankColor, rating: '' }
             }
@@ -388,7 +388,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
         }))
       }
 
-      // 总兜底：即使上面的单项超时全部失灵，也不会永远停在加载动画上
+      // Overall fallback: even if all the per-item timeouts fail, the UI never stays stuck on the loading spinner
       const [one, two] = await withTimeout(
         Promise.all([analyzeTeam(resolvedTeamOne), analyzeTeam(resolvedTeamTwo)]),
         ANALYSIS_TIMEOUT_MS,
@@ -402,13 +402,13 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
       if (loadToken !== loadTokenRef.current) return
       const isTimeout = err instanceof Error && err.message.startsWith('[Timeout]')
       setError(isTimeout ? t('gameAnalysis.timeout') : t('gameAnalysis.empty'))
-      console.error('[GameAnalysis] 加载失败:', err)
+      console.error('[GameAnalysis] Failed to load:', err)
     } finally {
       if (loadToken === loadTokenRef.current) setLoading(false)
     }
   }, [mockData, t])
 
-  // 打开时加载
+  // Load when opened
   useEffect(() => {
     if (open) void loadAnalysis()
     return () => {
@@ -416,7 +416,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
     }
   }, [open, loadAnalysis])
 
-  // 计算队伍平均胜率
+  // Compute team average win rate
   const avgWinRate = (team: PlayerAnalysis[]) => {
     const valid = team.filter(p => p.winRate != null)
     if (valid.length === 0) return null
@@ -460,7 +460,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
           )}
           {!loading && !error && (blueTeam.length > 0 || redTeam.length > 0) && (
             <div className="sga-teams">
-              {/* 蓝色方 */}
+              {/* Blue side */}
               <div className="sga-team">
                 <div className="sga-team-header sga-team-header--blue">
                   <span className="sga-team-name">{t('gameAnalysis.blueTeam')}</span>
@@ -477,7 +477,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
                 </div>
               </div>
 
-              {/* 红色方 */}
+              {/* Red side */}
               <div className="sga-team">
                 <div className="sga-team-header sga-team-header--red">
                   <span className="sga-team-name">{t('gameAnalysis.redTeam')}</span>
@@ -506,7 +506,7 @@ export function GameAnalysisModal({ open, onClose, mockData }: GameAnalysisModal
   )
 }
 
-// ==================== 玩家行组件 ====================
+// ==================== Player row component ====================
 
 function renderKdaValue(val: number, isMax: boolean) {
   const text = String(val)
@@ -516,7 +516,7 @@ function renderKdaValue(val: number, isMax: boolean) {
 function PlayerRow({ player, isRed, queueId }: { player: PlayerAnalysis; isRed: boolean; queueId?: number }) {
   const { t } = useI18n()
   const winRate = player.winRate
-  // 胜率颜色
+  // Win rate color
   const winColor = winRate != null
     ? (winRate >= 70 ? '#e8a424' : winRate >= 50 ? '#5bbd72' : winRate >= 30 ? '#e84057' : '#9b59b6')
     : '#5c5b57'
@@ -526,7 +526,7 @@ function PlayerRow({ player, isRed, queueId }: { player: PlayerAnalysis; isRed: 
   const kdaStr = player.kdaNum >= 99 ? 'Perfect' : player.kdaNum.toFixed(1)
   const kdaColor = player.kdaNum >= 3 ? '#5bbd72' : '#e74c3c'
 
-  // 开黑标记
+  // Premade badge
   const premadeGroup = player.premadeGroup
   const premadeIdx = premadeGroup ? premadeGroup.charCodeAt(0) - 65 : -1
   const premadeColor = premadeIdx >= 0 ? (PREMADE_COLORS[premadeIdx] ?? '#c8aa6e') : undefined
@@ -548,7 +548,7 @@ function PlayerRow({ player, isRed, queueId }: { player: PlayerAnalysis; isRed: 
       <div
         className={`sga-player ${isRed ? 'sga-player--red' : 'sga-player--blue'}`}
       >
-        {/* 英雄头像 */}
+        {/* Champion avatar */}
         <div className="sga-player-champ">
           {player.championId > 0 ? (
             <img className="sga-player-champ-img" src={getChampIcon(player.championId)} alt="" />
@@ -557,7 +557,7 @@ function PlayerRow({ player, isRed, queueId }: { player: PlayerAnalysis; isRed: 
           )}
         </div>
 
-        {/* 玩家信息 */}
+        {/* Player info */}
         <div className="sga-player-info">
           <div className="sga-player-name-row">
             <span className="sga-player-name">{player.summonerName || '???'}</span>
@@ -577,7 +577,7 @@ function PlayerRow({ player, isRed, queueId }: { player: PlayerAnalysis; isRed: 
           </span>
         </div>
 
-        {/* 胜率 */}
+        {/* Win rate */}
         <div className="sga-player-winrate">
           {winRate != null ? (
             <>
@@ -609,7 +609,7 @@ function PlayerRow({ player, isRed, queueId }: { player: PlayerAnalysis; isRed: 
         </div>
       </div>
 
-      {/* 近期战绩 */}
+      {/* Recent matches */}
       {player.recentGames.length > 0 ? (
         <div className="sga-recent">
           {player.recentGames.map((g, i) => (
@@ -630,7 +630,7 @@ function PlayerRow({ player, isRed, queueId }: { player: PlayerAnalysis; isRed: 
   )
 }
 
-// ==================== 战绩弹窗独立渲染 ====================
+// ==================== Standalone match history modal rendering ====================
 
 let matchModalRoot: Root | null = null
 let matchModalContainer: HTMLDivElement | null = null

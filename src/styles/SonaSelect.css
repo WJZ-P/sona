@@ -1,4 +1,4 @@
-/* Sona Select - 海克斯风格下拉菜单 */
+/* Sona Select - Hextech-style dropdown menu */
 
 .sona-select {
   position: relative;
@@ -6,7 +6,7 @@
   z-index: 100;
 }
 
-/* 触发按钮 */
+/* Trigger button */
 .sona-select-trigger {
   display: flex;
   align-items: center;
@@ -62,7 +62,7 @@
   color: #c8aa6e;
 }
 
-/* 下拉列表 */
+/* Dropdown list */
 .sona-select-dropdown {
   position: absolute;
   z-index: 50;
@@ -94,7 +94,7 @@
   background: #785a28;
 }
 
-/* 选项 */
+/* Options */
 .sona-select-option {
   display: flex;
   align-items: center;

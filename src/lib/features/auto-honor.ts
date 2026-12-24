@@ -2,11 +2,11 @@ import { logger } from '@/index'
 import { lcu, LcuEventUri } from '@/lib/lcu'
 import type { LCUEventMessage, GameflowPhase } from '@/lib/lcu'
 
-// ==================== 对局结束自动点赞 ====================
+// ==================== Auto honor after game ====================
 
 const HONOR_CATEGORIES = ['HEART', 'COOL', 'SHOTCALLER'] as const
 
-/** ballot 接口返回类型 */
+/** Ballot API response type */
 interface HonorBallot {
   gameId: number
   eligibleAllies: Array<{
@@ -39,7 +39,7 @@ async function autoHonorTeammate() {
   try {
     const ballotRes = await fetch('/lol-honor-v2/v1/ballot')
     if (!ballotRes.ok) {
-      logger.info('[AutoHonor] 当前没有待点赞的对局')
+      logger.info('[AutoHonor] no match awaiting honor')
       return
     }
 
@@ -48,25 +48,25 @@ async function autoHonorTeammate() {
     const opponents = [...(ballot.eligibleOpponents || [])]
 
     if (allies.length === 0 && opponents.length === 0) {
-      logger.info('[AutoHonor] 没有可点赞的玩家')
+      logger.info('[AutoHonor] no players available to honor')
       return
     }
 
     const votes = ballot.votePool?.votes ?? 1
-    logger.info('[AutoHonor] 可用票数: %d, 队友: %d, 对手: %d', votes, allies.length, opponents.length)
+    logger.info('[AutoHonor] available votes: %d, allies: %d, opponents: %d', votes, allies.length, opponents.length)
 
-    // 打散队友顺序，每人最多 1 票
+    // Shuffle allies; at most 1 vote per player
     for (let i = allies.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[allies[i], allies[j]] = [allies[j], allies[i]]
     }
-    // 打散对手顺序
+    // Shuffle opponents
     for (let i = opponents.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[opponents[i], opponents[j]] = [opponents[j], opponents[i]]
     }
 
-    // 先给队友，多余的给对手
+    // Honor allies first, then opponents with any remaining votes
     const targets = [...allies, ...opponents].slice(0, votes)
 
     for (let i = 0; i < targets.length; i++) {
@@ -86,15 +86,15 @@ async function autoHonorTeammate() {
       })
 
       if (honorRes.ok) {
-        logger.info('[AutoHonor] 第%d票 ✓ → [%s] 给了 %s%s', i + 1, category, target.championName, isAlly ? '' : ' (对手)')
+        logger.info('[AutoHonor] vote #%d ✓ -> [%s] given to %s%s', i + 1, category, target.championName, isAlly ? '' : ' (opponent)')
       } else {
-        logger.error('[AutoHonor] 第%d票失败:', i + 1, honorRes.status, await honorRes.text())
+        logger.error('[AutoHonor] vote #%d failed:', i + 1, honorRes.status, await honorRes.text())
       }
     }
 
-    logger.info('[AutoHonor] 自动点赞完成，共 %d 票', targets.length)
+    logger.info('[AutoHonor] auto honor complete, %d vote(s) cast', targets.length)
   } catch (err) {
-    logger.error('[AutoHonor] 自动点赞异常:', err)
+    logger.error('[AutoHonor] auto honor error:', err)
   }
 }
 

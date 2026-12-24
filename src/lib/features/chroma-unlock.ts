@@ -1,21 +1,22 @@
 /**
- * 炫彩分页解锁（国服）
+ * Chroma tab unlock (CN server)
  *
- * 问题：国服 LoL 客户端在生涯藏品页隐藏了"炫彩"子分页——不是 CSS 隐藏，
- *       而是在 rcp-fe-lol-collections 的 collections-sub-nav 组件模板里
- *       用 {{#unless isChromasDisabled}} 判断条件，直接不渲染那个 <a href="/chromas">。
+ * Problem: the CN LoL client hides the "Chromas" sub-tab on the Profile Collection page --
+ *          not via CSS hiding, but because the collections-sub-nav component template in
+ *          rcp-fe-lol-collections uses a {{#unless isChromasDisabled}} condition that simply
+ *          doesn't render that <a href="/chromas">.
  *
- * 方案：通过 Ember hook 劫持 Component.extend，匹配组件 classNames =
- *       'collections-sub-nav-component'，用 mixin 把这两个属性覆盖成 false：
- *         - isChromasDisabled  控制炫彩 tab 是否禁用渲染（国服默认 true）
- *         - isTencentRegion    标识腾讯区，通常是 isChromasDisabled 的上游计算依赖
+ * Approach: hijack Component.extend via the Ember hook, matching component classNames =
+ *           'collections-sub-nav-component', and use a mixin to override these two properties to false:
+ *             - isChromasDisabled  controls whether the chroma tab is disabled from rendering (true by default on CN)
+ *             - isTencentRegion    marks the Tencent region, usually an upstream dependency of isChromasDisabled
  *
- * 为什么是 false 而不是 true：
- *       Disabled=true 表示被禁用，所以要显示就得改成 false。
+ * Why false instead of true:
+ *           Disabled=true means disabled, so to show it we must set it to false.
  *
- * 注意：Ember hook 只在 init 阶段注册一次，且组件类创建也是一次性的——
- *       因此开关状态在**插件加载时**被读取，运行时切换开关**不会**立即生效，
- *       需要重启客户端。UI 里的 description 已注明。
+ * Note: the Ember hook is only registered once at init, and component classes are created only once --
+ *       so the toggle state is read at **plugin load time**; flipping the toggle at runtime does **not**
+ *       take effect immediately and requires a client restart. The UI description already notes this.
  */
 
 import { registerEmberRule } from '@/lib/ember-hook'
@@ -23,9 +24,9 @@ import { store } from '@/lib/store'
 import { logger } from '@/index'
 
 export function registerChromaRules() {
-  // 开关关闭就不注册规则，彻底不劫持
+  // If the toggle is off, don't register the rule; no hijacking at all
   if (!store.get('unlockChromas')) {
-    logger.info('[ChromaUnlock] 开关已关闭，跳过注册')
+    logger.info('[ChromaUnlock] toggle is off, skipping registration')
     return
   }
 
@@ -33,7 +34,7 @@ export function registerChromaRules() {
     name: 'unlock-chromas',
     matcher: 'collections-sub-nav-component',
     mixin: () => ({
-      // 覆盖为普通属性（会遮蔽同名的 computed getter）
+      // Override as plain properties (shadows computed getters of the same name)
       isChromasDisabled: false,
       isTencentRegion: false,
     }),

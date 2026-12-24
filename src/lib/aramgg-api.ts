@@ -216,7 +216,7 @@ function mergeChampionRanking(
   })
 }
 
-/** 解析新版 /data/champion-details/{id}.json 中的单英雄海克斯统计。 */
+/** Parse per-champion Hextech stats from the new /data/champion-details/{id}.json format. */
 export function parseAramggChampionDetails(
   details: AramggChampionDetails,
   ranking: AramggChampionRanking | null = null,
@@ -259,8 +259,8 @@ export class AramggDataApi {
   private championsStatsPromise: Promise<AramggChampionsStats> | null = null
 
   /**
-   * 全英雄海克斯大乱斗 T 级/胜率榜。默认请求会缓存到当前客户端进程内，
-   * 供启动预加载、选人角标和单英雄面板共同复用。
+   * All-champion Hextech ARAM tier/win-rate leaderboard. By default the result is cached in the current client process,
+   * shared by startup preloading, champion select badges, and the per-champion panel.
    */
   getChampionsStats(options: AramggRequestOptions = {}): Promise<AramggChampionsStats> {
     const cacheable = options.signal == null
@@ -270,7 +270,7 @@ export class AramggDataApi {
     const promise = this.request<AramggChampionsStats>('/data/champions-stats.json', options)
       .then((data) => {
         if (!Array.isArray(data)) {
-          throw new AramggApiError('[ARAMGG] 全英雄统计格式异常', {
+          throw new AramggApiError('[ARAMGG] Unexpected all-champion stats format', {
             url: new URL('/data/champions-stats.json', AramggDataApi.BASE_URL).toString(),
             body: data,
           })
@@ -362,7 +362,7 @@ export class AramggDataApi {
       const body = text ? JSON.parse(text) as unknown : null
 
       if (!response.ok) {
-        throw new AramggApiError(`[ARAMGG] 请求失败: ${response.status} ${response.statusText}`, {
+        throw new AramggApiError(`[ARAMGG] Request failed: ${response.status} ${response.statusText}`, {
           url: url.toString(),
           status: response.status,
           statusText: response.statusText,
@@ -374,7 +374,7 @@ export class AramggDataApi {
     } catch (err) {
       if (err instanceof AramggApiError) throw err
       const message = err instanceof Error ? err.message : String(err)
-      throw new AramggApiError(`[ARAMGG] 请求异常: ${message}`, { url: url.toString() })
+      throw new AramggApiError(`[ARAMGG] Request error: ${message}`, { url: url.toString() })
     } finally {
       window.clearTimeout(timeout)
       options.signal?.removeEventListener('abort', relayAbort)

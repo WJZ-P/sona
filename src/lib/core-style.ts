@@ -1,9 +1,9 @@
 /**
- * 本体样式注入
+ * Core style injection
  *
- * 本体以 IIFE 形式由壳执行（可能来自热更新），不能再依赖 Pengu 处理 `import "./index.css"`。
- * 构建时 vite.config.ts 会把打包后的 CSS 文本替换进 __SONA_CORE_CSS__；dev 模式下它是 null，
- * 样式由 Vite 自己注入。
+ * The core runs as an IIFE executed by the shell (possibly from a hot update), so it can no longer rely on Pengu handling `import "./index.css"`.
+ * At build time, vite.config.ts replaces __SONA_CORE_CSS__ with the bundled CSS text; in dev mode it is null,
+ * and the styles are injected by Vite itself.
  */
 declare const __SONA_CORE_CSS__: string | null
 

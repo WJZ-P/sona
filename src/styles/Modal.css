@@ -1,6 +1,6 @@
 /* Sona Modal Styles */
 
-/* 入场动画 */
+/* Enter animation */
 @keyframes sona-modal-overlay-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -17,7 +17,7 @@
   }
 }
 
-/* 退场动画 */
+/* Exit animation */
 @keyframes sona-modal-overlay-out {
   from { opacity: 1; }
   to   { opacity: 0; }
@@ -34,11 +34,11 @@
   }
 }
 
-/* 遮罩层 */
+/* Overlay */
 .sona-modal-overlay {
   position: fixed;
   inset: 0;
-  /* 尽量压过客户端自身的图层（启动、游戏中界面等），避免弹窗可见却点不动 */
+  /* Stack above the client's own layers (splash, in-game UI, etc.) as much as possible so the dialog stays clickable when visible */
   z-index: 2147483000;
   display: flex;
   align-items: center;
@@ -54,13 +54,13 @@
   box-sizing: border-box;
 }
 
-/* 遮罩层退场 */
+/* Overlay exit */
 .sona-modal-overlay.sona-modal-closing {
   animation: sona-modal-overlay-out 0.2s ease-in forwards;
   pointer-events: none;
 }
 
-/* 对话框容器 */
+/* Dialog container */
 .sona-modal-dialog {
   position: relative;
   display: flex;
@@ -78,7 +78,7 @@
   max-height: 92vh;
 }
 
-/* 粒子 Canvas 背景 — 覆盖整个 dialog */
+/* Particle canvas background — covers the entire dialog */
 .sona-modal-particle-canvas {
   position: absolute;
   inset: 0;
@@ -88,12 +88,12 @@
   z-index: 0;
 }
 
-/* 对话框退场 */
+/* Dialog exit */
 .sona-modal-dialog.sona-modal-closing {
   animation: sona-modal-dialog-out 0.2s ease-in forwards;
 }
 
-/* 顶部边框装饰线 */
+/* Top border accent line */
 .sona-modal-dialog::before {
   content: '';
   position: absolute;
@@ -110,7 +110,7 @@
   z-index: 1;
 }
 
-/* 关闭按钮 — 悬浮右上角 */
+/* Close button — floating in the top-right corner */
 .sona-modal-close {
   position: absolute;
   top: 10px;
@@ -140,7 +140,7 @@
   transform: scale(0.9);
 }
 
-/* Body — 占满整个 dialog */
+/* Body — fills the entire dialog */
 .sona-modal-body {
   position: relative;
   z-index: 1;

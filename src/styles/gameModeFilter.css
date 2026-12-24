@@ -1,8 +1,8 @@
-/* Sona Game Mode Filter - 玩家对战模式可见性勾选条 */
+/* Sona Game Mode Filter - visibility toggle bar for PvP game modes */
 
 /*
- * 客户端原布局会为模式卡片保留固定槽位；隐藏部分模式后，剩余卡片因此会偏向原槽位。
- * 重新以可见的直属卡片参与 Flex 排版，并在左右两侧保留与卡片间一致的留白。
+ * The client's original layout reserves fixed slots for mode cards; after hiding some modes, the remaining cards therefore lean toward their original slots.
+ * Re-lay out the visible direct card children with Flex, keeping equal spacing on both sides to match the gaps between cards.
  */
 .parties-game-type-select-wrapper {
   display: flex !important;
@@ -54,14 +54,14 @@
   transform: scale(0.97);
 }
 
-/* 勾选态：显示该模式 */
+/* Checked state: show this mode */
 .sona-mode-chip--on {
   background: rgba(200, 170, 110, 0.15);
   border-color: #c8aa6e;
   box-shadow: 0 0 6px rgba(200, 170, 110, 0.18);
 }
 
-/* 未勾选态：隐藏该模式 */
+/* Unchecked state: hide this mode */
 .sona-mode-chip--off {
   opacity: 0.55;
 }

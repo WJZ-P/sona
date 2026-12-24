@@ -1,7 +1,7 @@
 import { logger } from '@/index'
 import { store } from '@/lib/store'
 
-// ==================== 段位伪装 ====================
+// ==================== Rank disguise ====================
 
 export async function applyRankDisguise() {
   const queue = store.get('rankQueue')
@@ -10,7 +10,7 @@ export async function applyRankDisguise() {
 
   try {
     const res = await fetch('/lol-chat/v1/me')
-    if (!res.ok) { logger.error('[RankDisguise] 获取聊天状态失败'); return }
+    if (!res.ok) { logger.error('[RankDisguise] Failed to fetch chat state'); return }
     const me = await res.json()
     me.lol.rankedLeagueTier = tier
     me.lol.rankedLeagueDivision = division
@@ -21,12 +21,12 @@ export async function applyRankDisguise() {
       body: JSON.stringify(me),
     })
     if (putRes.ok) {
-      logger.info('[RankDisguise] 段位伪装已应用 ✓ %s %s %s', queue, tier, division)
+      logger.info('[RankDisguise] Rank disguise applied ✓ %s %s %s', queue, tier, division)
     } else {
-      logger.error('[RankDisguise] 应用失败:', await putRes.text())
+      logger.error('[RankDisguise] Failed to apply:', await putRes.text())
     }
   } catch (err) {
-    logger.error('[RankDisguise] 应用异常:', err)
+    logger.error('[RankDisguise] Failed to apply:', err)
   }
 }
 
@@ -43,9 +43,9 @@ async function removeRankDisguise() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(me),
     })
-    if (putRes.ok) logger.info('[RankDisguise] 已恢复真实段位 ✓')
+    if (putRes.ok) logger.info('[RankDisguise] Restored real rank ✓')
   } catch (err) {
-    logger.error('[RankDisguise] 恢复失败:', err)
+    logger.error('[RankDisguise] Failed to restore:', err)
   }
 }
 

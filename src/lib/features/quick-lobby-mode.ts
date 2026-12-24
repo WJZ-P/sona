@@ -1,19 +1,23 @@
 /**
- * 快速大厅模式
+ * Quick Lobby Mode
  *
- * 背景：
- *   主页点击 Play 大按钮时，客户端会先展开"游戏模式选择"面板，玩家还得再点一次
- *   想要的模式才能进大厅。对于固定只玩某一种模式的玩家来说多了一步。
+ * Background:
+ *   When clicking the big Play button on the home page, the client first expands the
+ *   "game mode selection" panel, and the player has to click the desired mode again to
+ *   enter the lobby. For players who always play a single mode, that's one extra step.
  *
- * 方案：
- *   给 `.play-button-content` 绑定 capture 阶段的点击监听：
- *     - 功能开启时，拦截原生展开行为（stopImmediatePropagation + preventDefault），
- *       直接 `lcu.createLobby(目标 queueId)` 进入设置好的目标队列大厅
- *     - 目标队列 ID 在点击时实时从 store 读取，改下拉无需重启功能
+ * Approach:
+ *   Bind a capture-phase click listener to `.play-button-content`:
+ *     - When the feature is enabled, intercept the native expand behavior
+ *       (stopImmediatePropagation + preventDefault) and directly call
+ *       `lcu.createLobby(target queueId)` to enter the configured target queue's lobby
+ *     - The target queue ID is read live from the store on click, so changing the dropdown
+ *       doesn't require restarting the feature
  *
- *   为什么用 capture：
- *     客户端的点击响应走冒泡委托，capture 阶段在按钮元素上先于冒泡触发，
- *     配合 stopPropagation 即可在事件抵达委托处理器前拦下，阻止原生展开。
+ *   Why capture:
+ *     The client's click handling uses bubbling delegation. The capture phase fires on the
+ *     button element before bubbling, so combined with stopPropagation we can intercept the
+ *     event before it reaches the delegated handler and block the native expand.
  */
 
 import { logger } from '@/index'
@@ -27,37 +31,39 @@ const BOUND_ATTR = 'data-sona-quick-lobby-bound'
 
 let registered = false
 let phaseUnsub: (() => void) | null = null
-// 当前 gameflow 阶段缓存。点击拦截必须同步完成（preventDefault 不能等异步），
-// 所以这里实时缓存阶段，点击时同步读取判断。初始留空表示未知 → 一律放行原生逻辑。
+// Cache of the current gameflow phase. Click interception must be synchronous (preventDefault
+// can't wait for async), so the phase is cached live and read synchronously on click.
+// Empty initially means unknown -> always let the native logic through.
 let currentPhase: GameflowPhase | '' = ''
 
 async function handlePlayClick(e: Event) {
   if (!store.get('quickLobbyMode')) return
 
-  // 只有完全空闲（None）时才接管。已在房间/匹配/选人等任何非 None 状态都放行原生逻辑，
-  // 否则会把"返回房间"等原生点击行为一并拦掉，导致回不去。
+  // Only take over when completely idle (None). In any non-None state (lobby/matching/champ select/etc.)
+  // let the native logic through, otherwise native clicks like "return to lobby" would be blocked too,
+  // leaving the player unable to get back.
   if (currentPhase !== 'None') return
 
   const queueId = store.get('quickLobbyQueueId')
   if (!queueId || queueId <= 0) {
-    logger.warn('[QuickLobby] 未配置目标队列，放行原生 Play 行为')
+    logger.warn('[QuickLobby] no target queue configured; letting native Play behavior through')
     return
   }
 
-  // 拦截原生"展开模式选择"，直接进目标队列大厅
+  // Intercept the native "expand mode selection" and enter the target queue lobby directly
   e.stopImmediatePropagation()
   e.stopPropagation()
   e.preventDefault()
 
   try {
     await lcu.createLobby(queueId)
-    logger.info('[QuickLobby] 已快速创建大厅 → queueId=%d ✓', queueId)
+    logger.info('[QuickLobby] quick-created lobby -> queueId=%d ✓', queueId)
   } catch (err) {
-    logger.error('[QuickLobby] 创建大厅失败 queueId=%d:', queueId, err)
+    logger.error('[QuickLobby] failed to create lobby queueId=%d:', queueId, err)
   }
 }
 
-/** 绑定 Play 按钮点击监听（幂等） */
+/** Bind the Play button click listener (idempotent) */
 function tryBindPlayButton(): boolean {
   const btn = document.querySelector(PLAY_BUTTON_SELECTOR)
   if (!btn) return false
@@ -65,7 +71,7 @@ function tryBindPlayButton(): boolean {
 
   btn.addEventListener('click', handlePlayClick, true)
   btn.setAttribute(BOUND_ATTR, 'true')
-  logger.info('[QuickLobby] 已绑定 Play 按钮点击监听 ✓')
+  logger.info('[QuickLobby] bound Play button click listener ✓')
   return true
 }
 
@@ -76,13 +82,13 @@ function unbindPlayButtons() {
   })
 }
 
-/** 启用/禁用「快速大厅模式」 */
+/** Enable/disable "Quick Lobby Mode" */
 export function updateQuickLobbyMode(enabled: boolean) {
   if (enabled && !registered) {
     registered = true
     injector.register(tryBindPlayButton)
 
-    // 实时跟踪 gameflow 阶段，供点击时同步判断
+    // Track the gameflow phase live for synchronous checks on click
     phaseUnsub = lcu.observe(LcuEventUri.GAMEFLOW_PHASE_CHANGE, (event: LCUEventMessage) => {
       currentPhase = event.data as GameflowPhase
     })
@@ -90,7 +96,7 @@ export function updateQuickLobbyMode(enabled: boolean) {
       .then((phase) => { currentPhase = phase })
       .catch(() => { /* ignore */ })
 
-    logger.info('[QuickLobby] 快速大厅模式已启用 ✓')
+    logger.info('[QuickLobby] Quick Lobby Mode enabled ✓')
   } else if (!enabled && registered) {
     registered = false
     injector.unregister(tryBindPlayButton)
@@ -100,6 +106,6 @@ export function updateQuickLobbyMode(enabled: boolean) {
       phaseUnsub = null
     }
     currentPhase = ''
-    logger.info('[QuickLobby] 快速大厅模式已禁用')
+    logger.info('[QuickLobby] Quick Lobby Mode disabled')
   }
 }

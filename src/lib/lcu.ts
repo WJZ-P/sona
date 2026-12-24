@@ -1,9 +1,9 @@
 /**
- * LCUManager - Sona 的 LCU 接口管理器
+ * LCUManager - Sona's LCU interface manager
  *
- * 在 Pengu Loader 环境中，插件运行在 League Client 内置浏览器中，
- * 可以直接通过 fetch 请求 LCU API（无需 port/token/https）。
- * WebSocket 事件则通过 PenguContext.socket.observe 来监听。
+ * In the Pengu Loader environment, plugins run inside the League Client's embedded browser,
+ * so LCU API requests can be sent directly via fetch (no port/token/https needed).
+ * WebSocket events are listened to via PenguContext.socket.observe.
  *
  * @see https://pengu.lol/guide/lcu-request
  * @see https://pengu.lol/runtime-api
@@ -54,7 +54,7 @@ export { SGP_SERVERS, TENCENT_MATCH_HISTORY_INTEROP, TENCENT_SERVER_NAMES, queue
 
 export { LcuEventUri, QueueId } from '@/types/lcu'
 
-/** SGP summoner-ledge 按名查询返回的关键字段（仅取解析所需，容错处理） */
+/** Key fields returned by SGP summoner-ledge name lookup (only what parsing needs, with tolerant handling) */
 interface SgpSummonerLite {
   puuid?: string
   gameName?: string
@@ -68,12 +68,12 @@ type GameSettingsBackup = {
   timestamp: number
 }
 
-// ==================== 底层请求方法 ====================
+// ==================== Low-level request methods ====================
 
 /**
- * 发起 LCU REST API 请求
- * @param endpoint API 端点 (e.g. '/lol-summoner/v1/current-summoner')
- * @param options fetch 配置项
+ * Send an LCU REST API request
+ * @param endpoint API endpoint (e.g. '/lol-summoner/v1/current-summoner')
+ * @param options fetch options
  */
 async function request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
@@ -88,10 +88,10 @@ async function request<T = unknown>(endpoint: string, options: RequestInit = {})
   })
 
   if (!response.ok) {
-    throw new Error(`[LCU] 请求失败: ${options.method ?? 'GET'} ${url} → ${response.status} ${response.statusText}`)
+    throw new Error(`[LCU] Request failed: ${options.method ?? 'GET'} ${url} → ${response.status} ${response.statusText}`)
   }
 
-  // 204 No Content 等情况不需要解析 body
+  // 204 No Content and similar responses have no body to parse
   const text = await response.text()
   return text ? (JSON.parse(text) as T) : (undefined as unknown as T)
 }
@@ -188,7 +188,7 @@ function normalizeRegaliaBannerInventory(raw: unknown): RegaliaBannerInventory {
     return raw.filter(isRegaliaBannerInventoryEntry)
   }
 
-  // 国服不同版本可能返回数组，也可能返回以库存项 ID 为 key 的对象；对上层统一成数组。
+  // Different CN server versions may return an array or an object keyed by inventory item ID; normalize to an array for callers.
   if (raw && typeof raw === 'object') {
     return Object.values(raw).filter(isRegaliaBannerInventoryEntry)
   }
@@ -230,31 +230,31 @@ function del<T = unknown>(endpoint: string): Promise<T> {
   return request<T>(endpoint, { method: 'DELETE' })
 }
 
-// ==================== SGP Server ID 映射 ====================
+// ==================== SGP Server ID mapping ====================
 
 /**
- * platformId / issuer 子域名 → SGP_SERVERS key 的映射表
+ * Mapping table: platformId / issuer subdomain → SGP_SERVERS key
  *
- * 解决 platformId 与 SGP_SERVERS key 不一致的问题：
+ * Resolves mismatches between platformId and SGP_SERVERS keys:
  * - EUW1 (platformId) → EUW (SGP_SERVERS key)
- * - EUN / EUNE → EUN1 (北欧东欧服)
+ * - EUN / EUNE → EUN1 (Nordic & Eastern Europe)
  * - RU1 → RU
- * - NA → NA1 (命令行 --region 可能不含数字)
+ * - NA → NA1 (the --region CLI flag may omit digits)
  *
- * 参考 LeagueAkari 的 region/rsoPlatformId 与 SGP_SERVERS 配置对比
+ * Reference: LeagueAkari's region/rsoPlatformId compared against the SGP_SERVERS config
  * @see resources/builtin-config/sgp/league-servers.json
  */
 const PLATFORM_ID_TO_SGP_KEY: Record<string, string> = {
-  // 外服 platformId 含数字后缀但 SGP_SERVERS key 不含
+  // Non-CN platformIds have a numeric suffix that SGP_SERVERS keys omit
   EUW1: 'EUW',
   EUN: 'EUN1',
   EUNE: 'EUN1',
   EUN1: 'EUN1',
   RU1: 'RU',
-  // 命令行 --region 可能不含数字但 SGP_SERVERS key 含数字
+  // The --region CLI flag may omit digits that SGP_SERVERS keys include
   NA: 'NA1',
   OCE: 'OC1',
-  // 以下 platformId 与 SGP_SERVERS key 一致，但显式列出以防遗漏
+  // The following platformIds match SGP_SERVERS keys, but are listed explicitly to avoid omissions
   BR1: 'BR1',
   JP1: 'JP1',
   KR: 'KR',
@@ -276,7 +276,7 @@ function normalizeSgpServerKey(rawCode: string): string {
   return SGP_SERVERS[mapped] ? mapped : ''
 }
 
-/** 国服 platformId 集合（需要加 TENCENT_ 前缀） */
+/** Set of CN server platformIds (need the TENCENT_ prefix added) */
 const TENCENT_PLATFORM_IDS = new Set([
   'HN1', 'HN2', 'HN3', 'HN4', 'HN5', 'HN6', 'HN7', 'HN8', 'HN9',
   'HN10', 'HN11', 'HN12', 'HN13', 'HN14', 'HN15', 'HN16', 'HN17', 'HN18', 'HN19',
@@ -287,21 +287,21 @@ const TENCENT_PLATFORM_IDS = new Set([
   'PBE', 'PREPBE',
 ])
 
-// ==================== LCUManager 类 ====================
+// ==================== LCUManager class ====================
 
 type EventCallback = (message: LCUEventMessage) => void
 
 /**
- * LCUManager - 集中管理 LCU 的 REST API 和 WebSocket 事件
+ * LCUManager - centralizes LCU REST API requests and WebSocket events
  *
- * 使用方式：
+ * Usage:
  * ```ts
  * import { lcu } from '@/lib/lcu'
  *
  * // REST API
  * const summoner = await lcu.getSummonerInfo()
  *
- * // WebSocket 事件监听
+ * // WebSocket event listening
  * lcu.observe('/lol-gameflow/v1/gameflow-phase', (event) => {
  *   console.log('Gameflow phase:', event.data)
  * })
@@ -309,90 +309,90 @@ type EventCallback = (message: LCUEventMessage) => void
  */
 class LCUManager {
   private eventListeners = new Map<string, Set<EventCallback>>()
-  /** 当前 socket 上已经实际调用过 observe 的 URI 集合 */
+  /** URIs for which observe has actually been called on the current socket */
   private observedUris = new Set<string>()
   private penguContext: PenguContext | null = null
 
-  // -------------------- SGP Token 缓存 --------------------
+  // -------------------- SGP Token cache --------------------
 
   /**
-   * Entitlements Token 缓存
+   * Entitlements Token cache
    *
-   * 通过 WS 事件 `/entitlements/v1/token` 自动保活：
-   * LCU 会在 token 即将过期时主动推送新 token，无需自己算过期时间。
-   * 初始值通过主动拉取填充，后续由 WS 事件驱动更新。
+   * Kept alive automatically via the WS event `/entitlements/v1/token`:
+   * LCU pushes a new token before the old one expires, so there is no need to compute expiry ourselves.
+   * The initial value is populated by an active fetch; updates are driven by WS events afterwards.
    */
   private _entitlementsToken: SgpEntitlementsToken | null = null
 
   /**
-   * League Session Token 缓存
+   * League Session Token cache
    *
-   * 通过 WS 事件 `/lol-league-session/v1/league-session-token` 自动保活。
+   * Kept alive automatically via the WS event `/lol-league-session/v1/league-session-token`.
    */
   private _leagueSessionToken: string | null = null
 
-  /** SGP Token 是否已就绪（两个 token 都已拿到） */
+  /** Whether SGP tokens are ready (both tokens obtained) */
   get isSgpTokenReady(): boolean {
     return this._entitlementsToken !== null && this._leagueSessionToken !== null
   }
 
-  /** 获取缓存的 Entitlements Token（不会发起网络请求） */
+  /** Get the cached Entitlements Token (no network request) */
   get cachedEntitlementsToken(): SgpEntitlementsToken | null {
     return this._entitlementsToken
   }
 
-  /** 获取缓存的 League Session Token（不会发起网络请求） */
+  /** Get the cached League Session Token (no network request) */
   get cachedLeagueSessionToken(): string | null {
     return this._leagueSessionToken
   }
 
 
-  // -------------------- 初始化 --------------------
+  // -------------------- Initialization --------------------
 
   /**
-   * 绑定 PenguContext，用于 WebSocket 事件监听
-   * 应在 init(context) 生命周期中调用
+   * Bind PenguContext for WebSocket event listening
+   * Should be called during the init(context) lifecycle
    */
   bindContext(context: PenguContext) {
     this.penguContext = context
 
-    // context / socket 变了，但已有业务回调仍然有效：
-    // 这里只清空"底层 socket 已订阅 URI"状态，然后把现有回调重新挂到新 socket 上。
+    // context / socket may change, but existing business callbacks remain valid:
+    // only clear the "URI already subscribed on socket" state, then re-attach existing callbacks to the new socket.
     const uris = Array.from(this.eventListeners.keys())
     this.observedUris.clear()
 
     console.log('[LCUManager] bindContext() → replay %d observed uri(s)', uris.length)
     uris.forEach((uri) => this.observeUriOnSocket(uri))
 
-    // 绑定 context 后立即初始化 SGP Token 保活
+    // Initialize SGP token keep-alive immediately after binding context
     this._initSgpTokenKeepAlive()
   }
 
   /**
-   * SGP Token 保活机制
+   * SGP token keep-alive mechanism
    *
-   * 参考 LeagueAkari 的 _maintainEntitlementsToken / _maintainLeagueSessionToken 实现。
+   * Based on LeagueAkari's _maintainEntitlementsToken / _maintainLeagueSessionToken implementation.
    *
-   * 策略：
-   * 1. 启动时主动拉取一次 token 填充缓存
-   * 2. 监听 LCU WebSocket 事件，token 变化时自动更新缓存
+   * Strategy:
+   * 1. Actively fetch tokens once at startup to fill the cache
+   * 2. Listen to LCU WebSocket events and update the cache when tokens change
    *    - `/entitlements/v1/token` → Entitlements Token
    *    - `/lol-league-session/v1/league-session-token` → League Session Token
-   * 3. LCU 会在 token 即将过期时主动推送新 token，无需自己算过期时间
+   * 3. LCU pushes a new token before expiry, so there is no need to compute expiry ourselves
    */
   private _initSgpTokenKeepAlive() {
-    // 1. 主动拉取初始 token
+    // 1. Actively fetch initial tokens
     this._fetchInitialTokens()
 
-    // 2. 监听 WS 事件保活
+    // 2. Listen to WS events to keep tokens alive
     this.observe('/entitlements/v1/token', (event) => {
       const token = event.data as SgpEntitlementsToken | null
       if (token) {
         this._entitlementsToken = token
-        console.log('[LCUManager] Entitlements Token 已通过 WS 事件更新')
+        console.log('[LCUManager] Entitlements Token updated via WS event')
       } else {
         this._entitlementsToken = null
-        console.log('[LCUManager] Entitlements Token 已清空（WS 事件）')
+        console.log('[LCUManager] Entitlements Token cleared (WS event)')
       }
     })
 
@@ -400,44 +400,44 @@ class LCUManager {
       const token = event.data as string | null
       if (token) {
         this._leagueSessionToken = token
-        console.log('[LCUManager] League Session Token 已通过 WS 事件更新')
+        console.log('[LCUManager] League Session Token updated via WS event')
       } else {
         this._leagueSessionToken = null
-        console.log('[LCUManager] League Session Token 已清空（WS 事件）')
+        console.log('[LCUManager] League Session Token cleared (WS event)')
       }
     })
   }
 
-  /** 主动拉取初始 token 填充缓存 */
+  /** Actively fetch initial tokens to fill the cache */
   private async _fetchInitialTokens() {
     try {
       const [entToken, sessionToken] = await Promise.all([
         this.getEntitlementsToken().catch((e) => {
-          console.warn('[LCUManager] 初始拉取 Entitlements Token 失败:', e)
+          console.warn('[LCUManager] Failed to fetch initial Entitlements Token:', e)
           return null
         }),
         this.getLeagueSessionToken().catch((e) => {
-          console.warn('[LCUManager] 初始拉取 League Session Token 失败:', e)
+          console.warn('[LCUManager] Failed to fetch initial League Session Token:', e)
           return null
         }),
       ])
       if (entToken) {
         this._entitlementsToken = entToken
-        console.log('[LCUManager] 初始 Entitlements Token 已获取')
+        console.log('[LCUManager] Initial Entitlements Token obtained')
       }
       if (sessionToken) {
         this._leagueSessionToken = sessionToken
-        console.log('[LCUManager] 初始 League Session Token 已获取')
+        console.log('[LCUManager] Initial League Session Token obtained')
       }
     } catch (error) {
-      console.warn('[LCUManager] 初始拉取 SGP Token 异常:', error)
+      console.warn('[LCUManager] Error fetching initial SGP tokens:', error)
     }
   }
 
 
-  // -------------------- 底层请求 (公开) --------------------
+  // -------------------- Low-level requests (public) --------------------
 
-  /** 通用 REST 请求 */
+  /** Generic REST request */
   request = request
   get = get
   post = post
@@ -445,74 +445,74 @@ class LCUManager {
   patch = patch
   delete = del
 
-  // ==================== 召唤师 ====================
+  // ==================== Summoner ====================
 
-  /** 获取当前登录的召唤师信息 */
+  /** Get the currently logged-in summoner's info */
   getSummonerInfo(): Promise<SummonerInfo> {
     return get<SummonerInfo>('/lol-summoner/v1/current-summoner')
   }
 
-  /** 通过 summoner ID 获取召唤师信息 */
+  /** Get summoner info by summoner ID */
   getSummonerById(summonerId: number): Promise<SummonerInfo> {
     return get<SummonerInfo>(`/lol-summoner/v1/summoners/${summonerId}`)
   }
 
-  /** 通过 puuid 获取召唤师信息 */
+  /** Get summoner info by puuid */
   getSummonerByPuuid(puuid: string): Promise<SummonerInfo> {
     return get<SummonerInfo>(`/lol-summoner/v2/summoners/puuid/${puuid}`)
   }
 
-  /** 通过 gameName + tagLine (Riot ID) 获取召唤师信息 */
+  /** Get summoner info by gameName + tagLine (Riot ID) */
   getSummonerByRiotId(gameName: string, tagLine: string): Promise<SummonerInfo> {
     return get<SummonerInfo>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`)
   }
 
   /**
-   * 按 Riot ID 解析召唤师 puuid（支持国服跨大区）
+   * Resolve a summoner puuid by Riot ID (supports cross-region lookup on CN server)
    *
-   * 解析顺序：
-   * 1. 先用 LCU `alias/lookup` 查本区（外服 / 国服本区命中即返回，最快）
-   * 2. 仅国服：本区查不到时，借助"所有腾讯大区共享同一 JWT"特性，并发查询
-   *    所有互通大区的 SGP `summoner-ledge` 按名接口，再用返回的 tagLine 精确匹配
+   * Resolution order:
+   * 1. Query the local region first via LCU `alias/lookup` (fastest; returns on hit for non-CN or the local CN region)
+   * 2. CN server only: if not found locally, exploit the fact that "all Tencent regions share the same JWT" to query
+   *    every interop region's SGP `summoner-ledge` name lookup concurrently, then match exactly on the returned tagLine
    *
-   * 拿到 puuid 后即可走 `getSgpMatchHistory`（国服互通，可跨区出战绩）。
+   * Once the puuid is obtained, `getSgpMatchHistory` can be used (CN interop supports cross-region match history).
    *
-   * @returns 命中的 puuid；查不到返回空字符串
+   * @returns The matched puuid; empty string if not found
    */
   async resolveSummonerPuuidByRiotId(gameName: string, tagLine: string): Promise<string> {
     const name = gameName.trim()
     const tag = tagLine.trim()
     if (!name || !tag) return ''
 
-    // 1. 本区精确查询
+    // 1. Exact lookup in the local region
     const local = await this.getSummonerByRiotId(name, tag).catch((err) => {
-      console.warn('[CrossRegion] 本区 alias/lookup 失败:', err)
+      console.warn('[CrossRegion] Local alias/lookup failed:', err)
       return null
     })
-    console.log('[CrossRegion] 本区 alias/lookup 结果:', local?.puuid ? `puuid=${local.puuid}` : '无')
+    console.log('[CrossRegion] Local alias/lookup result:', local?.puuid ? `puuid=${local.puuid}` : 'none')
     if (local?.puuid) return local.puuid
 
-    // 2. 仅国服支持跨大区搜集
+    // 2. Cross-region collection is only supported on the CN server
     const sgpServerId = (await this.getSgpServerId().catch(() => '')).toUpperCase()
-    console.log('[CrossRegion] 当前 SGP 服务器:', sgpServerId || '(未解析到)')
+    console.log('[CrossRegion] Current SGP server:', sgpServerId || '(unresolved)')
     if (!sgpServerId.startsWith('TENCENT_')) {
-      console.log('[CrossRegion] 非国服，跳过跨大区搜集')
+      console.log('[CrossRegion] Not the CN server; skipping cross-region collection')
       return ''
     }
 
     const token = this._entitlementsToken ?? await this.getEntitlementsToken().catch((err) => {
-      console.warn('[CrossRegion] 获取 Entitlements Token 失败:', err)
+      console.warn('[CrossRegion] Failed to get Entitlements Token:', err)
       return null
     })
     if (!token?.accessToken) {
-      console.warn('[CrossRegion] 无可用 accessToken，无法跨大区查询')
+      console.warn('[CrossRegion] No usable accessToken; cannot query across regions')
       return ''
     }
     this._entitlementsToken = token
 
     const wantTag = tag.toLowerCase()
     const wantName = name.toLowerCase()
-    console.log('[CrossRegion] 开始跨大区搜集 → 目标 %s#%s，大区数 %d', name, tag, TENCENT_MATCH_HISTORY_INTEROP.length)
+    console.log('[CrossRegion] Starting cross-region collection → target %s#%s, regions: %d', name, tag, TENCENT_MATCH_HISTORY_INTEROP.length)
 
     const results = await Promise.allSettled(
       TENCENT_MATCH_HISTORY_INTEROP.map((regionKey) =>
@@ -524,27 +524,27 @@ class LCUManager {
     results.forEach((r, idx) => {
       const regionKey = TENCENT_MATCH_HISTORY_INTEROP[idx]
       if (r.status !== 'fulfilled') {
-        console.warn('[CrossRegion] [%s] 查询异常:', regionKey, r.reason)
+        console.warn('[CrossRegion] [%s] Query error:', regionKey, r.reason)
         return
       }
       if (!r.value) {
-        console.log('[CrossRegion] [%s] 无返回 / 非 200', regionKey)
+        console.log('[CrossRegion] [%s] No response / non-200', regionKey)
         return
       }
       const sTag = (r.value.tagLine ?? '').trim().toLowerCase()
       const sName = (r.value.gameName ?? r.value.name ?? '').trim().toLowerCase()
-      console.log('[CrossRegion] [%s] 命中召唤师: name=%s tag=%s puuid=%s', regionKey, sName || '(空)', sTag || '(空)', r.value.puuid || '(空)')
+      console.log('[CrossRegion] [%s] Summoner found: name=%s tag=%s puuid=%s', regionKey, sName || '(empty)', sTag || '(empty)', r.value.puuid || '(empty)')
       if (!matched && r.value.puuid && ((sTag && sTag === wantTag) || (!sTag && sName === wantName))) {
         matched = r.value.puuid
-        console.log('[CrossRegion] ✓ 匹配成功 → 大区 %s，puuid=%s', regionKey, matched)
+        console.log('[CrossRegion] ✓ Match found → region %s, puuid=%s', regionKey, matched)
       }
     })
 
-    if (!matched) console.log('[CrossRegion] ✗ 全大区均未匹配到 %s#%s', name, tag)
+    if (!matched) console.log('[CrossRegion] ✗ No match for %s#%s in any region', name, tag)
     return matched
   }
 
-  /** 调用指定腾讯大区的 SGP `summoner-ledge` 按召唤师名查询 */
+  /** Query a given Tencent region's SGP `summoner-ledge` by summoner name */
   private async _getSgpSummonerByName(
     regionKey: string,
     gameName: string,
@@ -565,7 +565,7 @@ class LCUManager {
     })
 
     const text = await resp.text().catch(() => '')
-    console.log('[CrossRegion] [%s] %s → %d %s | body: %s', regionKey, url, resp.status, resp.statusText, text.slice(0, 800) || '(空)')
+    console.log('[CrossRegion] [%s] %s → %d %s | body: %s', regionKey, url, resp.status, resp.statusText, text.slice(0, 800) || '(empty)')
 
     if (!resp.ok) return null
     if (!text) return null
@@ -573,27 +573,27 @@ class LCUManager {
     try {
       return JSON.parse(text) as SgpSummonerLite
     } catch (err) {
-      console.warn('[CrossRegion] [%s] JSON 解析失败:', regionKey, err)
+      console.warn('[CrossRegion] [%s] JSON parse failed:', regionKey, err)
       return null
     }
   }
 
-  /** 设置当前召唤师头像 */
+  /** Set the current summoner's avatar */
   setProfileIcon(profileIconId: number): Promise<unknown> {
     return put('/lol-summoner/v1/current-summoner/icon', { profileIconId })
   }
 
-  /** 获取指定召唤师的客户端装备集 wrapper */
+  /** Get the client item set wrapper for the given summoner */
   getItemSets(summonerId: number): Promise<ItemSetWrapper> {
     return get<ItemSetWrapper>(`/lol-item-sets/v1/item-sets/${summonerId}/sets`)
   }
 
-  /** 覆盖写入指定召唤师的客户端装备集 wrapper */
+  /** Overwrite the client item set wrapper for the given summoner */
   putItemSets(summonerId: number, wrapper: ItemSetWrapper): Promise<ItemSetWrapper> {
     return put<ItemSetWrapper>(`/lol-item-sets/v1/item-sets/${summonerId}/sets`, wrapper)
   }
 
-  /** 生成基础观战 payload；好友 presence 中有 spectatorKey 时应优先补上。 */
+  /** Build a base spectator payload; if the friend's presence has a spectatorKey, it should be filled in first. */
   createSpectatorLaunchPayload(puuid: string, overrides: Partial<SpectatorLaunchPayload> = {}): SpectatorLaunchPayload {
     return {
       allowObserveMode: 'ALL',
@@ -605,10 +605,10 @@ class LCUManager {
   }
 
   /**
-   * 从好友 presence 中拼出观战 payload。
+   * Build a spectator payload from a friend's presence.
    *
-   * spectatorKey 就在 `/lol-chat/v1/friends` 返回的 friend.lol.spectatorKey 里；
-   * 这个 key 只对正在游戏且允许观战的好友有值。
+   * spectatorKey is in friend.lol.spectatorKey returned by `/lol-chat/v1/friends`;
+   * this key only has a value for friends who are in a game and allow spectating.
    */
   async getSpectatorLaunchPayloadByPuuid(puuid: string): Promise<SpectatorLaunchPayload | null> {
     const friends = await this.getFriends()
@@ -622,10 +622,10 @@ class LCUManager {
   }
 
   /**
-   * 观战指定玩家。
+   * Spectate the given player.
    *
-   * Akari 的 LCU helper 只传 puuid；实际客户端在部分场景需要 spectatorKey，
-   * 可以传入完整 payload（从 getSpectatorLaunchPayloadByPuuid 获取）。
+   * Akari's LCU helper only passes puuid; the real client needs spectatorKey in some cases,
+   * so a full payload (from getSpectatorLaunchPayloadByPuuid) can be passed instead.
    */
   launchSpectator(payload: string | SpectatorLaunchPayload): Promise<unknown> {
     return post(
@@ -635,52 +635,52 @@ class LCUManager {
   }
 
 
-  /** 获取当前玩家的排位数据 */
+  /** Get the current player's ranked stats */
   getCurrentRankedStats(): Promise<unknown> {
     return get('/lol-ranked/v1/current-ranked-stats')
   }
 
-  /** 通过 puuid 获取排位数据 */
+  /** Get ranked stats by puuid */
   getRankedStats(puuid: string): Promise<unknown> {
     return get(`/lol-ranked/v1/ranked-stats/${puuid}`)
   }
 
-  // ==================== 房间/大厅 ====================
+  // ==================== Lobby ====================
 
-  /** 获取当前房间信息 */
+  /** Get current lobby info */
   getLobby(): Promise<Lobby> {
     return get<Lobby>('/lol-lobby/v2/lobby')
   }
 
-  /** 通过队列 ID 创建房间 */
+  /** Create a lobby by queue ID */
   createLobby(queueId: QueueId | number): Promise<unknown> {
     return post('/lol-lobby/v2/lobby', { queueId })
   }
 
-  /** 通过自定义配置创建房间 */
+  /** Create a lobby with a custom config */
   createCustomLobby(config: LobbyConfig): Promise<unknown> {
     return post('/lol-lobby/v2/lobby', config)
   }
 
-  /** 退出当前房间 */
+  /** Leave the current lobby */
   leaveLobby(): Promise<unknown> {
     return del('/lol-lobby/v2/lobby')
   }
 
   /**
-   * 秒退英雄选择阶段（dodge ChampSelect）
+   * Dodge champion select
    *
-   * 实现：直接 `DELETE /lol-lobby/v2/lobby` 解散/离开当前房间。离开房间会把玩家
-   * 从英雄选择阶段一并拽出，等效于 dodge。
+   * Implementation: directly `DELETE /lol-lobby/v2/lobby` to disband/leave the current lobby. Leaving the lobby pulls the player
+   * out of champion select as well, which is equivalent to a dodge.
    *
-   * 为什么不用 `POST /lol-lobby-team-builder/champ-select/v1/session/quit`：
-   *   该端点实测不生效（点了没有任何反应），故弃用。
+   * Why not `POST /lol-lobby-team-builder/champ-select/v1/session/quit`:
+   *   that endpoint has no effect in practice (clicking does nothing), so it is not used.
    *
-   * 错误处理：
-   *   - 204 No Content：成功
-   *   - 404 Not Found：本就不在房间 / 房间已不存在，按幂等成功处理
+   * Error handling:
+   *   - 204 No Content: success
+   *   - 404 Not Found: not in a lobby / lobby already gone; treated as idempotent success
    *
-   * 注：这会吃逃跑惩罚（降低排位或禁止匹配一段时间），由调用方自行确认场景。
+   * Note: this incurs a dodge penalty (LP loss or temporary matchmaking ban); callers must confirm the situation themselves.
    */
   dodgeChampSelect(): Promise<unknown> {
     return del('/lol-lobby/v2/lobby').catch((err: unknown) => {
@@ -692,10 +692,10 @@ class LCUManager {
   }
 
   /**
-   * 通过 LeagueAkari 使用的登录会话代理调用立即秒退。
+   * Instantly dodge via the login session proxy used by LeagueAkari.
    *
-   * 该方法目前只用于 Debug 页验证，不替换上面的旧实现。调用后会产生正常的
-   * 秒退惩罚，因此调用方必须先确认当前处于 ChampSelect 并取得用户确认。
+   * Currently only used for verification on the Debug page; does not replace the old implementation above. Calling it incurs the normal
+   * dodge penalty, so callers must first confirm they are in ChampSelect and obtain user confirmation.
    */
   dodgeChampSelectViaQuitV2(): Promise<unknown> {
     const args = ['', 'teambuilder-draft', 'quitV2', '']
@@ -708,101 +708,101 @@ class LCUManager {
     return post(`/lol-login/v1/session/invoke?${params.toString()}`, { data: args })
   }
 
-  // ==================== 匹配 ====================
+  // ==================== Matchmaking ====================
 
-  /** 开始匹配 */
+  /** Start matchmaking */
   startMatchmaking(): Promise<unknown> {
     return post('/lol-lobby/v2/lobby/matchmaking/search')
   }
 
-  /** 停止匹配 */
+  /** Stop matchmaking */
   stopMatchmaking(): Promise<unknown> {
     return del('/lol-lobby/v2/lobby/matchmaking/search')
   }
 
-  /** 获取当前匹配搜索状态 */
+  /** Get current matchmaking search state */
   async getMatchSearchState(): Promise<MatchSearchState> {
     const result = await get<MatchSearchResult>('/lol-lobby/v2/lobby/matchmaking/search-state')
     return result.searchState
   }
 
-  /** 接受对局 (Ready Check) */
+  /** Accept match (Ready Check) */
   acceptMatch(): Promise<unknown> {
     return post('/lol-matchmaking/v1/ready-check/accept')
   }
 
-  /** 拒绝对局 (Ready Check) */
+  /** Decline match (Ready Check) */
   declineMatch(): Promise<unknown> {
     return post('/lol-matchmaking/v1/ready-check/decline')
   }
 
-  /** 获取 Ready Check 状态 */
+  /** Get Ready Check state */
   getReadyCheck(): Promise<ReadyCheck> {
     return get<ReadyCheck>('/lol-matchmaking/v1/ready-check')
   }
 
-  // ==================== 游戏流程 ====================
+  // ==================== Gameflow ====================
 
-  /** 获取当前游戏流程阶段 */
+  /** Get current gameflow phase */
   getGameflowPhase(): Promise<GameflowPhase> {
     return get<GameflowPhase>('/lol-gameflow/v1/gameflow-phase')
   }
 
-  /** 获取游戏流程会话详情 */
+  /** Get gameflow session details */
   getGameflowSession(): Promise<GameflowSession> {
     return get<GameflowSession>('/lol-gameflow/v1/session')
   }
 
-  /** 提前退出游戏（关闭游戏窗口） */
+  /** Early exit game (close the game window) */
   earlyExitGame(): Promise<unknown> {
     return post('/lol-gameflow/v1/early-exit')
   }
 
-  /** 投降 */
+  /** Surrender */
   surrender(): Promise<unknown> {
     return post('/lol-gameflow/v1/surrender')
   }
 
-  /** 再来一局（对局结束后返回房间并自动排队） */
+  /** Play again (return to lobby after the match and auto-queue) */
   playAgain(): Promise<unknown> {
     return post('/lol-lobby/v2/play-again')
   }
 
-  // ==================== 英雄选择 ====================
+  // ==================== Champion select ====================
 
-  /** 获取英雄选择会话 */
+  /** Get the champion select session */
   getChampSelectSession(): Promise<ChampSelectSession> {
     return get<ChampSelectSession>('/lol-champ-select/v1/session')
   }
 
-  /** 获取英雄选择阶段指定格子的召唤师状态 */
+  /** Get the summoner state for a given cell in champion select */
   getChampSelectSummoner(cellId: number): Promise<ChampSelectSummoner> {
     return get<ChampSelectSummoner>(`/lol-champ-select/v1/summoners/${cellId}`)
   }
 
-  /** 获取当前可选的英雄 ID 列表 */
+  /** Get the list of currently pickable champion IDs */
   getPickableChampionIds(): Promise<number[]> {
     return get<number[]>('/lol-champ-select/v1/pickable-champion-ids')
   }
 
-  /** 获取当前可禁用的英雄 ID 列表 */
+  /** Get the list of currently bannable champion IDs */
   getBannableChampionIds(): Promise<number[]> {
     return get<number[]>('/lol-champ-select/v1/bannable-champion-ids')
   }
 
-  /** 获取当前不可用的英雄 ID 列表 */
+  /** Get the list of currently disabled champion IDs */
   getDisabledChampionIds(): Promise<number[]> {
     return get<number[]>('/lol-champ-select/v1/disabled-champion-ids')
   }
 
   /**
-   * 锁定英雄（完成选人/禁人动作）
+   * Lock a champion (complete a pick/ban action)
    *
-   * 流程：从当前 session 中找到属于自己的、正在进行中的 action，
-   * 先 PATCH 设置英雄，再 POST complete 锁定。
+   * Flow: find our own in-progress action in the current session,
+   * PATCH the champion first, then POST complete to lock it in.
    *
-   * @param championId 要锁定的英雄 ID
-   * @param actionId 可选，直接指定 action ID（不传则自动查找当前正在进行的 action）
+   * @param championId Champion ID to lock
+   * @param actionId Optional; specify the action ID directly (if omitted, the current in-progress action is found automatically)
    */
   async lockChampion(championId: number, actionId?: number): Promise<void> {
     let targetActionId = actionId
@@ -814,20 +814,20 @@ class LCUManager {
         .find((a) => a.actorCellId === session.localPlayerCellId && a.isInProgress && !a.completed)
 
       if (!myAction) {
-        throw new Error('[LCU] 找不到当前正在进行的选人/禁人动作')
+        throw new Error('[LCU] Could not find the current in-progress pick/ban action')
       }
       targetActionId = myAction.id
     }
 
-    // 先选择英雄
+    // Select the champion first
     await patch(`/lol-champ-select/v1/session/actions/${targetActionId}`, { championId })
-    // 再锁定确认
+    // Then lock it in
     await post(`/lol-champ-select/v1/session/actions/${targetActionId}/complete`)
   }
 
   /**
-   * 仅选择英雄（不锁定）
-   * 只执行 PATCH 设置英雄，不执行 complete 锁定
+   * Select a champion only (do not lock)
+   * Only PATCHes the champion; does not call complete to lock
    */
   async pickChampion(championId: number, actionId?: number): Promise<void> {
     let targetActionId = actionId
@@ -839,7 +839,7 @@ class LCUManager {
         .find((a) => a.actorCellId === session.localPlayerCellId && a.isInProgress && !a.completed)
 
       if (!myAction) {
-        throw new Error('[LCU] 找不到当前正在进行的选人动作')
+        throw new Error('[LCU] Could not find the current in-progress pick action')
       }
       targetActionId = myAction.id
     }
@@ -848,33 +848,33 @@ class LCUManager {
   }
 
   /**
-   * 修改自己的选人信息（皮肤、召唤师技能等）
-   * @param selection 选择参数
+   * Update our own champion select info (skin, summoner spells, etc.)
+   * @param selection Selection parameters
    */
   updateMySelection(selection: { selectedSkinId?: number; spell1Id?: number; spell2Id?: number; wardSkinId?: number }): Promise<unknown> {
     return patch('/lol-champ-select/v1/session/my-selection', selection)
   }
 
   /**
-   * ARAM 重随英雄
-   * 消耗重随点数，随机获得一个新英雄
+   * Reroll champion in ARAM
+   * Consumes a reroll point and grants a random new champion
    */
   reroll(): Promise<unknown> {
     return post('/lol-champ-select/v1/session/my-selection/reroll')
   }
 
   /**
-   * 从 ARAM 共享池（Bench）中拿取英雄
-   * 将自己当前的英雄放回池子，换取池中指定的英雄
-   * @param championId 要从池中拿取的英雄 ID
+   * Take a champion from the ARAM shared pool (bench)
+   * Returns your current champion to the pool in exchange for the specified champion
+   * @param championId Champion ID to take from the pool
    */
   benchSwap(championId: number): Promise<unknown> {
     return post(`/lol-champ-select/v1/session/bench/swap/${championId}`)
   }
 
   /**
-   * 获取当前 ARAM 共享池中的英雄列表
-   * 从 session 的 benchChampions 字段提取
+   * Get the list of champions in the current ARAM shared pool
+   * Extracted from the session's benchChampions field
    */
   async getBenchChampions(): Promise<{ championId: number; isPriority: boolean }[]> {
     const session = await this.getChampSelectSession()
@@ -882,9 +882,9 @@ class LCUManager {
   }
 
   /**
-   * 获取本局选人阶段所有玩家的详细信息
-   * 包含召唤师信息、排位数据、近期战绩
-   * @returns 我方和敌方玩家信息数组
+   * Get detailed info for all players in this champion select phase
+   * Includes summoner info, ranked stats, and recent match history
+   * @returns Arrays of allied and enemy player info
    */
   async getChampSelectPlayers(): Promise<{
     myTeam: ChampSelectPlayerDetail[]
@@ -941,17 +941,17 @@ class LCUManager {
     return { myTeam, theirTeam }
   }
 
-  // ==================== 聊天 ====================
+  // ==================== Chat ====================
 
-  /** 获取当前用户的聊天状态信息 */
+  /** Get the current user's chat status info */
   getChatMe(): Promise<ChatMe> {
     return get<ChatMe>('/lol-chat/v1/me')
   }
 
   /**
-   * 更改玩家在线状态
-   * @param availability 在线状态: 'chat'(在线) | 'away'(离开) | 'dnd'(勿扰) | 'offline'(隐身) | 'mobile'(手机在线)
-   * @param statusMessage 可选，自定义签名
+   * Change the player's online status
+   * @param availability Online status: 'chat' (online) | 'away' (away) | 'dnd' (do not disturb) | 'offline' (invisible) | 'mobile' (mobile online)
+   * @param statusMessage Optional custom status message
    */
   setAvailability(availability: Availability, statusMessage?: string): Promise<ChatMe> {
     const body: Partial<ChatMe> = { availability }
@@ -961,29 +961,29 @@ class LCUManager {
     return put<ChatMe>('/lol-chat/v1/me', body)
   }
 
-  /** 设置自定义签名 */
+  /** Set a custom status message */
   setStatusMessage(statusMessage: string): Promise<ChatMe> {
     return put<ChatMe>('/lol-chat/v1/me', { statusMessage })
   }
 
-  /** 获取聊天对话列表 */
+  /** Get the chat conversation list */
   getChatConversations(): Promise<ChatConversation[]> {
     return get<ChatConversation[]>('/lol-chat/v1/conversations')
   }
 
-  /** 获取指定会话的消息记录 */
+  /** Get message history for a given conversation */
   getChatMessages(conversationId: string): Promise<ChatMessage[]> {
     return get<ChatMessage[]>(`/lol-chat/v1/conversations/${conversationId}/messages`)
   }
 
   /**
-   * 向指定会话发送消息
+   * Send a message to a given conversation
    *
-   * 注意：LCU API 单条消息最大长度为 2696 个字符（含空格），超出会被截断或拒绝。
-   * 该限制为 API 层限制，客户端前端 UI 的 200 字限制仅为前端校验。
+   * Note: The LCU API limits a single message to 2696 characters (including spaces); longer messages are truncated or rejected.
+   * This is an API-level limit; the client frontend UI's 200-character limit is only frontend validation.
    *
-   * @param conversationId 会话 ID
-   * @param message 消息内容（字符串或完整请求体）
+   * @param conversationId Conversation ID
+   * @param message Message content (string or full request body)
    */
   sendChatMessage(conversationId: string, message: string | SendChatMessageBody): Promise<ChatMessage> {
     const body: SendChatMessageBody = typeof message === 'string'
@@ -993,9 +993,9 @@ class LCUManager {
   }
 
   /**
-   * 获取当前英雄选择阶段的聊天会话
-   * 从所有会话中找到 type 为 'championSelect' 的会话
-   * @returns 英雄选择聊天会话，如果不在选人阶段则返回 null
+   * Get the chat conversation for the current champion select phase
+   * Finds the conversation with type 'championSelect' among all conversations
+   * @returns The champion select chat conversation, or null if not in champion select
    */
   async getChampSelectConversation(): Promise<ChatConversation | null> {
     const conversations = await this.getChatConversations()
@@ -1003,54 +1003,54 @@ class LCUManager {
   }
 
   /**
-   * 在英雄选择界面发送消息（一步到位）
-   * 自动找到选人聊天会话并发送消息
-   * @param message 消息内容
-   * @param type 消息类型: 'chat'(所有人可见)、'celebration'(仅自己可见/黄色)、'system'(仅自己可见/系统样式)
-   * @throws 如果当前不在选人阶段（找不到 championSelect 会话）
+   * Send a message in champion select (one step)
+   * Automatically finds the champion select chat conversation and sends the message
+   * @param message Message content
+   * @param type Message type: 'chat' (visible to all), 'celebration' (self only / yellow), 'system' (self only / system style)
+   * @throws If not currently in champion select (championSelect conversation not found)
    */
   async sendChampSelectMessage(message: string, type?: 'chat' | 'celebration' | 'system' |'information' | string): Promise<ChatMessage> {
     const conversation = await this.getChampSelectConversation()
     if (!conversation) {
-      throw new Error('[LCU] 当前不在英雄选择阶段，找不到 championSelect 会话')
+      throw new Error('[LCU] Not in champion select; championSelect conversation not found')
     }
     return this.sendChatMessage(conversation.id, { body: message, type: type ?? 'chat' })
   }
 
-  // ==================== 队列信息 ====================
+  // ==================== Queue info ====================
 
-  /** 获取所有可用队列（含中文名、游戏模式、地图等） */
+  /** Get all available queues (including localized names, game modes, maps, etc.) */
   getQueues(): Promise<GameQueue[]> {
     return get<GameQueue[]>('/lol-game-queues/v1/queues')
   }
 
-  /** 获取当前游戏模式信息 */
+  /** Get current game mode info */
   getCurrentGamemode(): Promise<unknown> {
     return get('/lol-lobby/v1/parties/gamemode')
   }
 
-  /** 获取所有游戏模式 */
+  /** Get all game modes */
   getGameModes(): Promise<unknown[]> {
     return get<unknown[]>('/lol-game-queues/v1/game-type-config')
   }
 
-  /** 获取所有地图信息 */
+  /** Get all map info */
   getMaps(): Promise<unknown[]> {
     return get<unknown[]>('/lol-maps/v1/maps')
   }
 
-  /** 获取地图资源数据（含地图皮肤/突变模式本地化名称） */
+  /** Get map asset data (including localized names for map skins / mutator modes) */
   getMapAssets(): Promise<unknown[]> {
     return get<unknown[]>('/lol-game-data/assets/v1/maps.json')
   }
 
-  // ==================== 战绩 ====================
+  // ==================== Match history ====================
 
   /**
-   * 获取战绩列表
-   * @param puuid 不传则查当前玩家，传入则查指定玩家
-   * @param begIndex 起始索引，默认 0
-   * @param endIndex 结束索引，默认 19（共 20 条）
+   * Get the match history list
+   * @param puuid If omitted, queries the current player; if provided, queries the given player
+   * @param begIndex Start index, default 0
+   * @param endIndex End index, default 19 (20 matches total)
    */
   getMatchHistory(puuid?: string, begIndex = 0, endIndex = 19): Promise<MatchHistoryResponse> {
     const base = puuid
@@ -1060,39 +1060,39 @@ class LCUManager {
   }
 
   /**
-   * 获取单局对局详情
-   * @param gameId 对局 ID
+   * Get details for a single match
+   * @param gameId Match ID
    */
   getMatchDetail(gameId: number): Promise<MatchDetail> {
     return get<MatchDetail>(`/lol-match-history/v1/games/${gameId}`)
   }
 
   /**
-   * 获取单局时间线数据
-   * @param gameId 对局 ID
+   * Get timeline data for a single match
+   * @param gameId Match ID
    */
   getMatchTimeline(gameId: number): Promise<unknown> {
     return get(`/lol-match-history/v1/game-timelines/${gameId}`)
   }
 
-  /** 获取最近一起玩过的召唤师 */
+  /** Get summoners recently played with */
   getRecentlyPlayedSummoners(): Promise<unknown> {
     return get('/lol-match-history/v1/recently-played-summoners')
   }
 
-  // ==================== 奖励领取（通行证 / Grants） ====================
+  // ==================== Reward claims (pass / Grants) ====================
 
   /**
-   * 获取奖励授予列表（grants）
+   * Get the reward grants list
    *
-   * @param status 过滤状态，常用 `'PENDING_SELECTION'`（待选择的多选一/几选几奖励）。
-   *   不传则返回全部状态的 grant。
+   * @param status Status filter; commonly `'PENDING_SELECTION'` (multi-choice rewards awaiting selection).
+   *   If omitted, returns grants of all statuses.
    *
-   * 返回的每个 grant 含：
-   * - `info.id`：grantId，领取/选择时所需
-   * - `info.rewardGroupId` / `rewardGroup.id`：奖励组 id
-   * - `rewardGroup.rewards[].id`：单个奖励的 reward id（select 时提交它）
-   * - `rewardGroup.selectionStrategyConfig`：几选几（为 null 表示直接发放，无需选择）
+   * Each returned grant contains:
+   * - `info.id`: grantId, needed when claiming/selecting
+   * - `info.rewardGroupId` / `rewardGroup.id`: reward group id
+   * - `rewardGroup.rewards[].id`: individual reward id (submitted when selecting)
+   * - `rewardGroup.selectionStrategyConfig`: pick-N-of-M (null means granted directly, no selection needed)
    */
   getRewardGrants(status?: string): Promise<RewardsGrant[]> {
     const query = status ? `?status=${encodeURIComponent(status)}` : ''
@@ -1100,14 +1100,14 @@ class LCUManager {
   }
 
   /**
-   * 按需领取：选择并领取某个 grant 内的指定奖励
+   * Claim on demand: select and claim the specified rewards within a grant
    *
-   * 仅对 `PENDING_SELECTION`（多选一/几选几）类奖励有效。
+   * Only valid for `PENDING_SELECTION` (pick-N-of-M) rewards.
    *
-   * @param grantId       grant 的 id（来自 `RewardsGrant.info.id`）
-   * @param rewardGroupId 奖励组 id（来自 `rewardGroup.id`）
-   * @param rewardIds     想要领取的 reward id 列表（来自 `rewardGroup.rewards[].id`），
-   *                      数量需满足 `selectionStrategyConfig` 的 min/max 限制
+   * @param grantId       grant id (from `RewardsGrant.info.id`)
+   * @param rewardGroupId reward group id (from `rewardGroup.id`)
+   * @param rewardIds     reward IDs to claim (from `rewardGroup.rewards[].id`);
+   *                      the count must satisfy the min/max limits of `selectionStrategyConfig`
    */
   selectGrantReward(grantId: string, rewardGroupId: string, rewardIds: string[]): Promise<unknown> {
     return post(`/lol-rewards/v1/grants/${grantId}/select`, {
@@ -1118,8 +1118,8 @@ class LCUManager {
   }
 
   /**
-   * 标记 grant 为已查看（去掉客户端红点提示），**不等于领取**。
-   * @param grantIds grant id 列表
+   * Mark a grant as viewed (clears the client red dot), **does not mean claiming**.
+   * @param grantIds List of grant ids
    */
   viewRewardGrants(grantIds: string[]): Promise<unknown> {
     return patch('/lol-rewards/v1/grants/view', grantIds)
@@ -1128,79 +1128,79 @@ class LCUManager {
   // ==================== SGP Token ====================
 
   /**
-   * 获取 Entitlements Token（SGP 战绩查询所需）
+   * Get the Entitlements Token (required for SGP match history queries)
    *
-   * 返回值说明：
-   * - `accessToken`: JWT，用于 `Authorization: Bearer {accessToken}` 请求 SGP 战绩/对局详情接口
-   * - `token`: Entitlements JWT（格式不同，部分 SGP 接口可能需要）
-   * - `issuer`: 签发者 URL，如 `http://hn1-k8s-bcs-internal.lol.qq.com:28088`
-   *   可从中解析当前区服（hn1 = 艾欧尼亚、hn10 = 黑色玫瑰 等）
-   * - `subject`: 玩家 PUUID
-   * - `entitlements`: 权限列表（通常为空数组）
+   * Return value:
+   * - `accessToken`: JWT, used for `Authorization: Bearer {accessToken}` requests to SGP match history / match detail APIs
+   * - `token`: Entitlements JWT (different format; some SGP APIs may need it)
+   * - `issuer`: issuer URL, e.g. `http://hn1-k8s-bcs-internal.lol.qq.com:28088`
+   *   the current server can be parsed from it (hn1 = Ionia, hn10 = Black Rose, etc.)
+   * - `subject`: player PUUID
+   * - `entitlements`: permission list (usually an empty array)
    *
-   * Akari 通过 WS 事件 `/entitlements/v1/token` 自动刷新，我们这里按需拉取。
+   * Akari refreshes this automatically via the WS event `/entitlements/v1/token`; we fetch it on demand.
    */
   getEntitlementsToken(): Promise<SgpEntitlementsToken> {
     return get('/entitlements/v1/token')
   }
 
   /**
-   * 获取 League Session Token（SGP 通用查询所需）
+   * Get the League Session Token (required for general SGP queries)
    *
-   * 返回纯 JWT 字符串，用于 `Authorization: Bearer {token}` 请求 SGP 通用接口（召唤师/排位等）。
+   * Returns a plain JWT string, used for `Authorization: Bearer {token}` requests to general SGP APIs (summoner/ranked, etc.).
    */
   getLeagueSessionToken(): Promise<string> {
     return get('/lol-league-session/v1/league-session-token')
   }
 
   /**
-   * 从 Entitlements Token 的 issuer 推断当前 SGP 服务器 ID
+   * Infer the current SGP server ID from the Entitlements Token issuer
    *
-   * 解析策略（多源 fallback）：
-   * 1. 优先使用 `/lol-chat/v1/me` 的 `platformId`，这是 Pengu 环境中最接近 Akari
-   *    `--region` / `--rso_platform_id` 的来源。
-   * 2. Fallback：从 Entitlements Token 的 issuer 解析。
-   * 3. 所有解析结果都必须命中 `SGP_SERVERS` 配置，否则继续 fallback。
+   * Resolution strategy (multi-source fallback):
+   * 1. Prefer `platformId` from `/lol-chat/v1/me`, which in the Pengu environment is closest to Akari's
+   *    `--region` / `--rso_platform_id` source.
+   * 2. Fallback: parse from the Entitlements Token issuer.
+   * 3. All results must hit the `SGP_SERVERS` config, otherwise fallback continues.
    *
-   * 已知问题（对比 LeagueAkari）：
-   * - LeagueAkari 从 LeagueClient.exe 命令行参数 `--region` / `--rso_platform_id` 获取，
-   *   这是官方数据源，最可靠。但 Pengu Loader 插件无法访问命令行参数。
-   * - 国服部分大区 issuer 不含 `k8s`（如联盟一区 NJ100），旧正则会匹配失败。
-   * - 外服 issuer 子域名可能与 SGP_SERVERS key 不一致（如 EUW1 → EUW、EUNE → EUN1）。
+   * Known issues (compared with LeagueAkari):
+   * - LeagueAkari gets it from LeagueClient.exe command-line args `--region` / `--rso_platform_id`,
+   *   the official and most reliable source. But Pengu Loader plugins cannot access command-line args.
+   * - Some CN server regions' issuers do not contain `k8s` (e.g. NJ100, Union Region 1), so the old regex fails to match.
+   * - Non-CN issuer subdomains may not match SGP_SERVERS keys (e.g. EUW1 → EUW, EUNE → EUN1).
    */
   async getSgpServerId(): Promise<string> {
-    // Akari 以客户端启动参数为准；Pengu 内优先使用 ChatMe.platformId 近似它。
+    // Akari uses client launch args; inside Pengu, prefer ChatMe.platformId as the closest approximation.
     const fromPlatformId = await this._parseSgpServerIdFromPlatformId()
     if (fromPlatformId) return fromPlatformId
 
-    // Fallback: 从 issuer 解析。外服 issuer 有时是 euc1/apne1/usw2/apse1 这类路由集群，
-    // 这些 regional key 只保留 match-history 能力，不代表精确 platform。
+    // Fallback: parse from the issuer. Non-CN issuers are sometimes routing clusters like euc1/apne1/usw2/apse1;
+    // these regional keys only retain match-history capability and do not represent an exact platform.
     const fromIssuer = this._parseSgpServerIdFromIssuer()
     if (fromIssuer) return fromIssuer
 
     return ''
   }
 
-  /** 从 issuer URL 解析 SGP 服务器 ID */
+  /** Parse the SGP server ID from the issuer URL */
   private _parseSgpServerIdFromIssuer(): string {
     const tokenRes = this._entitlementsToken
     if (!tokenRes) return ''
 
     const issuer = tokenRes.issuer ?? ''
 
-    // 国服: 匹配 lol.qq.com 域名下的 issuer
-    // 已知格式：
-    //   http://hn1-k8s-bcs-internal.lol.qq.com:28088  (含 k8s)
-    //   http://nj100-bcs-internal.lol.qq.com:28088     (不含 k8s)
-    // 提取第一个子域名段（即服务器代码），忽略中间的 -k8s 等段
+    // CN server: match issuers under the lol.qq.com domain
+    // Known formats:
+    //   http://hn1-k8s-bcs-internal.lol.qq.com:28088  (with k8s)
+    //   http://nj100-bcs-internal.lol.qq.com:28088     (without k8s)
+    // Extract the first subdomain segment (the server code), ignoring middle segments like -k8s
     const tencentMatch = issuer.match(/https?:\/\/([a-z0-9]+)(?:-[a-z0-9]+)*\.lol\.qq\.com/)
     if (tencentMatch) {
       const serverCode = tencentMatch[1].toUpperCase() // e.g. "HN1", "NJ100"
       return normalizeSgpServerKey(`TENCENT_${serverCode}`)
     }
 
-    // 外服: 匹配 pvp.net 域名
-    // 已知格式：
+    // Non-CN: match pvp.net domains
+    // Known formats:
     //   https://euw1-red.lol.sgp.pvp.net
     //   https://euw-red.lol.sgp.pvp.net
     //   https://na-red.lol.sgp.pvp.net
@@ -1210,28 +1210,28 @@ class LCUManager {
       ?? issuer.match(/https?:\/\/([a-z0-9]+)-/)
     if (externalMatch) {
       const rawCode = externalMatch[1].toUpperCase()
-      // issuer 子域名可能与 SGP_SERVERS key 不一致，需要映射
+      // The issuer subdomain may not match the SGP_SERVERS key and needs mapping
       return normalizeSgpServerKey(rawCode)
     }
 
     return ''
   }
 
-  /** 从 /lol-chat/v1/me 的 platformId 解析 SGP 服务器 ID（fallback） */
+  /** Parse the SGP server ID from /lol-chat/v1/me's platformId (fallback) */
   private async _parseSgpServerIdFromPlatformId(): Promise<string> {
     try {
       const me = await this.getChatMe()
       const platformId = me.platformId?.toUpperCase() ?? ''
       if (!platformId) return ''
 
-      // 国服 platformId: HN1, HN10, NJ100, TJ100 等
-      // 需要加 TENCENT_ 前缀
+      // CN server platformIds: HN1, HN10, NJ100, TJ100, etc.
+      // Need to add the TENCENT_ prefix
       if (TENCENT_PLATFORM_IDS.has(platformId)) {
         return normalizeSgpServerKey(`TENCENT_${platformId}`)
       }
 
-      // 外服 platformId: EUW1, NA1, KR, JP1 等
-      // 可能与 SGP_SERVERS key 不一致，需要映射
+      // Non-CN platformIds: EUW1, NA1, KR, JP1, etc.
+      // May not match SGP_SERVERS keys and needs mapping
       return normalizeSgpServerKey(platformId)
     } catch {
       return ''
@@ -1239,19 +1239,19 @@ class LCUManager {
   }
 
   /**
-   * 通过 SGP 查询战绩列表
+   * Query match history through SGP
    *
-   * 相比 LCU 接口的优势：
-   * - 支持 `tag` 参数按队列模式过滤（如 `q_450` 只查大乱斗）
-   * - 无浏览器缓存问题
-   * - 国服跨区查询
-   * - 突破 LCU 100 场上限
+   * Advantages over the LCU API:
+   * - Supports the `tag` parameter to filter by queue mode (e.g. `q_450` queries ARAM only)
+   * - No browser caching issues
+   * - Cross-region queries on the CN server
+   * - Exceeds the LCU 100-match limit
    *
-   * @param puuid 玩家 PUUID
-   * @param options 查询参数
-   * @param options.startIndex 起始索引（默认 0，注意：SGP 用 startIndex 而非 LCU 的 begIndex）
-   * @param options.count 获取数量（默认 100，注意：SGP 用 count 而非 LCU 的 endIndex）
-   * @param options.tag 按队列模式过滤，如 `q_450`（大乱斗），不传则查全部模式。使用 `queueIdToTag()` 生成。
+   * @param puuid Player PUUID
+   * @param options Query parameters
+   * @param options.startIndex Start index (default 0; note: SGP uses startIndex, not LCU's begIndex)
+   * @param options.count Number to fetch (default 100; note: SGP uses count, not LCU's endIndex)
+   * @param options.tag Filter by queue mode, e.g. `q_450` (ARAM); omit to query all modes. Generate with `queueIdToTag()`.
    */
   async getSgpMatchHistory(puuid: string, options?: {
     startIndex?: number
@@ -1287,7 +1287,7 @@ class LCUManager {
       const server = SGP_SERVERS[sgpServerId.toUpperCase()]
       debugContext.matchHistoryBaseUrl = server?.matchHistory ?? ''
       if (!server?.matchHistory) {
-        throw new Error(`[SGP] 找不到服务器配置: ${sgpServerId}`)
+        throw new Error(`[SGP] Server config not found: ${sgpServerId}`)
       }
 
       const params = new URLSearchParams()
@@ -1309,12 +1309,12 @@ class LCUManager {
 
       if (!resp.ok) {
         const body = await resp.text().catch(() => '')
-        throw new Error(`[SGP] 请求失败: ${resp.status} ${resp.statusText} ${body.slice(0, 1000)}`)
+        throw new Error(`[SGP] Request failed: ${resp.status} ${resp.statusText} ${body.slice(0, 1000)}`)
       }
 
       return resp.json()
     } catch (err) {
-      console.error('[SGP] 战绩查询失败，回退到客户端原生战绩接口', {
+      console.error('[SGP] Match history query failed, falling back to the client native match history API', {
         platformId: debugContext.platformId || 'unknown',
         sgpServerId: debugContext.sgpServerId || 'unknown',
         matchHistoryBaseUrl: debugContext.matchHistoryBaseUrl || 'unknown',
@@ -1341,7 +1341,7 @@ class LCUManager {
     const count = Math.max(1, options?.count ?? 100)
     const queueId = this.parseQueueIdFromSgpTag(options?.tag)
 
-    // LCU 原生接口不支持 tag。带队列过滤时从最近 100 场中本地过滤后再模拟 SGP 分页。
+    // The LCU native API does not support tag. When filtering by queue, filter the latest 100 matches locally then emulate SGP pagination.
     const begIndex = queueId ? 0 : startIndex
     const endIndex = queueId
       ? 99
@@ -1620,102 +1620,102 @@ class LCUManager {
     }
   }
 
-  // ==================== 好友 ====================
+  // ==================== Friends ====================
 
   /**
-   * 获取好友列表
-   * 包含每个好友的在线状态、游戏状态、gameId 等
+   * Get the friends list
+   * Includes each friend's online status, game status, gameId, etc.
    */
   getFriends(): Promise<ChatFriend[]> {
     return get<ChatFriend[]>('/lol-chat/v1/friends')
   }
 
-  // ==================== 游戏资源 ====================
+  // ==================== Game assets ====================
 
-  /** 获取当前客户端的游戏版本号（如 "14.7.580.1234"） */
+  /** Get the current client's game version (e.g. "14.7.580.1234") */
   getGameVersion(): Promise<string> {
     return get<string>('/lol-patch/v1/game-version')
   }
 
-  /** 获取所有物品数据（含 iconPath / description） */
+  /** Get all item data (including iconPath / description) */
   getItems(): Promise<Array<{ id: number; iconPath: string; name: string; description?: string; shortDescription?: string; longDescription?: string; price?: number; priceTotal?: number }>> {
     return get('/lol-game-data/assets/v1/items.json')
   }
 
-  /** 获取所有召唤师技能数据（含 iconPath） */
+  /** Get all summoner spell data (including iconPath) */
   getSummonerSpells(): Promise<SummonerSpellData[]> {
     return get('/lol-game-data/assets/v1/summoner-spells.json')
   }
 
-  /** 获取所有英雄摘要数据（含 squarePortraitPath） */
+  /** Get all champion summary data (including squarePortraitPath) */
   getChampionSummary(): Promise<ChampionSummaryData[]> {
     return get('/lol-game-data/assets/v1/champion-summary.json')
   }
 
-  /** 获取所有符文数据（含 iconPath / description，对应单个符文 ID） */
+  /** Get all rune data (including iconPath / description, for individual rune IDs) */
   getPerks(): Promise<Array<{ id: number; iconPath: string; name: string; shortDesc?: string; longDesc?: string; description?: string }>> {
     return get('/lol-game-data/assets/v1/perks.json')
   }
 
-  /** 获取所有符文系样式（对应 perkPrimaryStyle / perkSubStyle） */
+  /** Get all rune style data (corresponding to perkPrimaryStyle / perkSubStyle) */
   getPerkStyles(): Promise<{ styles: Array<{ id: number; iconPath: string; name: string }> }> {
     return get('/lol-game-data/assets/v1/perkstyles.json')
   }
 
-  /** 获取斗魂竞技场 / 海克斯模式强化符文数据 */
+  /** Get Arena / Hextech mode augment data */
   getAugments(): Promise<Array<{ id: number; nameTRA: string; simpleNameTRA: string; augmentSmallIconPath: string; rarity: string }>> {
     return get('/lol-game-data/assets/v1/cherry-augments.json')
   }
 
-  // ==================== 旗帜 / 挑战身份 ====================
+  // ==================== Banner / challenge identity ====================
 
-  /** 获取当前账号拥有的挑战旗帜库存 */
+  /** Get the challenge banner inventory owned by the current account */
   async getRegaliaBannerInventory(): Promise<RegaliaBannerInventory> {
     const raw = await get<unknown>('/lol-regalia/v3/inventory/REGALIA_BANNER')
     return normalizeRegaliaBannerInventory(raw)
   }
 
-  /** 获取当前召唤师的 Regalia 装饰配置 */
+  /** Get the current summoner's Regalia configuration */
   getRegalia(): Promise<RegaliaInfo> {
     return get<RegaliaInfo>('/lol-regalia/v2/current-summoner/regalia')
   }
 
-  /** 更新当前召唤师的 Regalia 装饰配置 */
+  /** Update the current summoner's Regalia configuration */
   updateRegalia(payload: RegaliaUpdatePayload): Promise<void> {
     return put<void>('/lol-regalia/v2/current-summoner/regalia', payload)
   }
 
-  /** 更新挑战身份偏好，例如展示旗帜、挑战徽章等；challengeIds 传空数组可清空三个展示位 */
+  /** Update challenge identity preferences, e.g. banner and challenge badge display; pass an empty challengeIds array to clear all three slots */
   updateChallengePlayerPreferences(payload: ChallengePlayerPreferencesPayload): Promise<void> {
     return post<void>('/lol-challenges/v1/update-player-preferences', payload)
   }
 
-  /** 应用挑战旗帜 */
+  /** Apply a challenge banner */
   applyRegaliaBanner(bannerId: string): Promise<void> {
     return this.updateChallengePlayerPreferences({ bannerAccent: bannerId })
   }
 
-  /** 获取玩家符文页 */
+  /** Get the player's rune pages */
   getRunePages(): Promise<RunePage[]> {
     return get<RunePage[]>('/lol-perks/v1/pages')
   }
 
-  /** 创建符文页 */
+  /** Create a rune page */
   createRunePage(page: RunePagePayload): Promise<RunePage> {
     return post<RunePage>('/lol-perks/v1/pages', page)
   }
 
-  /** 更新指定符文页 */
+  /** Update the specified rune page */
   updateRunePage(id: number, page: RunePagePayload): Promise<RunePage> {
     return put<RunePage>(`/lol-perks/v1/pages/${id}`, page)
   }
 
-  /** 删除指定符文页 */
+  /** Delete the specified rune page */
   deleteRunePage(id: number): Promise<void> {
     return del<void>(`/lol-perks/v1/pages/${id}`)
   }
 
-  /** 创建或更新 Sona 管理的符文页，并设为当前使用页 */
+  /** Create or update the Sona-managed rune page and set it as the active page */
   async applyRunePage(page: Omit<RunePagePayload, 'current'>): Promise<RunePage> {
     const payload: RunePagePayload = {
       ...page,
@@ -1758,13 +1758,13 @@ class LCUManager {
   }
 
 
-  // ==================== 通知 ====================
+  // ==================== Notifications ====================
 
 
   /**
-   * 发送客户端原生通知（右下角弹窗）
-   * @param title 通知标题
-   * @param details 通知内容
+   * Send a native client notification (bottom-right popup)
+   * @param title Notification title
+   * @param details Notification content
    */
   sendNotification(title: string, details: string): Promise<unknown> {
     return post('/player-notifications/v1/notifications', {
@@ -1779,11 +1779,11 @@ class LCUManager {
     })
   }
 
-  // ==================== 客户端设置备份/恢复 ====================
+  // ==================== Client settings backup/restore ====================
 
   private async getPuuid(): Promise<string> {
     const session = await get<{ puuid: string }>('/lol-login/v1/session')
-    if (!session.puuid) throw new Error('未获取到 PUUID')
+    if (!session.puuid) throw new Error('Failed to obtain PUUID')
     return session.puuid
   }
 
@@ -1799,19 +1799,19 @@ class LCUManager {
     })
   }
 
-  /** 获取常规游戏设置（画质、声音、HUD 等，对应 game.cfg） */
+  /** Get general game settings (graphics, audio, HUD, etc., corresponding to game.cfg) */
   getGameSettings(): Promise<unknown> {
     return get('/lol-game-settings/v1/game-settings')
   }
 
-  /** 获取热键设置（对应 PersistedSettings.json 的热键部分） */
+  /** Get hotkey settings (the hotkey section of PersistedSettings.json) */
   getInputSettings(): Promise<unknown> {
     return get('/lol-game-settings/v1/input-settings')
   }
 
   /**
-   * 创建命名备份（同时拉取常规设置 + 热键设置）
-   * @param name 用户自定义的备份名称
+   * Create a named backup (fetches both general settings + hotkey settings)
+   * @param name User-defined backup name
    */
   async backupSettings(name: string): Promise<boolean> {
     try {
@@ -1830,27 +1830,27 @@ class LCUManager {
   }
 
   /**
-   * 恢复指定名称的备份并写入磁盘
-   * @param name 备份名称
+   * Restore the backup with the given name and write it to disk
+   * @param name Backup name
    */
   async restoreSettings(name: string): Promise<boolean> {
     try {
       const puuid = await this.getPuuid()
       const all = this.loadAllBackups(puuid)
       const backup = all[name]
-      if (!backup) throw new Error(`备份 "${name}" 不存在`)
+      if (!backup) throw new Error(`Backup "${name}" does not exist`)
 
-      // 第 1 步：恢复常规设置 (game-settings)
+      // Step 1: restore general settings (game-settings)
       if (backup.general) {
         await patch('/lol-game-settings/v1/game-settings', backup.general)
       }
 
-      // 第 2 步：恢复热键设置 (input-settings)
+      // Step 2: restore hotkey settings (input-settings)
       if (backup.input) {
         await patch('/lol-game-settings/v1/input-settings', backup.input)
       }
 
-      // 第 3 步：强制写入磁盘
+      // Step 3: force write to disk
       await post('/lol-game-settings/v1/save')
       return true
     } catch {
@@ -1859,8 +1859,8 @@ class LCUManager {
   }
 
   /**
-   * 删除指定名称的备份
-   * @param name 备份名称
+   * Delete the backup with the given name
+   * @param name Backup name
    */
   async deleteBackup(name: string): Promise<boolean> {
     try {
@@ -1876,7 +1876,7 @@ class LCUManager {
   }
 
   /**
-   * 获取所有备份列表（按时间倒序）
+   * Get all backups (sorted newest first)
    */
   async listBackups(): Promise<{ name: string; timestamp: number }[]> {
     try {
@@ -1890,23 +1890,23 @@ class LCUManager {
     }
   }
 
-  // ==================== WebSocket 事件 ====================
+  // ==================== WebSocket events ====================
 
   private observeUriOnSocket(uri: string) {
     if (!this.penguContext) {
-      console.warn('[LCUManager] PenguContext 未绑定，无法监听事件。请先调用 lcu.bindContext(context)')
+      console.warn('[LCUManager] PenguContext is not bound; cannot listen to events. Call lcu.bindContext(context) first')
       return
     }
 
     if (this.observedUris.has(uri)) {
-      console.log('[LCUManager] URI 已订阅到底层 socket，跳过重复 observe: %s', uri)
+      console.log('[LCUManager] URI already subscribed on the underlying socket; skipping duplicate observe: %s', uri)
       return
     }
 
     this.observedUris.add(uri)
-    console.log('[LCUManager] 向当前 socket 订阅 URI: %s', uri)
+    console.log('[LCUManager] Subscribing URI on current socket: %s', uri)
     this.penguContext.socket.observe(uri, (data) => {
-      console.log('[LCUManager] WS 收到事件 → uri=%s, data=%o', uri, data)
+      console.log('[LCUManager] WS event received → uri=%s, data=%o', uri, data)
       const message = data as LCUEventMessage
       const cbs = this.eventListeners.get(uri)
       cbs?.forEach((cb) => cb(message))
@@ -1914,14 +1914,14 @@ class LCUManager {
   }
 
   /**
-   * 监听 LCU WebSocket 事件
+   * Listen to LCU WebSocket events
    *
-   * 基于 Pengu Loader 的 context.socket.observe 实现。
-   * 支持同一 URI 注册多个回调。
+   * Implemented via Pengu Loader's context.socket.observe.
+   * Supports registering multiple callbacks for the same URI.
    *
-   * @param uri 事件 URI (e.g. '/lol-gameflow/v1/gameflow-phase')
-   * @param callback 事件回调
-   * @returns 取消监听的函数
+   * @param uri Event URI (e.g. '/lol-gameflow/v1/gameflow-phase')
+   * @param callback Event callback
+   * @returns A function that cancels the listener
    *
    * @example
    * ```ts
@@ -1929,7 +1929,7 @@ class LCUManager {
    *   console.log('Phase changed:', event.data)
    * })
    *
-   * // 稍后取消监听
+   * // Cancel the listener later
    * unsubscribe()
    * ```
    */
@@ -1946,7 +1946,7 @@ class LCUManager {
     listeners.add(callback)
     this.observeUriOnSocket(uri)
 
-    // 返回取消监听函数
+    // Return the unsubscribe function
     return () => {
       const currentListeners = this.eventListeners.get(uri)
       currentListeners?.delete(callback)
@@ -1958,8 +1958,8 @@ class LCUManager {
 
 
   /**
-   * 断开所有 WebSocket 事件监听
-   * 应在插件卸载时调用
+   * Disconnect all WebSocket event listeners
+   * Should be called when the plugin is unloaded
    */
   disconnect() {
     if (this.penguContext) {
@@ -1971,7 +1971,7 @@ class LCUManager {
 
 }
 
-// ==================== 单例导出 ====================
+// ==================== Singleton export ====================
 
-/** LCU 管理器单例 */
+/** LCU manager singleton */
 export const lcu = new LCUManager()

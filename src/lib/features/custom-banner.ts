@@ -6,7 +6,7 @@ import { injector } from '@/lib/InjectorManager'
 import { lcu } from '@/lib/lcu'
 import { store } from '@/lib/store'
 
-// ==================== 自定义旗帜 ====================
+// ==================== Custom banner ====================
 
 const SONA_CUSTOM_BANNER_ATTR = 'data-sona-custom-banner-button'
 const TARGET_TAGS = new Set([
@@ -74,7 +74,7 @@ async function getOwnSummonerId(): Promise<string> {
     })
     .catch((err) => {
       ownSummonerIdPromise = null
-      logger.warn('[CustomBanner] 获取当前召唤师 ID 失败: %o', err)
+      logger.warn('[CustomBanner] Failed to get current summoner ID: %o', err)
       return ''
     })
 
@@ -91,7 +91,7 @@ async function getOwnPuuid(): Promise<string> {
     })
     .catch((err) => {
       ownPuuidPromise = null
-      logger.warn('[CustomBanner] 获取当前玩家 PUUID 失败: %o', err)
+      logger.warn('[CustomBanner] Failed to get current player PUUID: %o', err)
       return ''
     })
 
@@ -317,19 +317,19 @@ function cleanupCustomBanner() {
 function createNativeButton(): HTMLElement {
   const button = document.createElement('lol-uikit-flat-button') as HTMLElement
   button.setAttribute(SONA_CUSTOM_BANNER_ATTR, 'true')
-  button.textContent = '自定义旗帜'
+  button.textContent = 'Custom Banner'
   button.style.marginLeft = '12px'
   button.style.verticalAlign = 'middle'
   button.style.height = '24px'
   button.style.padding = '5px 12px'
-  button.style.marginTop = '-6px' //  看起来不居中，往上挪一点
+  button.style.marginTop = '-6px' //  Looks off-center, nudge it up a bit
 
   button.addEventListener('click', (event) => {
     event.stopPropagation()
     event.stopImmediatePropagation()
     event.preventDefault()
     showCustomBannerPicker()
-    logger.info('[CustomBanner] 打开自定义旗帜弹窗')
+    logger.info('[CustomBanner] Opening custom banner modal')
   }, true)
 
   return button
@@ -349,7 +349,7 @@ function tryInjectCustomBannerButton(): boolean {
     if (!titleEl.style.alignItems) titleEl.style.alignItems = 'center'
 
     title.appendChild(createNativeButton())
-    logger.info('[CustomBanner] 已注入自定义旗帜按钮 ✓')
+    logger.info('[CustomBanner] Injected custom banner button ✓')
   })
 
   return true

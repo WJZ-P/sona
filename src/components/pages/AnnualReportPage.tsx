@@ -29,10 +29,10 @@ type Phase =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; report: AnnualReport }
 
-// ==================== 按口径区分的文案 ====================
+// ==================== Copy by report scope ====================
 
 type SuffixOf<K> = K extends `annual.all.${infer S}` ? S : never
-/** 每个口径都有一份的文案后缀（以全年口径的 key 为准，三个口径的 key 结构一致） */
+/** Copy suffixes shared by all scopes (based on the "all" scope keys; the three scopes share the same key structure) */
 type KindKeySuffix = SuffixOf<TranslationKey>
 
 function kindKey(kind: AnnualReportKind, suffix: KindKeySuffix): TranslationKey {
@@ -65,11 +65,11 @@ const POSITION_KEYS: Record<AnnualPosition, TranslationKey> = {
   UTILITY: 'annual.position.UTILITY',
 }
 
-// ==================== 页面级缓存 ====================
+// ==================== Page-level cache ====================
 
-/** 本次客户端运行期间各口径最近一次生成的报告：切换口径 / 切到别的页面再回来时直接展示 */
+/** Most recently generated report per scope during this client session: shown directly when switching scopes / returning from another page */
 const lastReports: Partial<Record<AnnualReportKind, AnnualReport>> = {}
-/** 记住上次停留的口径，默认「全年总结」 */
+/** Remember the last scope viewed; defaults to "Year in Review" */
 let lastKind: AnnualReportKind = 'all'
 
 function getReusableReport(kind: AnnualReportKind): AnnualReport | null {
@@ -80,8 +80,8 @@ function getReusableReport(kind: AnnualReportKind): AnnualReport | null {
 }
 
 /**
- * 数据层拉过「全部战绩」之后，任何口径都能直接从缓存里汇总，几乎瞬间完成。
- * 全年 / 峡谷报告存在就说明全部战绩已经拉过，此时切换口径不必再停在开场页等用户点按钮。
+ * Once the data layer has fetched "all match history", any scope can be aggregated straight from the cache, almost instantly.
+ * If the all-year / Rift report exists, all match history has already been fetched, so switching scopes does not need to stop at the intro page waiting for a button click.
  */
 function canGenerateInstantly(): boolean {
   return Boolean(getReusableReport('all') || getReusableReport('rift'))
@@ -94,7 +94,7 @@ function getInitialPhase(kind: AnnualReportKind): Phase {
 
 const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-// ==================== 格式化 ====================
+// ==================== Formatting ====================
 
 function safe(value: number | null | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
@@ -108,7 +108,7 @@ function trimDecimal(value: number, digits: number): string {
   return value.toFixed(digits).replace(/\.?0+$/, '')
 }
 
-/** 大数字：中文用「万 / 亿」，英文用千分位（过百万用 M） */
+/** Large numbers: zh-CN uses ten-thousand / hundred-million units, English uses thousands separators (M above one million) */
 function formatBig(value: number | null | undefined, locale: SonaLocale): string {
   const n = safe(value)
   if (locale === 'zh-CN') {
@@ -148,7 +148,7 @@ function formatDuration(sec: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-/** 解析数据层给的 YYYY-MM-DD，解析失败时原样返回 */
+/** Parse the YYYY-MM-DD from the data layer; return as-is if parsing fails */
 function formatDayKey(dayKey: string, locale: SonaLocale): string {
   const [, month, day] = dayKey.split('-').map(Number)
   if (!month || !day) return dayKey
@@ -163,9 +163,9 @@ function hideBrokenImage(event: SyntheticEvent<HTMLImageElement>) {
   event.currentTarget.style.visibility = 'hidden'
 }
 
-// ==================== 小组件 ====================
+// ==================== Small components ====================
 
-/** 一次性的数字滚动动画，结束后不再占用帧 */
+/** One-shot number roll-up animation; stops occupying frames once done */
 function CountUp({ value, format, duration = 1200 }: { value: number; format: (value: number) => string; duration?: number }) {
   const target = safe(value)
   const [display, setDisplay] = useState(0)
@@ -227,7 +227,7 @@ function ResultTag({ win, t }: { win: boolean; t: Translate }) {
   )
 }
 
-// ==================== 报告各分区 ====================
+// ==================== Report sections ====================
 
 function HeroCard({ report, t }: { report: AnnualReport; t: Translate }) {
   const kind = report.kind
@@ -288,7 +288,7 @@ function HeroCard({ report, t }: { report: AnnualReport; t: Translate }) {
               : t('annual.core.kdaSub', { kda: trimDecimal(safe(report.kda), 2) })}
           </span>
         </div>
-        {/* 第四格按口径换：海斗 = 平均战力，峡谷 = 分均补刀，全年 = KDA */}
+        {/* The fourth tile varies by scope: Hextech ARAM = average rating, Rift = CS/min, all year = KDA */}
         {kind === 'hex' ? (
           <div className="sona-annual-core-item sona-annual-core-item--hex">
             <span className="sona-annual-core-value">
@@ -389,7 +389,7 @@ function TotalsSection({ report, t, locale }: { report: AnnualReport; t: Transla
       sub: t('annual.totals.perGame', { value: trimDecimal(report.totalDeaths / games, 1) }),
     },
   ]
-  // 补刀与视野只在峡谷口径里有意义（大乱斗类模式会把数字带偏）
+  // CS and vision only make sense in the Rift scope (ARAM-style modes skew the numbers)
   if (report.kind === 'rift') {
     items.push(
       {
@@ -426,7 +426,7 @@ function MonthlySection({ report, t, locale }: { report: AnnualReport; t: Transl
   const maxGames = Math.max(1, ...months.map((month) => safe(month.games)))
   const peak = months.reduce((best, month) => (month.games > best.games ? month : best), months[0])
   const monthLabel = (month: number) => (locale === 'zh-CN' ? `${month}月` : EN_MONTHS[month - 1] ?? String(month))
-  // 月均海斗战力只有海斗口径才有
+  // The monthly average Hextech ARAM rating only exists in the Hextech ARAM scope
   const showScore = report.kind === 'hex' && months.some((month) => month.avgHexScore != null)
 
   return (
@@ -490,7 +490,7 @@ function MonthlySection({ report, t, locale }: { report: AnnualReport; t: Transl
   )
 }
 
-/** 横条分布：全年口径的「模式分布」和峡谷口径的「位置分布」共用 */
+/** Horizontal bar distribution: shared by the all-year "mode distribution" and the Rift "position distribution" */
 function DistributionSection({ title, hint, rows, total, t, delay }: {
   title: string
   hint?: string
@@ -510,7 +510,7 @@ function DistributionSection({ title, hint, rows, total, t, delay }: {
           <div className={`sona-annual-dist-row${index === 0 ? ' sona-annual-dist-row--top' : ''}`} key={row.key}>
             <span className="sona-annual-dist-name" title={row.name}>{row.name}</span>
             <div className="sona-annual-dist-track">
-              {/* 条长 = 相对最多的一项，金色段 = 胜场占比 */}
+              {/* Bar length = relative to the largest row, gold segment = share of wins */}
               <div className="sona-annual-dist-bar" style={{ width: `${Math.max(2, (safe(row.games) / maxGames) * 100)}%` }}>
                 <div className="sona-annual-dist-bar-win" style={{ width: `${Math.min(1, Math.max(0, safe(row.winRate))) * 100}%` }} />
               </div>
@@ -558,7 +558,7 @@ function PositionsSection({ report, t }: { report: AnnualReport; t: Translate })
         games: item.games,
         winRate: item.winRate,
       }))}
-      // 占比按「识别出位置的对局」算，个别对局没有位置信息
+      // Shares are computed over games with a detected position, since a few games have no position info
       total={report.positions.reduce((sum, item) => sum + safe(item.games), 0)}
       t={t}
       delay={110}
@@ -772,13 +772,13 @@ function HighlightsSection({ report, t, locale }: { report: AnnualReport; t: Tra
       unit: t('annual.highlight.unitVision'),
     },
   ]
-  // 各口径专属的卡（海斗战力 / 补刀 / 视野）在其他口径下为 null，直接滤掉
+  // Scope-specific cards (Hextech ARAM rating / CS / vision) are null in other scopes; filter them out
   const visible = cards.filter((card): card is typeof card & { game: AnnualHighlightGame } => card.game != null)
   if (visible.length === 0) return null
 
   return (
     <Section title={t('annual.section.highlights')} hint={t('annual.section.highlightsHint')} delay={320}>
-      {/* 三列排不满时，最后一行的 1 / 2 张卡拉宽补齐 */}
+      {/* When three columns are not filled, stretch the 1 / 2 cards in the last row to fill the gap */}
       <div className={`sona-annual-highlights sona-annual-highlights--rem${visible.length % 3}`}>
         {visible.map((card) => (
           <div className={`sona-annual-highlight sona-annual-highlight--${card.key}`} key={card.key}>
@@ -971,7 +971,7 @@ function Report({ report, t, locale, onRegenerate }: {
   )
 }
 
-// ==================== 页面 ====================
+// ==================== Page ====================
 
 export function AnnualReportPage() {
   const { t, locale } = useI18n()
@@ -981,7 +981,7 @@ export function AnnualReportPage() {
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  // 离开页面时中止还在进行的拉取
+  // Abort any in-flight fetch when leaving the page
   useEffect(() => {
     return () => {
       abortRef.current?.abort()
@@ -1006,7 +1006,7 @@ export function AnnualReportPage() {
       })
       if (controller.signal.aborted) return
       if (force) {
-        // 数据层的 force 会清掉这一年所有口径的缓存，其他口径的旧报告也一并作废，下次切过去会用新数据重新汇总
+        // force in the data layer clears this year's cache for all scopes, so old reports for other scopes are invalidated too and will be re-aggregated with fresh data next time
         for (const other of KINDS) {
           if (other !== target) delete lastReports[other]
         }
@@ -1023,7 +1023,7 @@ export function AnnualReportPage() {
 
   const selectKind = useCallback((next: AnnualReportKind) => {
     if (next === lastKind) return
-    // 加载中切换口径：先中止当前请求
+    // Switching scope while loading: abort the current request first
     abortRef.current?.abort()
     abortRef.current = null
     lastKind = next
@@ -1035,7 +1035,7 @@ export function AnnualReportPage() {
     if (report) {
       setPhase({ kind: 'ready', report })
     } else if (canGenerateInstantly()) {
-      // 全部战绩已经在数据层缓存里，直接汇总，不用再经过开场页
+      // All match history is already cached in the data layer; aggregate directly without going through the intro page
       void generate(next, false)
     } else {
       setPhase({ kind: 'intro' })
@@ -1045,7 +1045,7 @@ export function AnnualReportPage() {
   const cancel = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
-    // 取消「重新生成」时回到上一份报告，否则回到开场
+    // Canceling "Regenerate" returns to the previous report; otherwise return to the intro
     setPhase(getInitialPhase(lastKind))
   }, [])
 
@@ -1103,7 +1103,7 @@ export function AnnualReportPage() {
         <h2 className="sona-annual-stage-title">{t('annual.error.title')}</h2>
         <p className="sona-annual-stage-text">{t('annual.error.text')}</p>
         {phase.message ? <pre className="sona-annual-error-detail">{phase.message}</pre> : null}
-        {/* 重试不带 force：已经拉到的其他口径缓存不必跟着作废 */}
+        {/* Retry does not use force: other scopes' already-fetched caches need not be invalidated */}
         <SonaButton onClick={() => void generate(kind, false)}>{t('annual.action.retry')}</SonaButton>
       </div>
     )
@@ -1119,7 +1119,7 @@ export function AnnualReportPage() {
       </div>
     )
   } else {
-    // key 带上口径与生成时间：切换口径 / 重新生成后入场动画和数字滚动会重新播放
+    // Include scope and generation time in the key so the enter animation and number roll-up replay after switching scopes / regenerating
     body = (
       <Report
         key={`${phase.report.kind}-${phase.report.generatedAt}`}
@@ -1133,7 +1133,7 @@ export function AnnualReportPage() {
 
   return (
     <div className="sona-annual" ref={scrollRef}>
-      {/* 口径切换栏：吸顶，滚动到报告中段也能直接切换 */}
+      {/* Scope switcher bar: sticky, so you can switch even when scrolled to the middle of the report */}
       <div className="sona-annual-bar">
         <div className="sona-annual-tabs" role="tablist">
           {KINDS.map((item) => (

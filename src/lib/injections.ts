@@ -1,12 +1,12 @@
 /**
- * 注入点注册中心
+ * Injection registry
  *
- * 所有需要注入到 League Client DOM 中的元素都在这里定义。
- * 每个注入点是一个 tryInjectXxx 函数，通过 InjectorManager 统一调度。
+ * All elements that need to be injected into the League Client DOM are defined here.
+ * Each injection point is a tryInjectXxx function, scheduled centrally through InjectorManager.
  *
- * 新增注入点只需：
- * 1. 写一个 tryInjectXxx(): boolean 函数
- * 2. 在 registerAllInjections() 中 injector.register(tryInjectXxx)
+ * To add a new injection point, just:
+ * 1. Write a tryInjectXxx(): boolean function
+ * 2. Call injector.register(tryInjectXxx) in registerAllInjections()
  */
 
 import { logger } from '@/index'
@@ -25,7 +25,7 @@ import {
   stripAvatarStatusPayload,
 } from '@/lib/features/beautify-client/avatar-status-sync'
 
-/** 通用标记：标识已被 Sona 接管的 DOM 元素，防止重复绑定 */
+/** Common marker: identifies a DOM element taken over by Sona to prevent duplicate binding */
 const HIJACKED_ATTR = 'data-sona-hijacked'
 
 function replaceVisibleStatusPreservingSonaPayload(
@@ -36,7 +36,7 @@ function replaceVisibleStatusPreservingSonaPayload(
   return payload ? embedSonaStatusPayload(visibleStatusMessage, payload) : visibleStatusMessage
 }
 
-// ==================== Sona 入口按钮 ====================
+// ==================== Sona entry button ====================
 
 const BUTTON_ID = 'sona-entry-btn'
 const BUTTON_HIDDEN_CLASS = 'sona-entry-btn--hidden'
@@ -53,7 +53,7 @@ function syncEntryButtonVisibility(hidden = store.get('hideSonaIcon')) {
 }
 
 /**
- * 创建 Sona 入口按钮 DOM 元素
+ * Create the Sona entry button DOM element
  */
 function createEntryButton(): HTMLElement {
   const btn = document.createElement('div')
@@ -66,7 +66,7 @@ function createEntryButton(): HTMLElement {
     <span class="sona-entry-update-badge" aria-hidden="true">!</span>
   `
 
-  // 防止客户端底层的 mousedown/mouseup 事件穿透
+  // Prevent underlying client mousedown/mouseup events from passing through
   btn.addEventListener('mousedown', (e) => e.stopPropagation())
   btn.addEventListener('mouseup', (e) => e.stopPropagation())
 
@@ -76,7 +76,7 @@ function createEntryButton(): HTMLElement {
     logger.info('Modal opened')
   })
 
-  // 模态窗口关闭时同步 active 状态
+  // Sync the active state when the modal closes
   onModalVisibilityChange((visible) => {
     btn.classList.toggle('sona-entry-btn--active', visible)
   })
@@ -91,8 +91,8 @@ function createEntryButton(): HTMLElement {
 }
 
 /**
- * 注入任务：Sona 入口按钮
- * 在 Play 按钮左侧注入，支持自愈（被刷掉后自动补回）
+ * Injection task: Sona entry button
+ * Injected to the left of the Play button, with self-healing (automatically restored if removed)
  */
 function tryInjectSonaButton(): boolean {
   const existingButton = document.getElementById(BUTTON_ID)
@@ -112,39 +112,38 @@ function tryInjectSonaButton(): boolean {
 }
 
 
-// ==================== 接管在线状态切换按钮 ====================
-
+// ==================== Take over the availability toggle button ====================
 
 
 
 const MENU_ID = 'sona-availability-menu'
 
 const AVAILABILITY_OPTIONS: { value: Availability; label: string }[] = [
-  { value: 'chat', label: '在线' },
-  { value: 'away', label: '离开' },
-  //{ value: 'dnd', label: '勿扰' }, 勿扰跟离开看起来是一样的，留一个就行了
-  { value: 'offline', label: '隐身' },
-  { value: 'mobile', label: '手机在线' },
+  { value: 'chat', label: 'Online' },
+  { value: 'away', label: 'Away' },
+  //{ value: 'dnd', label: 'Do Not Disturb' }, // Do Not Disturb looks the same as Away, so keeping one is enough
+  { value: 'offline', label: 'Invisible' },
+  { value: 'mobile', label: 'Mobile' },
 ]
 
-/** 当前状态缓存（从 store 初始化） */
+/** Cached current status (initialized from store) */
 let currentAvailability: Availability = store.get('availability') as Availability
   /**
- * 玩家是否「真正手点」过隐身(offline)。仅记录隐身这一种：
- * 手选隐身后，进游戏被客户端自动改成"游戏中"等状态时强制拉回隐身；
- * 手点其他任意模式（在线/离开/手机在线）即置 null，不强制。
- * 从 store 初始化（仅当上次保存为隐身），使重启后仍保持隐身意图。
+ * Whether the player has "actually manually clicked" Invisible (offline). Only tracks Invisible:
+ * after manually selecting Invisible, if the client auto-changes to "In Game" etc. when entering a game,
+ * force it back to Invisible; manually clicking any other mode (Online/Away/Mobile) sets it to null, no forcing.
+ * Initialized from store (only when last saved as Invisible), so the intent to stay Invisible survives a restart.
  */
 let userSelectedAvailability: Availability | null =
   (store.get('availability') as Availability) === 'offline' ? 'offline' : null
 let statusPersistencePausedForVerify = false
 
-/** 获取当前账号保存的签名 */
+/** Get the saved status message for the current account */
 function getSavedStatus(): string {
   return stripAvatarStatusPayload(store.get('statusMessage')[getPuuid()] ?? '')
 }
 
-/** 保存当前账号的签名 */
+/** Save the status message for the current account */
 function setSavedStatus(msg: string) {
   const visibleStatus = stripAvatarStatusPayload(msg)
   const map = { ...store.get('statusMessage') }
@@ -157,25 +156,25 @@ function setSavedStatus(msg: string) {
 }
 
 /**
- * 启动时恢复持久化的在线状态和签名
+ * Restore the persisted availability and status message on startup
  *
- * 【重要防御】只在"游戏流程空闲"阶段（None / Lobby）才恢复，否则会和拳头底层状态机打架：
- *   - 玩家在 ChampSelect / InProgress / EndOfGame 等阶段时，客户端 C++ 层会接管
- *     lol 对象（写入"选人中/游戏中"），这时如果我们强行 PUT availability=chat，
- *     XMPP payload 会变成"绿色圆点 + 游戏中文字"的缝合怪状态，可能麦克风自动断开
- *     也和这个有关？
+ * [Important safeguard] Only restore during the "idle" gameflow phases (None / Lobby), otherwise it fights Riot's underlying state machine:
+ *   - When the player is in ChampSelect / InProgress / EndOfGame etc., the client's C++ layer takes over
+ *     the lol object (writing "In Champ Select / In Game"). If we force PUT availability=chat at that point,
+ *     the XMPP payload becomes a chimera of "green dot + In Game text"; the microphone disconnecting
+ *     automatically might be related to this too?
  *
- * 另外：LCU 启动初期聊天服务器（XMPP）尚未连接完成，getChatMe 可能返回假 offline。
- * 所以恢复操作只做一次，不做周期性校正。
+ * Also: right after LCU startup, the chat server (XMPP) isn't connected yet, and getChatMe may return a fake offline.
+ * So the restore is done only once, without periodic correction.
  */
 async function restoreAvailabilityAndStatus() {
   try {
-    logger.info('[Availability] 开始恢复持久化状态...')
+    logger.info('[Availability] Starting restore of persisted state...')
 
-    // 这里如果是游戏中或者其他在玩的状态，就直接放行，不改，不然怕关麦克风的bug。
+    // If in-game or in any other active state, let it be without changes, to avoid the mic-mute bug.
     const phase = await lcu.getGameflowPhase()
     if (phase !== 'None' && phase !== 'Lobby') {
-      logger.info('[Availability] 当前阶段 %s，跳过状态恢复（避免与底层状态机冲突）', phase)
+      logger.info('[Availability] Current phase is %s, skipping state restore (to avoid conflicting with the underlying state machine)', phase)
       return
     }
 
@@ -184,46 +183,46 @@ async function restoreAvailabilityAndStatus() {
     const savedStatus = getSavedStatus()
 
     logger.info(
-      '[Availability] 当前状态快照: client.availability=%s, client.statusMessage=%s | saved.availability=%s, saved.statusMessage=%s',
+      '[Availability] Current state snapshot: client.availability=%s, client.statusMessage=%s | saved.availability=%s, saved.statusMessage=%s',
       me.availability, JSON.stringify(me.statusMessage),
       savedAvailability, JSON.stringify(savedStatus),
     )
 
-    // 2. 恢复在线状态（不恢复 away，它是客户端自动设置的，不应作为启动默认值）
+    // 2. Restore availability (do not restore away; the client sets it automatically and it should not be a startup default)
     if (savedAvailability && savedAvailability !== 'away' && savedAvailability !== me.availability) {
       try {
         await lcu.setAvailability(savedAvailability)
-        logger.info('[Availability] 已写入 availability: %s', savedAvailability)
+        logger.info('[Availability] Wrote availability: %s', savedAvailability)
       } catch (err) {
-        logger.warn('[Availability] availability 写入失败（稍后会再校验一次）:', err)
+        logger.warn('[Availability] Failed to write availability (will verify again later):', err)
       }
       currentAvailability = savedAvailability
     } else {
-      logger.info('[Availability] availability 无需恢复（已与 store 一致 / 未配置）')
+      logger.info('[Availability] availability does not need restore (already matches store / not configured)')
       currentAvailability = me.availability
     }
 
-    // 3. 签名处理（同一策略：一次性写入，不校验）
-    //    - 客户端无签名（null / 非字符串 / 空字符串） + store 有有效签名 → 写入
-    //    - 客户端有有效签名 → 同步到 store
-    //    - 非字符串 / 空字符串 一律不写入 store，避免空值污染
+    // 3. Status message handling (same policy: one-time write, no verification)
+    //    - Client has no status (null / non-string / empty string) + store has a valid status → write
+    //    - Client has a valid status → sync to store
+    //    - Non-string / empty string never written to store, to avoid polluting it with empty values
     const clientStatus = hasContent(me.statusMessage) ? stripAvatarStatusPayload(me.statusMessage as string) : ''
     if (clientStatus === '' && hasContent(savedStatus)) {
       try {
         await lcu.setStatusMessage(replaceVisibleStatusPreservingSonaPayload(me.statusMessage, savedStatus))
-        logger.info('[Availability] 已写入 statusMessage: %s', savedStatus)
+        logger.info('[Availability] Wrote statusMessage: %s', savedStatus)
       } catch (err) {
-        logger.warn('[Availability] statusMessage 写入失败（稍后会再校验一次）:', err)
+        logger.warn('[Availability] Failed to write statusMessage (will verify again later):', err)
       }
     } else if (clientStatus !== '') {
       if (clientStatus !== savedStatus) {
         setSavedStatus(clientStatus)
-        logger.info('[Availability] 客户端签名与 store 不一致，已回写到 store: %s', clientStatus)
+        logger.info('[Availability] Client status differs from store, wrote it back to store: %s', clientStatus)
       } else {
-        logger.info('[Availability] statusMessage 无需恢复（客户端与 store 一致）')
+        logger.info('[Availability] statusMessage does not need restore (client matches store)')
       }
     } else {
-      logger.info('[Availability] 客户端无签名且 store 也无签名，跳过')
+      logger.info('[Availability] Client has no status and store has none either, skipping')
     }
   } catch (err) {
     logger.warn('[Availability] Failed to restore availability/status:', err)
@@ -231,20 +230,20 @@ async function restoreAvailabilityAndStatus() {
 }
 
 /**
- * 订阅 WS 后的**延迟校验**。
+ * **Delayed verification** after subscribing to WS.
  *
- * 背景：
- *   完整重启客户端时，存在一个时间窗口：
- *     T0: Sona restore 写入签名 → 客户端 PUT 返回成功
- *     T1: 我们的 WS 监听挂上
- *     T2: 客户端自己晚到的 XMPP 初始化完成，给 chat/me 推了"干净的初始状态"→ 签名被清空
- *   T2 这条推送理论上 WS 能抓到，但客户端可能用本地"同步"而非事件路径，导致我们 listener
- *   根本没被触发——表现就是"写入成功日志打了，但客户端显示还是空"。
+ * Background:
+ *   On a full client restart, there is a time window:
+ *     T0: Sona restore writes status → client PUT returns success
+ *     T1: Our WS listeners are attached
+ *     T2: The client's own late XMPP initialization completes and pushes a "clean initial state" to chat/me → status cleared
+ *   In theory our WS can catch the T2 push, but the client may take a local "sync" path instead of the event path,
+ *   so our listener never fires -- the symptom is "the write-success log is printed, but the client still shows empty".
  *
- * 解决：
- *   挂上 WS 后等一段时间（让客户端完成所有启动态同步），再重新拉 /lol-chat/v1/me 核对一次：
- *     - 如果和 store 还不一致 → 再写一次（此时客户端已经稳定，写入一定生效）
- *     - 如果一致 → restore 是真成功了，什么都不做
+ * Solution:
+ *   After attaching WS, wait a while (let the client finish all startup syncing), then fetch /lol-chat/v1/me again to check:
+ *     - If it still differs from store → write again (the client is stable by now, so the write will definitely take effect)
+ *     - If it matches → restore really succeeded, do nothing
  */
 const AVAILABILITY_VERIFY_DELAYS_MS = [2000, 3000, 4000] as const
 
@@ -252,7 +251,7 @@ async function verifyAvailabilitySnapshot(label: string) {
   try {
     const phase = await lcu.getGameflowPhase()
     if (phase !== 'None' && phase !== 'Lobby') {
-      logger.info('[Availability] 延迟校验(%s)时阶段为 %s，跳过', label, phase)
+      logger.info('[Availability] Phase is %s during delayed verification (%s), skipping', label, phase)
       return
     }
 
@@ -263,34 +262,34 @@ async function verifyAvailabilitySnapshot(label: string) {
     const clientStatus = hasContent(me.statusMessage) ? stripAvatarStatusPayload(me.statusMessage as string) : ''
 
     logger.info(
-      '[Availability] 延迟校验(%s)快照: client.availability=%s, client.statusMessage=%s | saved.availability=%s, saved.statusMessage=%s',
+      '[Availability] Delayed verification (%s) snapshot: client.availability=%s, client.statusMessage=%s | saved.availability=%s, saved.statusMessage=%s',
       label,
       me.availability, JSON.stringify(me.statusMessage),
       savedAvailability, JSON.stringify(savedStatus),
     )
 
-    // 校验 availability
+    // Verify availability
     if (savedAvailability && savedAvailability !== me.availability) {
-      logger.warn('[Availability] 延迟校验(%s)发现 availability 被客户端回退，再次写入: %s', label, savedAvailability)
+      logger.warn('[Availability] Delayed verification (%s) found availability reverted by the client, writing again: %s', label, savedAvailability)
       await lcu.setAvailability(savedAvailability).catch((err) => {
-        logger.warn('[Availability] 延迟校验(%s)写 availability 失败:', label, err)
+        logger.warn('[Availability] Delayed verification (%s) failed to write availability:', label, err)
       })
     }
 
-    // 校验 statusMessage
+    // Verify statusMessage
     if (hasContent(savedStatus) && clientStatus !== savedStatus) {
-      logger.warn('[Availability] 延迟校验(%s)发现 statusMessage 被客户端回退（"%s" → "%s"），再次写入', label, savedStatus, clientStatus)
+      logger.warn('[Availability] Delayed verification (%s) found statusMessage reverted by the client ("%s" → "%s"), writing again', label, savedStatus, clientStatus)
       await lcu.setStatusMessage(replaceVisibleStatusPreservingSonaPayload(me.statusMessage, savedStatus)).catch((err) => {
-        logger.warn('[Availability] 延迟校验(%s)写 statusMessage 失败:', label, err)
+        logger.warn('[Availability] Delayed verification (%s) failed to write statusMessage:', label, err)
       })
     }
   } catch (err) {
-    logger.warn('[Availability] 延迟校验(%s)失败:', label, err)
+    logger.warn('[Availability] Delayed verification (%s) failed:', label, err)
   }
 }
 
 async function verifyAfterSubscribe() {
-  // 客户端启动期 presence 可能多次晚到回写，分多轮保护签名/在线状态。
+  // The client's presence may arrive late and be written back multiple times during startup; protect status/availability over several rounds.
   try {
     let elapsed = 0
     for (const delay of AVAILABILITY_VERIFY_DELAYS_MS) {
@@ -300,97 +299,99 @@ async function verifyAfterSubscribe() {
     }
   } finally {
     statusPersistencePausedForVerify = false
-    logger.info('[Availability] 延迟校验保护期结束，恢复签名变化持久化')
+    logger.info('[Availability] Delayed verification protection window ended, resuming status change persistence')
   }
 }
 
-/** 判定一个值是否算"有效签名内容"：必须是非空字符串 */
+/** Determine whether a value counts as "valid status content": it must be a non-empty string */
 function hasContent(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0
 }
 
 /**
- * 订阅 /lol-chat/v1/me 的实时变化，把客户端 availability/statusMessage 同步到 store。
+ * Subscribe to real-time changes of /lol-chat/v1/me and sync the client's availability/statusMessage to store.
  *
- * 解决的场景：
- *   玩家在**客户端原生签名输入框**里修改签名（由 unlockStatus 解锁）→ 客户端 PUT /lol-chat/v1/me
- *   → 我们之前只在启动时拉一次快照，玩家改完签名后若没重启 Sona，store 永远不会更新。
+ * Scenario being solved:
+ *   The player edits their status in the **client's native status input box** (unlocked by unlockStatus) → client PUT /lol-chat/v1/me
+ *   → we previously only fetched a snapshot once at startup, so if the player edits their status without restarting Sona,
+ *   the store would never update.
  *
- * 同步策略：
- *   - 和 restoreAvailabilityAndStatus 一样，仅在 None/Lobby 阶段同步，避免捕获"选人中/游戏中XX"等自动签名
- *   - availability 的写入已经在菜单点击逻辑里做了，这里只负责"客户端自发变化"的单向同步
+ * Sync policy:
+ *   - Like restoreAvailabilityAndStatus, only sync in None/Lobby phases to avoid capturing auto statuses like "In Champ Select / In Game XX"
+ *   - Availability writes are already handled by the menu click logic; this only does one-way sync of "client-initiated changes"
  */
 let chatMeUnsub: (() => void) | null = null
 
 function subscribeChatMeSync() {
-  if (chatMeUnsub) return // 已订阅
+  if (chatMeUnsub) return // Already subscribed
 
   chatMeUnsub = lcu.observe(LcuEventUri.CHAT_ME, async (event: LCUEventMessage) => {
     const me = event.data as ChatMe | null
     if (!me) return
 
-    // 强判断（不受阶段限制）：玩家手选隐身后，进游戏等场景客户端会自动把状态改成
-    // "游戏中"(dnd/chat 等)，这里检测到偏离立即强制拉回隐身，直到玩家手点其他在线模式。
+    // Strong enforcement (not phase-limited): after the player manually selects Invisible, the client auto-changes
+    // the status to "In Game" (dnd/chat etc.) when entering a game; if a deviation is detected here, force it back
+    // to Invisible until the player manually clicks another availability mode.
     if (userSelectedAvailability === 'offline' && me.availability && me.availability !== 'offline') {
-      logger.info('[Availability] 隐身被客户端改为 %s，强制恢复隐身', me.availability)
+      logger.info('[Availability] Invisible was changed by the client to %s, forcing it back to Invisible', me.availability)
       lcu.setAvailability('offline')
         .then(() => { currentAvailability = 'offline' })
-        .catch((err) => logger.warn('[Availability] 强制隐身失败:', err))
+        .catch((err) => logger.warn('[Availability] Failed to force Invisible:', err))
       return
     }
 
-    // 仅空闲阶段同步，避免把"选人中XX"之类的自动签名误存进去
+    // Only sync during idle phases, to avoid saving auto statuses like "In Champ Select XX" by mistake
     try {
       const phase = await lcu.getGameflowPhase()
       if (phase !== 'None' && phase !== 'Lobby') return
     } catch {
-      // 拉不到 phase 保守不同步
+      // If phase can't be fetched, conservatively don't sync
       return
     }
 
-    // 同步签名：启动延迟校验保护期内不写 store，避免把客户端回退/头像零宽补写
-    // 这类临时状态误认为玩家主动改签名。
+    // Sync status: don't write to store during the startup delayed-verification protection window, to avoid mistaking
+    // temporary states like client reverts / avatar zero-width padding writes for player-initiated status changes.
     if (statusPersistencePausedForVerify) {
       if (hasContent(me.statusMessage)) {
-        logger.info('[Availability] 延迟校验保护期内忽略签名变化，不持久化: %s', me.statusMessage)
+        logger.info('[Availability] Ignoring status change during delayed verification protection window, not persisting: %s', me.statusMessage)
       }
     } else if (hasContent(me.statusMessage)) {
       const visibleStatusMessage = stripAvatarStatusPayload(me.statusMessage as string)
       const savedStatus = getSavedStatus()
       if (hasContent(visibleStatusMessage) && visibleStatusMessage !== savedStatus) {
         setSavedStatus(visibleStatusMessage)
-        logger.info('[Availability] 签名变化 → 已持久化: %s', visibleStatusMessage)
+        logger.info('[Availability] Status changed → persisted: %s', visibleStatusMessage)
       }
     }
 
-    // 同步在线状态（菜单点击那条路已经写过一次 store，这里是兜底：比如玩家在别的插件/
-    // 命令行工具里改了 availability，我们也捕获）
-    // 注意：不持久化 away 状态，因为它是客户端自动设置的（玩家一段时间不操作），
-    // 不应作为下次启动的默认状态
+    // Sync availability (the menu click path already wrote to store once; this is a fallback, e.g. if the player changes
+    // availability from another plugin / CLI tool, we capture it too)
+    // Note: don't persist away status, because the client sets it automatically (player idle for a while),
+    // and it should not be the default on next startup
     if (me.availability && me.availability !== 'away' && store.get('availability') !== me.availability) {
       store.set('availability', me.availability)
       currentAvailability = me.availability
-      logger.info('[Availability] 在线状态变化 → 已持久化: %s', me.availability)
+      logger.info('[Availability] Availability changed → persisted: %s', me.availability)
     }
   })
 
-  logger.info('[Availability] 已订阅 /lol-chat/v1/me 实时同步')
+  logger.info('[Availability] Subscribed to /lol-chat/v1/me real-time sync')
 }
 
 function unsubscribeChatMeSync() {
   if (chatMeUnsub) {
     chatMeUnsub()
     chatMeUnsub = null
-    logger.info('[Availability] 已取消订阅 /lol-chat/v1/me')
+    logger.info('[Availability] Unsubscribed from /lol-chat/v1/me')
   }
 }
 
-/** 关闭已有的菜单 */
+/** Close an existing menu */
 function closeAvailabilityMenu() {
   document.getElementById(MENU_ID)?.remove()
 }
 
-/** 创建并显示状态选择菜单 */
+/** Create and show the status selection menu */
 function showAvailabilityMenu(anchor: HTMLElement) {
   closeAvailabilityMenu()
 
@@ -412,35 +413,35 @@ function showAvailabilityMenu(anchor: HTMLElement) {
       e.stopPropagation()
       e.stopImmediatePropagation()
 
-      // 仅记录隐身：手选隐身才强制保留，手点其他任意模式即解除强制
+      // Record only Invisible: only manual Invisible selection is forced to persist; manually clicking any other mode clears the enforcement
       userSelectedAvailability = option.value === 'offline' ? 'offline' : null
 
       if (option.value !== currentAvailability) {
         currentAvailability = option.value
 
-        // 写 store 前先看当前阶段：只在空闲阶段（None/Lobby）持久化。
-        // 游戏中/选人中/结算中临时切一下不该被当成"下次启动的默认状态"，
-        // 否则会造成"玩家游戏中切了一下勿扰 → 下次启动恢复成勿扰 → 又触发缝合怪"的滚雪球。
-        // 同样不持久化 away 状态，它是客户端自动设置的（玩家一段时间不操作），
-        // 不应作为下次启动的默认状态。
+        // Check the current phase before writing to store: only persist during idle phases (None/Lobby).
+        // A temporary switch during In Game / Champ Select / End of Game should not become the "default on next startup",
+        // otherwise it snowballs: "player switches to DND in game → next startup restores DND → triggers the chimera again".
+        // Also don't persist away status; the client sets it automatically (player idle for a while),
+        // and it should not be the default on next startup.
         lcu.getGameflowPhase()
           .then((phase) => {
             if ((phase === 'None' || phase === 'Lobby') && option.value !== 'away') {
               store.set('availability', option.value)
-              logger.info('[Availability] 持久化: %s (phase=%s)', option.value, phase)
+              logger.info('[Availability] Persisted: %s (phase=%s)', option.value, phase)
             } else {
-              logger.info('[Availability] 仅临时切换（阶段 %s，不持久化）', phase)
+              logger.info('[Availability] Temporary switch only (phase %s, not persisted)', phase)
             }
           })
           .catch(() => {
-            // phase 拉不到时保守起见不写 store
-            logger.warn('[Availability] 无法获取 gameflow phase，跳过持久化')
+            // If phase can't be fetched, conservatively don't write to store
+            logger.warn('[Availability] Could not get gameflow phase, skipping persistence')
           })
 
-        // PUT availability 请求本身不受阶段限制——用户点了就按用户意图发
+        // The PUT availability request itself is not phase-limited -- if the user clicked it, send it as the user intends
         lcu.setAvailability(option.value)
-          .then(() => logger.info('[Availability] 已切换: %s', option.value))
-          .catch((err) => logger.error('[Availability] 切换失败:', err))
+          .then(() => logger.info('[Availability] Switched: %s', option.value))
+          .catch((err) => logger.error('[Availability] Switch failed:', err))
       }
       closeAvailabilityMenu()
     }, true)
@@ -448,48 +449,48 @@ function showAvailabilityMenu(anchor: HTMLElement) {
     menu.appendChild(btn)
   }
 
-  // 计算 fixed 定位坐标，基于 anchor 的位置
+  // Compute fixed positioning coordinates based on the anchor's position
   const rect = anchor.getBoundingClientRect()
   menu.style.top = `${rect.bottom + 6}px`
   menu.style.left = `${rect.left + rect.width / 2 - 6}px` // 60 ≈ min-width/2
 
   document.body.appendChild(menu)
 
-  // 点击外部关闭
+  // Close when clicking outside
   const onOutsideClick = (e: MouseEvent) => {
     if (!menu.contains(e.target as Node)) {
       closeAvailabilityMenu()
       document.removeEventListener('mousedown', onOutsideClick, true)
     }
   }
-  // 延迟一帧再绑定，避免当前这次点击立刻触发关闭
+  // Delay binding by one frame to avoid the current click immediately closing the menu
   requestAnimationFrame(() => {
     document.addEventListener('mousedown', onOutsideClick, true)
   })
 }
 
-/** 是否启用"解锁在线状态切换"功能（由 features.ts 的开关控制） */
+/** Whether the "unlock availability toggle" feature is enabled (controlled by the toggle in features.ts) */
 let availabilityHijackEnabled = false
 
-/** 设置开关状态（供 features.ts 调用） */
+/** Set the toggle state (called by features.ts) */
 export function setAvailabilityHijackEnabled(enabled: boolean) {
   availabilityHijackEnabled = enabled
   if (enabled) {
-    // 启用时：注入状态菜单接管任务。restore 由 registerAllInjections 统一负责，这里不重复。
+    // When enabled: register the status menu takeover task. restore is handled centrally by registerAllInjections, so not duplicated here.
     injector.register(tryHijackAvailabilityHitbox)
   } else {
-    // 禁用时：取消注入任务，并关闭可能已打开的菜单
+    // When disabled: unregister the injection task and close any menu that may be open
     injector.unregister(tryHijackAvailabilityHitbox)
     closeAvailabilityMenu()
   }
 }
 
 /**
- * 注入任务：接管 .lol-social-availability-hitbox 的点击事件
- * 阻止客户端原有逻辑，替换为自定义的状态选择菜单
+ * Injection task: take over click events on .lol-social-availability-hitbox
+ * Block the client's original logic and replace it with the custom status selection menu
  *
- * 注：事件监听只能绑定一次（用 HIJACKED_ATTR 保证幂等），
- *    开关关闭时通过 availabilityHijackEnabled flag 让 listener 放行客户端原逻辑。
+ * Note: the event listener can only be bound once (HIJACKED_ATTR ensures idempotence);
+ *    when the toggle is off, the availabilityHijackEnabled flag lets the listener pass through the client's original logic.
  */
 function tryHijackAvailabilityHitbox(): boolean {
   const hitbox = document.querySelector(`.social-identity-block .lol-social-availability-hitbox:not([${HIJACKED_ATTR}])`) as HTMLElement | null
@@ -498,14 +499,14 @@ function tryHijackAvailabilityHitbox(): boolean {
   hitbox.setAttribute(HIJACKED_ATTR, 'true')
 
   hitbox.addEventListener('click', (e) => {
-    // 开关未开时：放行，走客户端默认行为
+    // Toggle off: pass through and use the client's default behavior
     if (!availabilityHijackEnabled) return
 
     e.stopPropagation()
     e.stopImmediatePropagation()
     e.preventDefault()
     logger.debug('Availability hitbox clicked')
-    // 已经打开则关闭，否则打开
+    // Close if already open, otherwise open
     if (document.getElementById(MENU_ID)) {
       closeAvailabilityMenu()
       logger.debug('Availability menu closed')
@@ -519,19 +520,19 @@ function tryHijackAvailabilityHitbox(): boolean {
   return true
 }
 
-// ==================== 隐藏云顶之弈入口 ====================
+// ==================== Hide the Teamfight Tactics entry ====================
 
-/** 是否启用"隐藏云顶之弈入口"功能 */
+/** Whether the "hide Teamfight Tactics entry" feature is enabled */
 let hideTFTEnabled = false
 
-/** 设置开关状态（供 features.ts 调用） */
+/** Set the toggle state (called by features.ts) */
 export function setHideTFTEnabled(enabled: boolean) {
   hideTFTEnabled = enabled
   if (enabled) {
     injector.register(tryRemoveTFT)
   } else {
     injector.unregister(tryRemoveTFT)
-    // 恢复被隐藏的元素：移除 data-sona-hidden 标记，让元素重新显示
+    // Restore hidden elements: remove the data-sona-hidden marker so they show again
     document.querySelectorAll(`[${HIJACKED_ATTR}-tft]`).forEach((el) => {
       (el as HTMLElement).style.display = ''
       el.removeAttribute(`${HIJACKED_ATTR}-tft`)
@@ -542,14 +543,14 @@ export function setHideTFTEnabled(enabled: boolean) {
 const TFT_HIDDEN_ATTR = `${HIJACKED_ATTR}-tft`
 
 /**
- * 注入任务：隐藏云顶之弈入口
- * 隐藏顶部导航栏 TFT 菜单项
+ * Injection task: hide the Teamfight Tactics entry
+ * Hide the TFT menu item in the top navbar
  */
 function tryRemoveTFT(): boolean {
   if (!hideTFTEnabled) return true
 
-  // 顶部导航栏 TFT 菜单项。16.23 起国服 class 从 menu_item_navbar_tft 变成了本地化名称
-  // menu_item_云顶之弈，两种都匹配以兼容新旧客户端。
+  // Top navbar TFT menu item. Since 16.23, the CN server class changed from menu_item_navbar_tft to the localized
+  // name menu_item_云顶之弈; match both for compatibility with old and new clients.
   const navItems = document.querySelectorAll(
     `.menu_item_navbar_tft:not([${TFT_HIDDEN_ATTR}]), .menu_item_云顶之弈:not([${TFT_HIDDEN_ATTR}])`,
   )
@@ -558,7 +559,7 @@ function tryRemoveTFT(): boolean {
     ;(navItem as HTMLElement).style.display = 'none'
   })
 
-  // 主界面 TFT 游戏模式卡片
+  // Main screen TFT game mode card
   // const gameCard = document.querySelector(`[data-game-mode="TFT"].game-type-card:not([${TFT_HIDDEN_ATTR}])`)
   // if (gameCard) {
   //   gameCard.setAttribute(TFT_HIDDEN_ATTR, 'true')
@@ -568,21 +569,21 @@ function tryRemoveTFT(): boolean {
   return true
 }
 
-// ==================== 隐藏经典模式入口 ====================
+// ==================== Hide the Classic mode entry ====================
 
-/** 是否启用"隐藏经典模式入口"功能 */
+/** Whether the "hide Classic mode entry" feature is enabled */
 let hideClassicModeEnabled = false
 
 const CLASSIC_MODE_HIDDEN_ATTR = `${HIJACKED_ATTR}-classic-mode`
 
-/** 设置开关状态（供 features.ts 调用） */
+/** Set the toggle state (called by features.ts) */
 export function setHideClassicModeEnabled(enabled: boolean) {
   hideClassicModeEnabled = enabled
   if (enabled) {
     injector.register(tryRemoveClassicMode)
   } else {
     injector.unregister(tryRemoveClassicMode)
-    // 恢复被隐藏的元素：移除标记，让元素重新显示
+    // Restore hidden elements: remove the marker so they show again
     document.querySelectorAll(`[${CLASSIC_MODE_HIDDEN_ATTR}]`).forEach((el) => {
       (el as HTMLElement).style.display = ''
       el.removeAttribute(CLASSIC_MODE_HIDDEN_ATTR)
@@ -591,13 +592,13 @@ export function setHideClassicModeEnabled(enabled: boolean) {
 }
 
 /**
- * 注入任务：隐藏经典模式入口
- * 隐藏顶部导航栏经典模式菜单项
+ * Injection task: hide the Classic mode entry
+ * Hide the Classic mode menu item in the top navbar
  */
 function tryRemoveClassicMode(): boolean {
   if (!hideClassicModeEnabled) return true
 
-  // 顶部导航栏经典模式菜单项
+  // Top navbar Classic mode menu item
   const navItem = document.querySelector(`.menu_item_navbar_demacia:not([${CLASSIC_MODE_HIDDEN_ATTR}])`)
   if (navItem) {
     navItem.setAttribute(CLASSIC_MODE_HIDDEN_ATTR, 'true')
@@ -607,9 +608,9 @@ function tryRemoveClassicMode(): boolean {
   return true
 }
 
-// ==================== 隐藏右侧导航栏文字 ====================
+// ==================== Hide right-side navbar text ====================
 
-/** 是否启用"隐藏右侧导航栏文字"功能 */
+/** Whether the "hide right-side navbar text" feature is enabled */
 let hideRightNavTextEnabled = false
 
 const NAV_TEXT_HIDDEN_ATTR = `${HIJACKED_ATTR}-nav-text`
@@ -641,7 +642,7 @@ function restoreRightNavText() {
   })
 }
 
-/** 设置开关状态（供 features.ts 调用） */
+/** Set the toggle state (called by features.ts) */
 export function setHideRightNavTextEnabled(enabled: boolean) {
   hideRightNavTextEnabled = enabled
   if (enabled) {
@@ -653,8 +654,8 @@ export function setHideRightNavTextEnabled(enabled: boolean) {
 }
 
 /**
- * 注入任务：隐藏主页右侧导航栏文字
- * 查找 right-nav-menu 内所有 lol-uikit-navigation-item，访问 shadowRoot 隐藏 menu-item-small-text
+ * Injection task: hide right-side navbar text on the home screen
+ * Find all lol-uikit-navigation-item inside right-nav-menu and access shadowRoot to hide menu-item-small-text
  */
 function tryHideRightNavText(): boolean {
   if (!hideRightNavTextEnabled) return true
@@ -664,7 +665,7 @@ function tryHideRightNavText(): boolean {
 
   let hiddenCount = 0
   navs.forEach((nav) => {
-    // 容器状态配合全局 CSS，可自动覆盖之后才由 Ember 创建的文字节点。
+    // Combined with global CSS, the container state automatically covers text nodes that Ember creates later.
     nav.setAttribute(NAV_TEXT_HIDDEN_ATTR, 'true')
 
     getRightNavTextElements(nav).forEach((text) => {
@@ -680,45 +681,45 @@ function tryHideRightNavText(): boolean {
   })
 
   if (hiddenCount > 0) {
-    logger.info('[HideRightNavText] 已隐藏或修复 %d 个右侧导航文字节点', hiddenCount)
+    logger.info('[HideRightNavText] Hid or repaired %d right-side nav text nodes', hiddenCount)
   }
   return true
 }
 
-// ==================== 注册所有注入点 ====================
+// ==================== Register all injection points ====================
 
 /**
- * 注册所有注入任务并启动全局 DOM 守护
- * 在 index.tsx 的 load() 中调用一次即可
+ * Register all injection tasks and start the global DOM guard
+ * Call once in load() of index.tsx
  */
 export function registerAllInjections() {
   injector.register(tryInjectSonaButton)
   if (!entryButtonVisibilityUnsubscribe) {
     entryButtonVisibilityUnsubscribe = store.onChange('hideSonaIcon', syncEntryButtonVisibility)
   }
-  // tryHijackAvailabilityHitbox 由 features.ts 的 unlockAvailability 开关按需注册
+  // tryHijackAvailabilityHitbox is registered on demand by the unlockAvailability toggle in features.ts
 
-  // 状态同步启动顺序（重要！）：
-  //   ① 先主动拉一次 ChatMe 快照做 restore：对齐 store 和客户端状态（只写不校验）
-  //   ② 再订阅 /lol-chat/v1/me 实时事件：处理后续所有变化
-  //   ③ 订阅后延迟 3s 做一次校验：兜住"restore 写入成功但客户端之后又把签名清掉"的时间窗口
+  // Status sync startup order (important!):
+  //   1. First actively fetch a ChatMe snapshot for restore: align store and client state (write only, no verification)
+  //   2. Then subscribe to /lol-chat/v1/me real-time events: handle all subsequent changes
+  //   3. After subscribing, wait 3s and verify once: covers the time window where "restore write succeeded but the client later clears the status"
   //
-  // 为什么把校验放到 subscribe 之后？
-  //   完整重启客户端时，客户端自己的 XMPP 初始化比 Sona 晚，它可能在 T2 时把 /lol-chat/v1/me
-  //   推成"干净的初始状态"（签名被清空）。这条推送理论上我们 WS 能抓，但客户端有时会走
-  //   "本地同步"而非事件路径，导致 listener 根本没触发。所以最稳的办法是：订阅后主动再核一次。
+  // Why put verification after subscribe?
+  //   On a full client restart, the client's own XMPP init is later than Sona's, and it may push /lol-chat/v1/me
+  //   to a "clean initial state" (status cleared) at T2. In theory our WS can catch this push, but the client sometimes takes
+  //   a "local sync" path instead of the event path, so the listener never fires. So the most reliable approach is: verify again after subscribing.
   restoreAvailabilityAndStatus().finally(() => {
-    // 无论 restore 成功或失败，都要挂监听——否则玩家之后改签名就没法捕获
+    // Whether restore succeeds or fails, attach the listener -- otherwise later status edits by the player can't be captured
     statusPersistencePausedForVerify = true
     subscribeChatMeSync()
-    // 挂监听后再做一次延迟校验（fire-and-forget，不阻塞 injector.start）
+    // Do a delayed verification after attaching listeners (fire-and-forget, doesn't block injector.start)
     verifyAfterSubscribe()
   })
 
   injector.start()
 }
 
-/** 供测试/清理用（实际不会调用，因为插件生命周期是进程级） */
+/** For testing/cleanup (not actually called, since the plugin lifecycle is process-wide) */
 export function unregisterAllInjections() {
   entryButtonVisibilityUnsubscribe?.()
   entryButtonVisibilityUnsubscribe = null

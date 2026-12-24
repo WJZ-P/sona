@@ -1,18 +1,18 @@
 /**
- * 插件公用日志工具
- * 支持 banner 打印、多日志级别、console 格式化占位符（%s, %d, %o 等）
+ * Shared plugin logger utility
+ * Supports banner printing, multiple log levels, and console format specifiers (%s, %d, %o, etc.)
  */
 
 type LogLevel = 'info' | 'warn' | 'error' | 'debug'
 
 interface LoggerOptions {
-  /** 插件名称 */
+  /** Plugin name */
   name: string
-  /** 插件版本 */
+  /** Plugin version */
   version: string
-  /** 名称区域背景色 */
+  /** Background color for the name area */
   primaryColor?: string
-  /** 版本区域背景色 */
+  /** Background color for the version area */
   accentColor?: string
 }
 
@@ -33,7 +33,7 @@ export function createLogger(options: LoggerOptions) {
 
   const prefix = `${name}`
 
-  /** 打印带样式的 banner */
+  /** Print a styled banner */
   function printBanner() {
     const nameStyle = [
       'color: #fff',
@@ -61,8 +61,8 @@ export function createLogger(options: LoggerOptions) {
   }
 
   /**
-   * 带级别标签的日志输出
-   * 支持 console 原生格式化占位符：%s, %d, %i, %f, %o, %O, %c
+   * Log output with a level badge
+   * Supports native console format specifiers: %s, %d, %i, %f, %o, %O, %c
    *
    * @example
    *   logger.info('loaded in %dms', 42)
@@ -92,7 +92,7 @@ export function createLogger(options: LoggerOptions) {
 
     const resetStyle = 'color: inherit; background: inherit;'
 
-    // %c 插件名 %c 级别 %c 正文（保留占位符让浏览器处理）
+    // %c plugin name %c level %c message (keep the specifiers for the browser to handle)
     ;(console[method] as (...a: unknown[]) => void)(
       `%c${prefix}%c${badge}%c ${message}`,
       nameBadgeStyle,

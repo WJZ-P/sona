@@ -81,11 +81,11 @@ export function App() {
     })
   }, [])
 
-  // 监听开发者模式变化
+  // Watch Developer Mode changes
   useEffect(() => {
     return store.onChange('developerMode', (v) => {
       setDevMode(v)
-      // 如果关闭开发者模式时正在调试页，切回主页
+      // If Developer Mode is turned off while on the debug page, switch back to home
       if (!v && activePageId === 'debug') {
         setActivePageId('home')
       }
@@ -101,7 +101,7 @@ export function App() {
     })
   }, [activePageId])
 
-  // 动态构建侧边栏项目
+  // Build sidebar items dynamically
   const sidebarItems = useMemo(() => {
     const makeItem = (item: Omit<SidebarItem, 'label'> & { labelKey: TranslationKey }): SidebarItem => ({
       id: item.id,

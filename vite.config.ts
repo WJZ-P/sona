@@ -12,9 +12,9 @@ const PLUGIN_NAME: string = pkg.config.pluginName
 const LOADER_PATH: string = pkg.config.loaderPath
 const PLUGINS_DIR = path.resolve(LOADER_PATH, 'plugins', PLUGIN_NAME)
 
-/** 构建时占位，closeBundle 中替换为打包后的 CSS 文本（见 src/lib/core-style.ts）。 */
+/** Build-time placeholder, replaced in closeBundle with the bundled CSS text (see src/lib/core-style.ts). */
 const CORE_CSS_PLACEHOLDER = '__SONA_CORE_CSS_PLACEHOLDER__'
-/** 热更新清单文件名，随版本提交到仓库，由 jsDelivr @main 分发。 */
+/** Hot update manifest filename, committed to the repo with each version and served via jsDelivr @main. */
 const CORE_MANIFEST_FILE = 'core-manifest.json'
 
 /**
@@ -113,7 +113,7 @@ function penguBuild(): Plugin {
         fs.unlinkSync(htmlPath)
       }
 
-      // ---- 1. 本体 core.js：修正资源路径并内嵌 CSS ----
+      // ---- 1. Core core.js: fix asset paths and inline CSS ----
       const corePath = path.join(outDir, 'core.js')
       const cssPath = path.join(outDir, 'index.css')
       let core = fs.readFileSync(corePath, 'utf-8')
@@ -121,21 +121,21 @@ function penguBuild(): Plugin {
       core = core.replaceAll("'/assets/", `'//plugins/${PLUGIN_NAME}/assets/`)
 
       let css = fs.existsSync(cssPath) ? fs.readFileSync(cssPath, 'utf-8') : ''
-      // 样式以 <style> 注入到客户端页面，相对路径会按页面地址解析，所以改成插件协议的绝对路径。
+      // Styles are injected into the client page as a <style> tag, so relative paths would resolve against the page URL; use absolute plugin-protocol paths instead.
       css = css.replaceAll('url(/assets/', `url(//plugins/${PLUGIN_NAME}/assets/`)
       const placeholderLiteral = JSON.stringify(CORE_CSS_PLACEHOLDER)
       const placeholderCount = core.split(placeholderLiteral).length - 1
       if (placeholderCount !== 1) {
-        throw new Error(`[pengu-build] CSS 占位符应出现 1 次，实际 ${placeholderCount} 次`)
+        throw new Error(`[pengu-build] CSS placeholder should appear once, but appeared ${placeholderCount} times`)
       }
       core = core.replace(placeholderLiteral, () => JSON.stringify(css))
       if (fs.existsSync(cssPath)) fs.unlinkSync(cssPath)
 
-      // 统一 LF：热更新会校验 core.js 的 SHA-256，换行不一致会导致校验失败。
+      // Normalize to LF: hot updates verify the SHA-256 of core.js, and mismatched line endings would fail the check.
       core = core.replace(/\r\n/g, '\n')
       fs.writeFileSync(corePath, core)
 
-      // ---- 2. 热更新清单 ----
+      // ---- 2. Hot update manifest ----
       const manifest: CoreManifest = {
         version: pkg.version,
         minShellApi: SHELL_API_VERSION,
@@ -144,7 +144,7 @@ function penguBuild(): Plugin {
       }
       fs.writeFileSync(path.join(outDir, CORE_MANIFEST_FILE), JSON.stringify(manifest, null, 2) + '\n')
 
-      // ---- 3. 壳 + 内置本体 → index.js（Pengu 加载的入口） ----
+      // ---- 3. Shell + bundled core → index.js (the entry Pengu loads) ----
       const { build: esbuild } = await import('esbuild')
       const shellResult = await esbuild({
         entryPoints: [path.resolve(__dirname, 'src/shell/index.ts')],
@@ -160,18 +160,18 @@ function penguBuild(): Plugin {
       })
       const shell = shellResult.outputFiles[0].text
 
-      // Pengu Loader 插件头注释（识别插件元信息用）
+      // Pengu Loader plugin header comment (used to identify plugin metadata)
       const banner = [
         '/**',
         ' * @name Sona',
         ` * @version ${pkg.version}`,
-        ' * @description 基于 Pengu Loader 的全服可用英雄联盟客户端增强插件',
+        ' * @description League of Legends client enhancement plugin for Pengu Loader, works on all servers',
         ' * @author WJZ_P',
         ' * @link https://github.com/WJZ-P/sona',
         ' */',
         '',
       ].join('\n')
-      // 内置本体包在函数里：使用热更新版本时，内置代码只解析、不执行。
+      // The bundled core is wrapped in a function: when a hot-updated version is used, the bundled code is only parsed, not executed.
       const bundledCore = [
         'function __sonaLoadBundledCore() {',
         core,
@@ -185,7 +185,7 @@ function penguBuild(): Plugin {
       const projectRoot = path.resolve(__dirname)
       if (path.resolve(PLUGINS_DIR) === projectRoot) {
         // Target is the project itself — just move dist contents to project root
-        // 旧版构建会在根目录留下 index.css，现在样式已内嵌进本体
+        // Older builds left an index.css in the project root; styles are now inlined into the core
         fs.rmSync(path.join(projectRoot, 'index.css'), { force: true })
         copyDirSync(outDir, projectRoot)
         console.log(`\n  ✅ Plugin "${PLUGIN_NAME}" built in-place (project root)\n`)
@@ -218,7 +218,7 @@ export default defineConfig(({ command }) => ({
   define: {
     __PLUGIN_VERSION__: JSON.stringify(pkg.version),
     'process.env.NODE_ENV': JSON.stringify('production'),
-    // dev 模式样式由 Vite 注入；构建时先放占位符，closeBundle 再替换成 CSS 文本。
+    // In dev mode styles are injected by Vite; for builds, place a placeholder and replace it with the CSS text in closeBundle.
     __SONA_CORE_CSS__: command === 'build' ? JSON.stringify(CORE_CSS_PLACEHOLDER) : 'null',
   },
   plugins: [
@@ -235,12 +235,12 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 3000,
     https: {},
-    origin: 'https://localhost:3000',// 必须加这个，否则引入图片资源等会失败
+    origin: 'https://localhost:3000',// Required, otherwise importing image assets etc. will fail
   },
   build: {
     outDir: 'dist',
-    // 本体打成 IIFE：壳可以用 new Function 同步执行（热更新代码存在 DataStore 里），
-    // 保证 init 阶段的早期钩子与以前一样同步注册。
+    // The core is built as an IIFE so the shell can execute it synchronously with new Function (hot-update code is stored in DataStore),
+    // ensuring early hooks during init are registered synchronously as before.
     lib: {
       entry: path.resolve(__dirname, 'src/index.tsx'),
       formats: ['iife'],

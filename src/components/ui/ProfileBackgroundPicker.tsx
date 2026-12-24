@@ -4,9 +4,9 @@ import { lcu } from '@/lib/lcu'
 import { logger } from '@/index'
 import '@/styles/ProfileBackgroundPicker.css'
 
-// ==================== 类型 ====================
+// ==================== Types ====================
 
-/** LCU champion inventory / game-data 中的皮肤数据 */
+/** Skin data from LCU champion inventory / game-data */
 interface LcuChampionSkin {
   id: number
   name: string
@@ -50,7 +50,7 @@ interface LcuChampionInventoryItem {
   skins?: LcuChampionSkin[]
 }
 
-/** 组件内部使用的皮肤项 */
+/** Skin item used internally by the component */
 interface SkinItem {
   id: number
   name: string
@@ -65,7 +65,7 @@ function pickSkinImagePath(skin: Pick<LcuChampionSkin, 'tilePath' | 'uncenteredS
 
 function getTierSkinName(parent: LcuChampionSkin, tier: LcuChampionSkinTier): string {
   if (tier.name) return tier.name
-  if (tier.stage != null) return `${parent.name} 阶段 ${tier.stage}`
+  if (tier.stage != null) return `${parent.name} Stage ${tier.stage}`
   return parent.name
 }
 
@@ -87,7 +87,7 @@ function appendChampionSkins(itemsById: Map<number, SkinItem>, champion: Pick<Lc
   const championId = Number(champion.id)
   if (!Number.isFinite(championId) || championId <= 0) return
 
-  const champName = champNameFallback || champion.name || `英雄 ${championId}`
+  const champName = champNameFallback || champion.name || `Champion ${championId}`
   for (const skin of champion.skins ?? []) {
     appendSkinItem(itemsById, skin, championId, champName)
 
@@ -100,7 +100,7 @@ function appendChampionSkins(itemsById: Map<number, SkinItem>, champion: Pick<Lc
   }
 }
 
-// ==================== 组件 ====================
+// ==================== Component ====================
 
 export interface ProfileBackgroundPickerProps {
   open: boolean
@@ -115,7 +115,7 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
   const [statusMsg, setStatusMsg] = useState('')
   const lastAutoScrolledIdRef = useRef<number | null>(null)
 
-  // 加载皮肤数据
+  // Load skin data
   useEffect(() => {
     if (!open) return
     setLoading(true)
@@ -129,7 +129,7 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
         const me = await lcu.getSummonerInfo()
         const summonerId = (me as { summonerId: number }).summonerId
 
-        // 获取当前背景
+        // Get the current background
         try {
           const res = await fetch('/lol-summoner/v1/current-summoner/summoner-profile')
           if (res.ok) {
@@ -138,16 +138,16 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
           }
         } catch { /* ignore */ }
 
-        // 英雄摘要
+        // Champion summary
         const champions = await lcu.getChampionSummary()
         const champMap = new Map<number, { name: string }>()
         for (const c of champions) {
           if (c.id > 0) champMap.set(c.id, { name: c.name })
         }
 
-        // 完整英雄库存比 skins-minimal 更全，包含部分特殊/分层皮肤。
+        // The full champion inventory is more complete than skins-minimal and includes some special/tiered skins.
         const championsRes = await fetch(`/lol-champions/v1/inventories/${summonerId}/champions`)
-        if (!championsRes.ok) throw new Error(`获取皮肤失败 ${championsRes.status}`)
+        if (!championsRes.ok) throw new Error(`Failed to load skins ${championsRes.status}`)
         const championInventory = await championsRes.json() as LcuChampionInventoryItem[]
 
         const itemsById = new Map<number, SkinItem>()
@@ -158,17 +158,17 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
         const items = Array.from(itemsById.values())
           .sort((a, b) => a.champName.localeCompare(b.champName, undefined) || a.id - b.id)
         setSkins(items)
-        logger.info('[ProfileBg] 加载了 %d 款皮肤', items.length)
+        logger.info('[ProfileBg] Loaded %d skins', items.length)
       } catch (err) {
-        logger.error('[ProfileBg] 加载皮肤失败:', err)
-        setStatusMsg('❌ 加载皮肤数据失败')
+        logger.error('[ProfileBg] Failed to load skins:', err)
+        setStatusMsg('❌ Failed to load skin data')
       } finally {
         setLoading(false)
       }
     })()
   }, [open])
 
-  // 搜索过滤
+  // Search filter
   const filtered = useMemo(() => {
     if (!search.trim()) return skins
     const q = search.toLowerCase()
@@ -178,12 +178,12 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
     )
   }, [skins, search])
 
-  // 分页懒加载
+  // Lazy-loaded pagination
   const PAGE_SIZE = 25
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const gridWrapRef = useRef<HTMLDivElement>(null)
 
-  // 搜索变化时重置分页
+  // Reset pagination when search changes
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
   }, [search])
@@ -224,9 +224,9 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
     }
   }, [hasMore, filtered.length])
 
-  // 点击皮肤 → 直接应用
+  // Click a skin → apply immediately
   const handleApply = async (skin: SkinItem) => {
-    setStatusMsg(`正在应用 ${skin.name}...`)
+    setStatusMsg(`Applying ${skin.name}...`)
     try {
       const res = await fetch('/lol-summoner/v1/current-summoner/summoner-profile', {
         method: 'POST',
@@ -235,14 +235,14 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
       })
       if (res.ok) {
         setAppliedId(skin.id)
-        setStatusMsg(`✅ 已应用 [${skin.name}]`)
-        logger.info('[ProfileBg] 背景已设置为 %s (id=%d)', skin.name, skin.id)
+        setStatusMsg(`✅ Applied [${skin.name}]`)
+        logger.info('[ProfileBg] Background set to %s (id=%d)', skin.name, skin.id)
       } else {
-        setStatusMsg(`❌ 设置失败 ${res.status}`)
+        setStatusMsg(`❌ Failed to set background ${res.status}`)
       }
     } catch (err) {
-      setStatusMsg('❌ 请求失败')
-      logger.error('[ProfileBg] 设置背景失败:', err)
+      setStatusMsg('❌ Request failed')
+      logger.error('[ProfileBg] Failed to set background:', err)
     }
     setTimeout(() => setStatusMsg(''), 3000)
   }
@@ -250,27 +250,27 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
   return (
     <Modal open={open} onClose={onClose} width={1110} height={620}>
       <div className="spbg-container">
-        {/* 标题 */}
+        {/* Header */}
         <div className="spbg-header">
-          <span className="spbg-title">自定义生涯背景</span>
+          <span className="spbg-title">Customize Profile Background</span>
           <div className="spbg-toolbar">
             <input
               className="spbg-search"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索英雄或皮肤..."
+              placeholder="Search champions or skins..."
             />
-            <span className="spbg-count">{filtered.length} 款皮肤</span>
+            <span className="spbg-count">{filtered.length} skins</span>
             {statusMsg && <span className="spbg-status">{statusMsg}</span>}
           </div>
         </div>
 
-        {/* 皮肤网格 */}
+        {/* Skin grid */}
         <div className="spbg-grid-wrap" ref={gridWrapRef} onScroll={handleScroll}>
-          {loading && <div className="spbg-empty">加载中...</div>}
+          {loading && <div className="spbg-empty">Loading...</div>}
           {!loading && filtered.length === 0 && (
-            <div className="spbg-empty">没有找到相关皮肤</div>
+            <div className="spbg-empty">No matching skins found</div>
           )}
           <div className="spbg-grid">
             {visibleSkins.map((skin) => {
@@ -289,8 +289,8 @@ export function ProfileBackgroundPicker({ open, onClose }: ProfileBackgroundPick
                       alt={skin.name}
                       loading="lazy"
                     />
-                    <div className="spbg-card-hover">点击应用</div>
-                    {isApplied && <div className="spbg-card-badge">使用中</div>}
+                    <div className="spbg-card-hover">Click to apply</div>
+                    {isApplied && <div className="spbg-card-badge">In use</div>}
                   </div>
                   <p className="spbg-card-name">{skin.name}</p>
                 </div>

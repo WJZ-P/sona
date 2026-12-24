@@ -1,6 +1,6 @@
 /**
- * 英雄选择匿名模式使用固定 16 字节掩码对 UUID 做异或。
- * 异或运算可逆，因此同一过程可以将 obfuscatedPuuid 还原为真实 PUUID。
+ * Champion select anonymous mode XORs the UUID with a fixed 16-byte mask.
+ * XOR is reversible, so the same operation turns obfuscatedPuuid back into the real PUUID.
  */
 const CHAMP_SELECT_PUUID_MASK = [
   129, 112, 118, 169, 244, 81, 80, 155,
@@ -10,8 +10,8 @@ const CHAMP_SELECT_PUUID_MASK = [
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
- * 将英雄选择会话里的 obfuscatedPuuid 还原成可用于 LCU / SGP 查询的 PUUID。
- * 输入格式异常时返回空字符串，避免把无效标识送入查询接口。
+ * Restores obfuscatedPuuid from a champion select session into a PUUID usable for LCU / SGP queries.
+ * Returns an empty string on malformed input so invalid IDs never reach query endpoints.
  */
 export function deobfuscateChampSelectPuuid(obfuscatedPuuid: string): string {
   const normalized = obfuscatedPuuid.trim().toLowerCase()

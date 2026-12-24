@@ -7,18 +7,18 @@ import { translate, useI18n } from '@/i18n'
 import type { SgpGameSummaryLol, SgpParticipantLol } from '@/types/sgp'
 import '@/styles/MatchHistoryModal.css'
 
-// ==================== 数据解析 ====================
+// ==================== Data parsing ====================
 
 function formatK(value: number): string {
   return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value)
 }
 
-/** 将 UTC 时间戳格式化为本地友好格式：今天/昨天/前天 HH:MM，更远则显示日期 */
+/** Format a UTC timestamp into a friendly local format: Today/Yesterday/Day before yesterday HH:MM, otherwise the date */
 function formatDate(timestamp: number): string {
   const date = new Date(timestamp)
   const now = new Date()
 
-  // 取本地日期的零点，用于比较天数差
+  // Local midnight for comparing day differences
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const target = new Date(date.getFullYear(), date.getMonth(), date.getDate())
   const diffDays = Math.round((today.getTime() - target.getTime()) / (1000 * 60 * 60 * 24))
@@ -53,22 +53,22 @@ interface MatchRowData {
   gameCreation: number
 }
 
-/** 从 SGP 对局数据中解析指定玩家的战绩行 */
+/** Parse a match row for the given player from SGP match data */
 function parseSgpMatch(game: SgpGameSummaryLol, puuid: string): MatchRowData | null {
   const json = game.json
   const participant = json.participants.find((p: SgpParticipantLol) => p.puuid === puuid)
   if (!participant) return null
 
-  // mapId=12 的地图有多个皮肤变体，通过 gameModeMutators 区分
+  // The mapId=12 map has multiple skin variants, distinguished via gameModeMutators
   let mapName = getMapName(json.mapId)
   if (json.mapId === 12) {
     const mutator = json.gameModeMutators?.[0]
-    if (mutator === 'mapskin_ha_bilgewater') mapName = '屠夫之桥'
-    else if (mutator === 'mapskin_map12_bloom') mapName = '莲华栈桥'
-    else mapName = '嚎哭深渊'
+    if (mutator === 'mapskin_ha_bilgewater') mapName = 'Butcher\'s Bridge'
+    else if (mutator === 'mapskin_map12_bloom') mapName = 'Lotus Bridge'
+    else mapName = 'Howling Abyss'
   }
 
-  // SGP 的符文结构：perks.styles[0] = 主系, styles[1] = 副系
+  // SGP rune structure: perks.styles[0] = primary tree, styles[1] = secondary tree
   const primaryStyle = participant.perks?.styles?.[0]
   const subStyle = participant.perks?.styles?.[1]
   const perk0 = primaryStyle?.selections?.[0]?.perk ?? 0
@@ -97,7 +97,7 @@ function parseSgpMatch(game: SgpGameSummaryLol, puuid: string): MatchRowData | n
   }
 }
 
-// ==================== 组件 ====================
+// ==================== Component ====================
 
 function MatchRow({ match, onOpenDetail }: { match: MatchRowData; onOpenDetail: (gameId: number) => void }) {
   const statusClass = match.win ? 'smh-win' : 'smh-loss'
@@ -199,15 +199,15 @@ export interface MatchHistoryModalProps {
   onClose: () => void
   puuid: string
   playerName: string
-  /** 可选：默认过滤的队列 ID，不传则查全部模式 */
+  /** Optional: default queue ID to filter by; when omitted, query all modes */
   queueId?: number
 }
 
 /**
- * 战绩弹窗
+ * Match history modal
  *
- * 使用 SGP 接口查询战绩，支持通过 tag 参数按队列模式服务端过滤。
- * 下拉切换模式时会重新请求 SGP，而非前端过滤。
+ * Queries match history via the SGP API, supporting server-side filtering by queue mode through the tag parameter.
+ * Switching modes in the dropdown re-requests SGP rather than filtering client-side.
  */
 export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: defaultQueueId }: MatchHistoryModalProps) {
   const { t } = useI18n()
@@ -228,8 +228,8 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
   const INITIAL_FETCH = 20
   const MORE_FETCH = 20
 
-  // 调用方可能只有从匿名会话还原出的 PUUID，传入的名字会是空串或单独的 "#"。
-  // 弹窗自身再做一层兜底，保证所有入口都能用真实 PUUID 回填 Riot ID。
+  // Callers may only have a PUUID restored from an anonymous session, passing an empty string or just "#" as the name.
+  // The modal adds its own fallback so every entry point can backfill the Riot ID from the real PUUID.
   useEffect(() => {
     const providedName = playerName.trim()
     const hasUsableProvidedName = Boolean(providedName.replace(/#/g, '').trim())
@@ -247,7 +247,7 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
         if (riotId) setResolvedPlayerName(riotId)
       })
       .catch(() => {
-        // 战绩查询本身不依赖名字；回填失败时保留“未知”，不影响主流程。
+        // Match history lookup does not depend on the name; keep "Unknown" if backfill fails, without affecting the main flow.
       })
 
     return () => {
@@ -255,14 +255,14 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
     }
   }, [open, playerName, puuid, t])
 
-  // 可玩队列缓存
+  // Playable queues cache
   const [queueOptions, setQueueOptions] = useState<{ id: number; name: string }[]>([])
   useEffect(() => {
     const all = getPlayableQueues()
     setQueueOptions(all)
   }, [])
 
-  // 点击外部关闭下拉框
+  // Close the dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (filterRef.current && !filterRef.current.contains(e.target as Node)) setFilterOpen(false)
@@ -271,7 +271,7 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
-  // 首次拉取战绩（SGP 服务端过滤）
+  // Initial match history fetch (SGP server-side filtering)
   const loadMatches = useCallback(async (queueId: number) => {
     setLoading(true)
     setError('')
@@ -292,7 +292,7 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
         .filter((m): m is MatchRowData => m !== null)
       setMatches(parsed)
       nextStartIndex.current = INITIAL_FETCH
-      // 返回数量少于请求数量，说明没有更多了
+      // Fewer results than requested means there are no more
       if (games.length < INITIAL_FETCH) setHasMore(false)
     } catch {
       setError(t('matchHistory.error', { error: '' }).trim())
@@ -301,7 +301,7 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
     }
   }, [puuid, t])
 
-  // 加载更多
+  // Load more
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return
     setLoadingMore(true)
@@ -321,20 +321,20 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
       nextStartIndex.current += games.length
       if (games.length < MORE_FETCH) setHasMore(false)
     } catch {
-      // 加载更多失败静默，不影响已展示数据
+      // Fail silently on load more; already displayed data is unaffected
     } finally {
       setLoadingMore(false)
     }
   }, [puuid, filterQueueId, loadingMore, hasMore])
 
-  // 用 ref 稳定回调，避免 loadMore 变化导致 scroll listener 反复重绑
+  // Stabilize the callback with a ref so changes to loadMore do not repeatedly rebind the scroll listener
   const loadMoreRef = useRef(loadMore)
   loadMoreRef.current = loadMore
 
-  // 滚动到底部触发加载更多
+  // Trigger load more when scrolled to the bottom
   useEffect(() => {
     if (!open) return
-    // 等 Modal DOM 渲染后再绑定
+    // Wait for the Modal DOM to render before binding
     const raf = requestAnimationFrame(() => {
       const el = listRef.current
       if (!el) return
@@ -345,7 +345,7 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
         }
       }
       el.addEventListener('scroll', handleScroll, { passive: true })
-      // 清理函数存在 closure 里
+      // Store the cleanup function in the closure
       cleanupScroll.current = () => el.removeEventListener('scroll', handleScroll)
     })
 
@@ -356,7 +356,7 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
     }
   }, [open])
 
-  // 初始加载 / 当 puuid 或 defaultQueueId 变化时重新加载
+  // Initial load / reload when puuid or defaultQueueId changes
   useEffect(() => {
     if (!open || !puuid) return
     const key = `${puuid}-${defaultQueueId ?? 0}`
@@ -366,7 +366,7 @@ export function MatchHistoryModal({ open, onClose, puuid, playerName, queueId: d
     loadMatches(defaultQueueId ?? 0)
   }, [open, puuid, defaultQueueId, loadMatches])
 
-  // 下拉切换模式 → 重新请求 SGP
+  // Dropdown mode switch → re-request SGP
   const handleFilterChange = (queueId: number) => {
     setFilterQueueId(queueId)
     setFilterOpen(false)

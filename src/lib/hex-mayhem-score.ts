@@ -1,28 +1,28 @@
 /**
- * 海斗分 —— 海克斯大乱斗（gameMode = KIWI）专属的玩家实力分。
+ * Hextech ARAM rating -- an exclusive player skill score for Hextech ARAM (gameMode = KIWI).
  *
- * 分数范围 1000 - 4000，2500 为平均水平。
+ * Score range 1000 - 4000, with 2500 as the average.
  *
- * 设计思路：
- * 海克斯强化会让伤害、治疗等绝对数值严重膨胀且每局差异极大，所以这里**不使用任何绝对阈值**，
- * 每一项指标都只和同一局里的其他人比较：
+ * Design:
+ * Hextech augments inflate absolute numbers like damage and healing heavily and vary wildly from game to game, so this **uses no absolute thresholds at all**;
+ * every metric is compared only against the other players in the same game:
  *
- * 1. 单局内先为全部 10 名玩家算出「综合表现」（0-1），各项都是「本人 / 本队人均」的比值；
- * 2. 再把目标玩家的综合表现在 10 人中做标准化（z 分），因此每一局所有人的 z 分均值恒为 0，
- *    分数天然以 2500 为中心，不会因为版本、强化强度变化而整体漂移；
- * 3. 叠加一个对称的胜负修正（赢 +、输 -，全体均值仍为 0）；
- * 4. 多局按时间衰减加权平均，再按样本量向 2500 收缩（场次少的人不会被几局超神/爆炸带飞），
- *    最后用 tanh 平滑映射到 1000 - 4000。
+ * 1. Within a single game, first compute a "composite performance" (0-1) for all 10 players; each metric is the ratio "self / team average";
+ * 2. Then standardize the target player's composite performance among the 10 players (z-score), so in every game all players' z-scores average 0,
+ *    and scores naturally center on 2500 without drifting as patches or augment strength change;
+ * 3. Add a symmetric win/loss adjustment (win +, loss -, with the overall mean still 0);
+ * 4. Average multiple games with time-decay weighting, then shrink toward 2500 based on sample size (few games won't let a couple of godlike/disastrous games carry you),
+ *    and finally smooth-map with tanh onto 1000 - 4000.
  *
- * 单局综合表现的构成（权重见 COMPOSITE_WEIGHTS）：
- * - 贡献：输出 / 承伤 / 辅助三条通道中，以最强的一条为主（不需要知道英雄定位，
- *   坦克不会因为伤害低被判差，奶妈不会因为承伤低被判差）；
- * - 参团：击杀 + 助攻相对本队人均；
- * - 生存：死亡数相对本队人均（越少越好）；
- * - KDA：相对全场 10 人均值，补上跨队伍的对比；
- * - 推进：对防御塔伤害相对本队人均。
+ * Composition of single-game composite performance (weights in COMPOSITE_WEIGHTS):
+ * - Contribution: among the damage / tanking / utility channels, the strongest one dominates (no need to know champion roles:
+ *   tanks aren't judged poorly for low damage, and healers aren't judged poorly for low damage taken);
+ * - Participation: kills + assists relative to the team average;
+ * - Survival: deaths relative to the team average (fewer is better);
+ * - KDA: relative to the average of all 10 players, adding cross-team comparison;
+ * - Push: damage to turrets relative to the team average.
  *
- * 注意：各权重与映射斜率是按指标含义推定的，尚未用大样本真实对局做过统计校准。
+ * Note: the weights and mapping slope are inferred from the meaning of each metric and have not yet been statistically calibrated against a large sample of real games.
  */
 
 import type { SgpGameSummaryLol, SgpParticipantLol } from '@/types/sgp'
@@ -33,23 +33,23 @@ export const HEX_MAYHEM_MIN_SCORE = 1000
 export const HEX_MAYHEM_MAX_SCORE = 4000
 export const HEX_MAYHEM_AVERAGE_SCORE = 2500
 
-/** 各分项 0-100，50 = 与本队（或全场）人均持平。 */
+/** Each sub-score is 0-100, where 50 = on par with the team (or lobby) average. */
 export interface HexMayhemBreakdown {
-  /** 输出：对英雄伤害 */
+  /** Damage: damage to champions */
   damage: number
-  /** 承伤：承受 + 自我减免伤害，按死亡次数折算 */
+  /** Tanking: damage taken + self-mitigated damage, scaled by death count */
   tank: number
-  /** 辅助：对队友的治疗 / 护盾 + 控制时长 */
+  /** Utility: healing/shielding to teammates + crowd control duration */
   utility: number
-  /** 贡献：以上三条通道的自适应合成 */
+  /** Contribution: adaptive combination of the three channels above */
   contribution: number
-  /** 参团 */
+  /** Participation */
   participation: number
-  /** 生存 */
+  /** Survival */
   survival: number
-  /** KDA（相对全场） */
+  /** KDA (relative to the whole game) */
   kda: number
-  /** 推进 */
+  /** Push */
   push: number
 }
 
@@ -57,20 +57,20 @@ export interface HexMayhemGameScore {
   gameId: number
   championId: number
   win: boolean
-  /** 单局海斗分（1000 - 4000），仅反映这一局，未做样本收缩。 */
+  /** Single-game Hextech ARAM rating (1000 - 4000), reflecting only this game with no sample shrinkage. */
   score: number
-  /** 综合表现在本局 10 人中的 z 分，已含胜负修正。 */
+  /** Z-score of composite performance among the 10 players in this game, including the win/loss adjustment. */
   performance: number
   breakdown: HexMayhemBreakdown
 }
 
 export interface HexMayhemScore {
   puuid: string
-  /** 海斗分，整数，1000 - 4000。 */
+  /** Hextech ARAM rating, integer, 1000 - 4000. */
   score: number
-  /** 未按样本量收缩的原始分。 */
+  /** Raw score before sample-size shrinkage. */
   rawScore: number
-  /** 样本置信度 0-1，场次越多越接近 1。 */
+  /** Sample confidence 0-1; approaches 1 as the number of games grows. */
   confidence: number
   validGames: number
   winRate: number
@@ -79,11 +79,11 @@ export interface HexMayhemScore {
 }
 
 export interface HexMayhemScoreOptions {
-  /** 时间衰减半衰期（按局数），传入的对局需按新到旧排列。 */
+  /** Time-decay half-life (in games); games must be ordered newest to oldest. */
   recencyHalfLife: number
-  /** 样本收缩强度：相当于先验里有这么多局「平均表现」的对局。 */
+  /** Sample shrinkage strength: equivalent to having this many "average performance" games in the prior. */
   priorGames: number
-  /** 短于该时长（秒）的对局视为无效（重开 / 秒投）。 */
+  /** Games shorter than this duration (seconds) are treated as invalid (remakes / early FF). */
   minGameDurationSeconds: number
 }
 
@@ -101,20 +101,20 @@ const COMPOSITE_WEIGHTS = {
   push: 0.06,
 } as const
 
-/** 贡献通道按强弱排序后的权重：最强的一条为主。 */
+/** Weights for contribution channels sorted strongest first: the strongest one dominates. */
 const CONTRIBUTION_CHANNEL_WEIGHTS = [0.6, 0.28, 0.12] as const
-/** 辅助通道内部：治疗护盾 / 控制。 */
+/** Within the utility channel: healing/shield / crowd control. */
 const UTILITY_HEAL_SHIELD_WEIGHT = 0.7
-/** 治疗护盾量达到「本队人均输出」的该比例时，视为与一名平均输出位贡献相当。 */
+/** When heal+shield reaches this ratio of "team average damage", it counts as equal to an average damage dealer's contribution. */
 const HEAL_SHIELD_PARITY_RATIO = 0.4
-/** 比值 → 0-1 的对数 logistic 曲线陡峭度：比值 2 → 0.75，比值 0.5 → 0.25。 */
+/** Steepness of the log-logistic curve mapping ratio -> 0-1: ratio 2 -> 0.75, ratio 0.5 -> 0.25. */
 const RATIO_CURVE_EXPONENT = 1.6
-/** 单局 10 人综合表现标准差下限，避免全员表现接近时把微小差距放大。 */
+/** Lower bound on the standard deviation of composite performance across the 10 players in a game, to avoid amplifying tiny gaps when everyone performs similarly. */
 const MIN_GAME_SPREAD = 0.04
 const MAX_GAME_Z = 2.5
-/** 胜负修正（z 分单位），赢加输减。 */
+/** Win/loss adjustment (in z-score units), added on wins and subtracted on losses. */
 const WIN_BONUS = 0.3
-/** z 分 → 分数的 tanh 尺度：收缩后的平均 z 为 ±1 时对应约 3640 / 1360 分。 */
+/** Tanh scale for z-score -> score: a shrunk average z of ±1 corresponds to about 3640 / 1360 points. */
 const SCORE_Z_SCALE = 1
 const MIN_PARTICIPANTS = 6
 
@@ -127,10 +127,10 @@ export function isHexMayhemGame(game: SgpGameSummaryLol): boolean {
 }
 
 /**
- * 计算玩家的海斗分。
+ * Compute a player's Hextech ARAM rating.
  *
- * @param games 战绩列表（新到旧）；非海克斯大乱斗的对局会被自动忽略
- * @returns 没有任何有效海斗对局时返回 null
+ * @param games Match history list (newest to oldest); non-Hextech ARAM games are ignored automatically
+ * @returns null when there are no valid Hextech ARAM games
  */
 export function calculateHexMayhemScore(
   games: SgpGameSummaryLol[],
@@ -175,7 +175,7 @@ export function calculateHexMayhemGameScore(
 
   const duration = participant.timePlayed || game.json.gameDuration || 0
   if (duration < resolvedOptions.minGameDurationSeconds) return null
-  // 早投、有挂机队友的对局数据失真，与通用战力分保持同一套跳过规则。
+  // Early FF games and games with AFK teammates have distorted data; use the same skip rules as the general rating score.
   if (shouldSkipSonaStrengthGame(game, puuid)) return null
 
   const gameContext = buildGameContext(participants)
@@ -211,7 +211,7 @@ export function formatHexMayhemScore(score: HexMayhemScore | null | undefined): 
   return score ? String(score.score) : '--'
 }
 
-// ==================== 单局计算 ====================
+// ==================== Per-game calculation ====================
 
 interface TeamContext {
   meanDamage: number
@@ -243,7 +243,7 @@ function buildGameContext(participants: SgpParticipantLol[]): GameContext {
   }
 }
 
-/** 各分项 0-1，0.5 = 与参照组人均持平。 */
+/** Each sub-score is 0-1, where 0.5 = on par with the reference group's average. */
 function calculateBreakdown(
   participant: SgpParticipantLol,
   team: TeamContext,
@@ -271,7 +271,7 @@ function calculateBreakdown(
     utility,
     contribution,
     participation: ratioScore(getTakedowns(participant), team.meanTakedowns),
-    // 分子分母各 +1 做平滑，避免 0 死亡时比值发散、低死亡数对局里差 1 次死亡就天差地别。
+    // Add +1 to numerator and denominator for smoothing, so the ratio doesn't diverge at 0 deaths and 1 extra death doesn't make a huge difference in low-death games.
     survival: ratioScore(team.meanDeaths + 1, safeNumber(participant.deaths) + 1),
     kda: ratioScore(getKda(participant), game.meanKda),
     push: ratioScore(safeNumber(participant.damageDealtToTurrets), team.meanTurretDamage),
@@ -289,8 +289,8 @@ function calculateComposite(breakdown: HexMayhemBreakdown): number {
 }
 
 /**
- * 承伤价值：承受 + 自我减免的伤害，再按死亡次数的平方根折算。
- * 不折算的话，频繁送死的人会因为「吃了很多伤害」被误判成优秀前排。
+ * Tanking value: damage taken + self-mitigated damage, scaled by the square root of deaths.
+ * Without scaling, players who die constantly would be misjudged as great frontliners for "taking a lot of damage".
  */
 function getTankValue(participant: SgpParticipantLol): number {
   const absorbed = safeNumber(participant.totalDamageTaken) + safeNumber(participant.damageSelfMitigated)
@@ -306,8 +306,8 @@ function getKda(participant: SgpParticipantLol): number {
 }
 
 /**
- * 把「本人 / 参照值」的比值映射到 0-1：比值 1 → 0.5，对数对称（2 倍与 1/2 倍离中心等距），
- * 两端平滑饱和，单项再离谱也不会无限拉分。参照值为 0（全队该项都是 0）时视为无信息，返回 0.5。
+ * Map the "self / reference" ratio onto 0-1: ratio 1 -> 0.5, log-symmetric (2x and 1/2x are equidistant from center),
+ * smoothly saturating at both ends so an extreme single metric can't pull the score infinitely. When the reference is 0 (the whole team is 0 on that metric), treat it as no information and return 0.5.
  */
 function ratioScore(value: number, reference: number): number {
   if (!(reference > 0)) return 0.5
@@ -317,7 +317,7 @@ function ratioScore(value: number, reference: number): number {
   return powered / (1 + powered)
 }
 
-// ==================== 汇总与映射 ====================
+// ==================== Aggregation and mapping ====================
 
 function performanceToScore(performance: number): number {
   const halfRange = (HEX_MAYHEM_MAX_SCORE - HEX_MAYHEM_MIN_SCORE) / 2

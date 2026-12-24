@@ -1,60 +1,60 @@
 /**
- * 玩家对战模式可见性管理
+ * PvP game mode visibility management
  *
- * 在主页"玩家对战"分页（.parties-game-navs-list selectedindex=0）下，
- * 在导航栏末尾追加一组勾选小卡片，每个卡片对应一个 .game-type-card：
- *   - 勾选 → 显示该模式
- *   - 取消勾选 → 隐藏该模式
+ * Under the home page's "PvP" tab (.parties-game-navs-list selectedindex=0),
+ * appends a row of toggle chips at the end of the nav bar, one per .game-type-card:
+ *   - checked -> show this mode
+ *   - unchecked -> hide this mode
  *
- * 持久化：store.hiddenGameModes（key = data-game-mode 值）
+ * Persistence: store.hiddenGameModes (key = data-game-mode value)
  *
- * 注意：仅在玩家对战 tab（selectedindex=0）显示这些勾选项；切到人机/训练/创建/加入时
- *      勾选条会自动隐藏。
+ * Note: these toggles are only shown on the PvP tab (selectedindex=0); when switching to Co-op vs. AI / Practice / Create / Join,
+ *      the toggle bar hides automatically.
  */
 
 import { logger } from '@/index'
 import { injector } from '@/lib/InjectorManager'
 import { store } from '@/lib/store'
 
-// ==================== 常量 ====================
+// ==================== Constants ====================
 
-/** 勾选条容器 id（追加到 .parties-game-navs 末尾） */
+/** Toggle bar container id (appended to the end of .parties-game-navs) */
 const FILTER_BAR_ID = 'sona-game-mode-filter-bar'
 
-/** 卡片元素的标记属性，避免重复处理 */
+/** Marker attribute on card elements to avoid processing them twice */
 const CARD_PROCESSED_ATTR = 'data-sona-mode-filter'
 
-/** card 被我们隐藏时打的标记 */
+/** Marker set on cards that we've hidden */
 const CARD_HIDDEN_ATTR = 'data-sona-mode-hidden'
 
-/** card 动画状态 */
+/** Card animation state */
 const CARD_ANIMATION_STATE_ATTR = 'data-sona-mode-animation'
 
-/** card 动画方向 */
+/** Card animation direction */
 const CARD_ANIMATION_DIRECTION_ATTR = 'data-sona-mode-direction'
 
-/** 卡片隐藏动画时长，需与 CSS transition 保持一致 */
+/** Card hide animation duration; must match the CSS transition */
 const CARD_HIDE_ANIMATION_MS = 240
 
-/** 布局重排补间动画时长 */
+/** Layout reflow tween animation duration */
 const CARD_LAYOUT_ANIMATION_MS = 260
 
 const CARD_GHOST_CLASS = 'sona-game-mode-card-ghost'
 
-// ==================== 工具：从 .game-type-card 提取信息 ====================
+// ==================== Helpers: extract info from .game-type-card ====================
 
 interface GameModeInfo {
-  /** data-game-mode 值，如 "CLASSIC" / "ARAM" / "CHERRY" / "TFT" / "KIWI" */
+  /** data-game-mode value, e.g. "CLASSIC" / "ARAM" / "CHERRY" / "TFT" / "KIWI" */
   mode: string
-  /** 显示名（中文） */
+  /** Display name (localized by the client) */
   name: string
-  /** 激活态图标 URL（用于勾选时） */
+  /** Active icon URL (used when checked) */
   activeIcon: string
-  /** 灰色态图标 URL（用于未勾选时） */
+  /** Grayed-out icon URL (used when unchecked) */
   disabledIcon: string
 }
 
-/** 从 background-image: url('...') 中提取 url 部分 */
+/** Extract the url part from background-image: url('...') */
 function extractBgUrl(el: HTMLElement | null): string {
   if (!el) return ''
   const bg = el.style.backgroundImage || ''
@@ -73,7 +73,7 @@ function extractCardInfo(card: HTMLElement): GameModeInfo | null {
   const disabledEl = card.querySelector('.icon-bg-disabled') as HTMLElement | null
   const defaultEl = card.querySelector('.icon-bg-default') as HTMLElement | null
 
-  // disabled 在某些模式上可能为空，回退到 default
+  // disabled may be empty for some modes; fall back to default
   return {
     mode,
     name,
@@ -82,33 +82,33 @@ function extractCardInfo(card: HTMLElement): GameModeInfo | null {
   }
 }
 
-// ==================== 主入口：注入勾选条 + 隐藏卡片 ====================
+// ==================== Main entry: inject toggle bar + hide cards ====================
 
-/** 注入任务 */
+/** Injection task */
 function tryInjectGameModeFilter(): boolean {
-  // 1) 必须在主页 game-select 区域
+  // 1) Must be in the home page's game-select area
   const navBar = document.querySelector('.parties-game-navs-list') as HTMLElement | null
   const navsHost = document.querySelector('.parties-game-navs') as HTMLElement | null
   const cardsHost = document.querySelector('.parties-game-type-select-wrapper') as HTMLElement | null
 
   if (!navBar || !navsHost || !cardsHost) {
-    // 主页没渲染好（可能在其他 page），把可能存在的勾选条移除
+    // Home page hasn't rendered yet (maybe on another page); remove any toggle bar that might exist
     removeFilterBar()
     return true
   }
 
-  // 2) 仅在"玩家对战"（selectedindex=0）下激活
+  // 2) Only active on the "PvP" tab (selectedindex=0)
   const selected = navBar.getAttribute('selectedindex') ?? '0'
   if (selected !== '0') {
     removeFilterBar()
-    // 当前不在玩家对战 tab，把所有被我们隐藏的卡片恢复显示
-    // （避免切回去后还是被隐藏 —— 但实际上 .game-type-card 在其他 tab 下整体不渲染，所以这里基本无副作用）
+    // Not on the PvP tab; restore all cards we've hidden
+    // (so they aren't still hidden after switching back -- though .game-type-card isn't rendered at all on other tabs, so this is mostly a no-op)
     return true
   }
 
-  // 3) 收集所有 .game-type-card
+  // 3) Collect all .game-type-card elements
   const cards = Array.from(cardsHost.querySelectorAll<HTMLElement>('.game-type-card'))
-  if (cards.length === 0) return false  // 卡片还没渲染好，下一帧再来
+  if (cards.length === 0) return false  // cards haven't rendered yet; retry next frame
 
   const infos: GameModeInfo[] = []
   for (const card of cards) {
@@ -117,16 +117,16 @@ function tryInjectGameModeFilter(): boolean {
   }
   if (infos.length === 0) return false
 
-  // 4) 应用隐藏状态
+  // 4) Apply hidden state
   applyVisibility(cards)
 
-  // 5) 注入或更新勾选条
+  // 5) Inject or update the toggle bar
   ensureFilterBar(navsHost, infos)
 
   return true
 }
 
-/** 根据 store.hiddenGameModes 应用 .game-type-card 的可见性 */
+/** Apply .game-type-card visibility based on store.hiddenGameModes */
 function applyVisibility(cards: HTMLElement[]) {
   const hidden = store.get('hiddenGameModes')
   const middleIndex = (cards.length - 1) / 2
@@ -273,15 +273,15 @@ function hideCard(card: HTMLElement) {
   animateLayoutShift(beforeRects, card)
 }
 
-/** 创建（或更新）勾选条 */
+/** Create (or update) the toggle bar */
 function ensureFilterBar(navsHost: HTMLElement, infos: GameModeInfo[]) {
   let bar = document.getElementById(FILTER_BAR_ID) as HTMLDivElement | null
 
-  // 比对当前 bar 内的 mode 列表，如果一致就只刷新勾选状态，不重建
+  // Compare the mode list currently in the bar; if unchanged, only refresh checked state without rebuilding
   const currentSig = bar?.getAttribute('data-sona-mode-sig') ?? ''
   const nextSig = infos.map((i) => i.mode).join(',')
 
-  // 插入位置：放在 .custom-game-tournament-code-container 的前面（即在 navs-list 之后）
+  // Insert position: before .custom-game-tournament-code-container (i.e. after navs-list)
   const tournamentContainer = navsHost.querySelector('.custom-game-tournament-code-container')
 
   if (!bar) {
@@ -295,7 +295,7 @@ function ensureFilterBar(navsHost: HTMLElement, infos: GameModeInfo[]) {
       navsHost.appendChild(bar)
     }
   } else {
-    // 已存在但位置不对（不在 tournamentContainer 前面）→ 重新挪位
+    // Already exists but in the wrong place (not before tournamentContainer) -> move it back
     if (tournamentContainer && bar.nextElementSibling !== tournamentContainer) {
       navsHost.insertBefore(bar, tournamentContainer)
     } else if (!bar.isConnected) {
@@ -310,20 +310,20 @@ function ensureFilterBar(navsHost: HTMLElement, infos: GameModeInfo[]) {
       bar.appendChild(buildChip(info))
     }
   } else {
-    // sig 一致，只更新已有 chip 的视觉状态
+    // Signature matches; only update the existing chips' visual state
     refreshChipsState(bar)
   }
 }
 
-/** 构建单个勾选小卡片 */
+/** Build a single toggle chip */
 function buildChip(info: GameModeInfo): HTMLDivElement {
   const hidden = store.get('hiddenGameModes')[info.mode] === true
-  const checked = !hidden  // 勾选 = 显示
+  const checked = !hidden  // checked = shown
 
   const chip = document.createElement('div')
   chip.className = 'sona-mode-chip' + (checked ? ' sona-mode-chip--on' : ' sona-mode-chip--off')
   chip.setAttribute('data-mode', info.mode)
-  chip.title = checked ? `点击隐藏：${info.name}` : `点击显示：${info.name}`
+  chip.title = checked ? `Click to hide: ${info.name}` : `Click to show: ${info.name}`
 
   const icon = document.createElement('div')
   icon.className = 'sona-mode-chip__icon'
@@ -336,7 +336,7 @@ function buildChip(info: GameModeInfo): HTMLDivElement {
   chip.appendChild(icon)
   chip.appendChild(name)
 
-  // 防止点击事件冒泡到客户端导航栏
+  // Prevent click events from bubbling up to the client's nav bar
   chip.addEventListener('mousedown', (e) => e.stopPropagation())
   chip.addEventListener('click', (e) => {
     e.stopPropagation()
@@ -344,29 +344,29 @@ function buildChip(info: GameModeInfo): HTMLDivElement {
     toggleMode(info.mode)
   })
 
-  // 缓存 icon 双态 url，刷新状态时直接读取，不再 querySelector
+  // Cache both icon URLs so refreshing state can read them directly without querySelector
   chip.dataset.activeIcon = info.activeIcon
   chip.dataset.disabledIcon = info.disabledIcon
 
   return chip
 }
 
-/** 切换某个模式的隐藏状态 */
+/** Toggle the hidden state of a mode */
 function toggleMode(mode: string) {
   const map = { ...store.get('hiddenGameModes') }
   if (map[mode]) {
     delete map[mode]
-    logger.info('[GameModeFilter] 显示模式: %s', mode)
+    logger.info('[GameModeFilter] Show mode: %s', mode)
   } else {
     map[mode] = true
-    logger.info('[GameModeFilter] 隐藏模式: %s', mode)
+    logger.info('[GameModeFilter] Hide mode: %s', mode)
   }
   store.set('hiddenGameModes', map)
-  // 立即触发一次刷新（注入器也会跟进，但即时反馈更好）
+  // Trigger a refresh immediately (the injector will also follow up, but instant feedback is nicer)
   tryInjectGameModeFilter()
 }
 
-/** 仅刷新已存在 chip 的视觉状态（勾选 / icon） */
+/** Only refresh the visual state (checked / icon) of existing chips */
 function refreshChipsState(bar: HTMLElement) {
   const hiddenMap = store.get('hiddenGameModes')
   const chips = bar.querySelectorAll<HTMLDivElement>('.sona-mode-chip')
@@ -384,7 +384,7 @@ function refreshChipsState(bar: HTMLElement) {
     }
 
     const nameText = chip.querySelector('.sona-mode-chip__name')?.textContent ?? mode
-    chip.title = checked ? `点击隐藏：${nameText}` : `点击显示：${nameText}`
+    chip.title = checked ? `Click to hide: ${nameText}` : `Click to show: ${nameText}`
   })
 }
 
@@ -392,7 +392,7 @@ function removeFilterBar() {
   document.getElementById(FILTER_BAR_ID)?.remove()
 }
 
-/** 把所有被我们打了 CARD_HIDDEN_ATTR 标记的卡片恢复显示 */
+/** Restore all cards that we've marked with CARD_HIDDEN_ATTR */
 function restoreAllCards() {
   const hidden = document.querySelectorAll<HTMLElement>(`.game-type-card[${CARD_HIDDEN_ATTR}]`)
   hidden.forEach((card) => {
@@ -412,21 +412,21 @@ function restoreAllCards() {
   document.querySelectorAll<HTMLElement>(`.${CARD_GHOST_CLASS}`).forEach((ghost) => ghost.remove())
 }
 
-// ==================== 注册 ====================
+// ==================== Registration ====================
 
 let registered = false
 let storeUnsub: (() => void) | null = null
 
 /**
- * 切换玩家对战模式过滤功能开关
- * - 开启：注入勾选条 + 监听 hiddenGameModes 变化
- * - 关闭：移除勾选条、恢复所有被隐藏的卡片、取消监听（hiddenGameModes 配置保留）
+ * Toggle the PvP game mode filter feature
+ * - Enable: inject the toggle bar + watch for hiddenGameModes changes
+ * - Disable: remove the toggle bar, restore all hidden cards, unsubscribe (hiddenGameModes config is kept)
  */
 export function updateGameModeFilter(enabled: boolean) {
   if (enabled && !registered) {
     registered = true
     injector.register(tryInjectGameModeFilter)
-    // store 变化时立即刷新（虽然 toggleMode 已经主动调过一次，这里兜住外部修改）
+    // Refresh immediately when the store changes (toggleMode already triggers one, but this catches external changes)
     storeUnsub = store.onChange('hiddenGameModes', () => {
       tryInjectGameModeFilter()
     })

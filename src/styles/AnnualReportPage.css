@@ -1,4 +1,4 @@
-/* Sona 2026 年度总结（全年 / 峡谷 / 海斗） */
+/* Sona 2026 Year in Review (All / Summoner's Rift / Hextech ARAM) */
 
 .sona-annual {
   --sona-annual-gold: #c8aa6e;
@@ -35,7 +35,7 @@
 }
 .sona-annual::-webkit-scrollbar-thumb:hover { background: rgba(200, 170, 110, 0.35); }
 
-/* ==================== 口径切换栏（吸顶） ==================== */
+/* ==================== Scope switch bar (sticky) ==================== */
 
 .sona-annual-bar {
   position: sticky;
@@ -48,7 +48,7 @@
   gap: 12px;
   margin: 0 -24px 16px;
   padding: 12px 24px 0;
-  /* 不透明底色：滚动时报告内容从下面穿过，不能透出来 */
+  /* Opaque background: report content scrolls underneath and must not show through */
   background: #010a13;
   border-bottom: 1px solid rgba(200, 170, 110, 0.2);
   box-shadow: 0 6px 14px rgba(1, 10, 19, 0.75);
@@ -85,7 +85,7 @@
   cursor: default;
 }
 
-/* 选中项底部的金色高光线，盖住切换栏的底边 */
+/* Gold highlight line at the bottom of the selected tab, covering the bar's bottom border */
 .sona-annual-tab--active::after {
   content: '';
   position: absolute;
@@ -125,7 +125,7 @@
   color: var(--sona-annual-gold-dark);
 }
 
-/* ==================== 开场 / 加载 / 错误 / 空状态 ==================== */
+/* ==================== Intro / Loading / Error / Empty states ==================== */
 
 .sona-annual-stage {
   display: flex;
@@ -149,7 +149,7 @@
   margin-bottom: 10px;
 }
 
-/* 两层菱形金框 */
+/* Two layered gold diamond frames */
 .sona-annual-emblem::before,
 .sona-annual-emblem::after {
   content: '';
@@ -169,9 +169,9 @@
 }
 
 /*
- * 加载中：外层菱形本身不转，而是让一道青色流光沿着它的边框绕圈。
- * 之前是整个菱形框在旋转、只有一条边上色，那条边大部分时间都斜着飘在菱形外面，很突兀。
- * 做法：conic-gradient 画出流光，遮罩只保留 1.5px 的边框区域，再用 @property 让起始角度动起来。
+ * Loading: the outer diamond itself doesn't rotate; instead, a cyan light sweep travels around its border.
+ * Previously the whole diamond frame rotated with only one edge colored, and that edge spent most of its time tilted outside the diamond, which looked jarring.
+ * Approach: draw the sweep with conic-gradient, mask to keep only the 1.5px border area, and animate the start angle with @property.
  */
 .sona-annual-emblem--loading::after {
   border: none;
@@ -259,7 +259,7 @@
   background: rgba(200, 170, 110, 0.15);
 }
 
-/* 总页数未知，用来回滑动的不确定进度条 */
+/* Indeterminate progress bar that slides back and forth while the total page count is unknown */
 .sona-annual-progress-bar span {
   position: absolute;
   top: 0;
@@ -297,7 +297,7 @@
   color: var(--sona-annual-dim);
 }
 
-/* ==================== 报告 ==================== */
+/* ==================== Report ==================== */
 
 .sona-annual-report {
   display: flex;
@@ -306,7 +306,7 @@
   gap: 22px;
 }
 
-/* ---- 横条分布（模式分布 / 位置分布） ---- */
+/* ---- Horizontal bar distribution (mode distribution / position distribution) ---- */
 
 .sona-annual-dist {
   display: flex;
@@ -341,7 +341,7 @@
   background: rgba(160, 155, 140, 0.1);
 }
 
-/* 整条 = 局数（负场底色），金色段 = 胜场，与月度柱状图同一套语义 */
+/* Full bar = games (loss base color), gold segment = wins; same semantics as the monthly bar chart */
 .sona-annual-dist-bar {
   height: 100%;
   border: 1px solid rgba(200, 170, 110, 0.3);
@@ -375,7 +375,7 @@
   white-space: nowrap;
 }
 
-/* ---- 人设大卡 ---- */
+/* ---- Persona card ---- */
 
 .sona-annual-hero {
   position: relative;
@@ -387,7 +387,7 @@
   animation: sona-annual-rise 0.55s ease both;
 }
 
-/* 顶部一道金色高光线 */
+/* A gold highlight line along the top */
 .sona-annual-hero::before {
   content: '';
   position: absolute;
@@ -531,7 +531,7 @@
   white-space: nowrap;
 }
 
-/* 海斗战力标尺：1000 - 4000，2500 为平均线 */
+/* Hextech ARAM rating gauge: 1000 - 4000, with 2500 as the average line */
 .sona-annual-gauge { margin-top: 18px; }
 
 .sona-annual-gauge-track {
@@ -589,7 +589,7 @@
   color: #cdc6b4;
 }
 
-/* ---- 分区 ---- */
+/* ---- Sections ---- */
 
 .sona-annual-section {
   animation: sona-annual-rise 0.55s ease both;
@@ -639,7 +639,7 @@
   background: linear-gradient(160deg, rgba(30, 35, 40, 0.7), rgba(1, 10, 19, 0.55));
 }
 
-/* ---- 数字小卡 ---- */
+/* ---- Stat tiles ---- */
 
 .sona-annual-tiles {
   display: grid;
@@ -691,7 +691,7 @@
   color: var(--sona-annual-dim);
 }
 
-/* ---- 月度柱状图 ---- */
+/* ---- Monthly bar chart ---- */
 
 .sona-annual-chart {
   display: grid;
@@ -726,7 +726,7 @@
   border-bottom: 1px solid rgba(200, 170, 110, 0.25);
 }
 
-/* 整根柱 = 局数（负场底色），下半截金色 = 胜场 */
+/* Full bar height = games (loss base color), lower half in gold = wins */
 .sona-annual-chart-bar {
   display: flex;
   align-items: flex-end;
@@ -794,7 +794,7 @@
 .sona-annual-legend-swatch--loss { border: 1px solid rgba(200, 170, 110, 0.4); background: rgba(120, 90, 40, 0.3); }
 .sona-annual-legend-swatch--score { background: var(--sona-annual-hex); transform: rotate(45deg) scale(0.8); }
 
-/* ---- 通用：头像 / 名次 / 进度条 / 胜负标签 ---- */
+/* ---- Shared: avatar / rank / progress bar / win-loss badge ---- */
 
 .sona-annual-avatar {
   display: inline-block;
@@ -851,7 +851,7 @@
 .sona-annual-result--win { color: var(--sona-annual-hex); border-color: rgba(10, 200, 185, 0.4); background: rgba(10, 200, 185, 0.08); }
 .sona-annual-result--loss { color: #d06a6a; border-color: rgba(208, 106, 106, 0.4); background: rgba(208, 106, 106, 0.08); }
 
-/* ---- 本命英雄 ---- */
+/* ---- Signature champions ---- */
 
 .sona-annual-champions {
   display: grid;
@@ -993,7 +993,7 @@
   color: var(--sona-annual-gold);
 }
 
-/* ---- 点名卡（最高胜率英雄 / 强化） ---- */
+/* ---- Callout card (highest win-rate champion / augment) ---- */
 
 .sona-annual-callout {
   display: flex;
@@ -1042,7 +1042,7 @@
 
 .sona-annual-callout--hex .sona-annual-callout-value { color: var(--sona-annual-hex); }
 
-/* ---- 海克斯强化 ---- */
+/* ---- Hextech augments ---- */
 
 .sona-annual-augments {
   display: grid;
@@ -1110,9 +1110,9 @@
   white-space: nowrap;
 }
 
-/* ---- 高光时刻 ---- */
+/* ---- Highlights ---- */
 
-/* 6 栏网格，每张卡占 2 栏 = 三列；最后一行排不满时把剩下的卡拉宽补齐 */
+/* 6-column grid, each card spans 2 columns = three columns; when the last row isn't full, widen the remaining cards to fill it */
 .sona-annual-highlights {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1120,9 +1120,9 @@
 }
 
 .sona-annual-highlights > .sona-annual-highlight { grid-column: span 2; }
-/* 余 1 张（比如峡谷的 7 张）：最后 4 张改成两行各 2 张，排成 3 + 2 + 2，避免最后一张独占整行 */
+/* 1 card left over (e.g. the Rift's 7 cards): the last 4 cards become two rows of 2, laid out as 3 + 2 + 2, so the last card doesn't take a whole row by itself */
 .sona-annual-highlights--rem1 > .sona-annual-highlight:nth-last-child(-n + 4) { grid-column: span 3; }
-/* 只有 1 张时占满整行 */
+/* When there's only 1 card, it spans the whole row */
 .sona-annual-highlights--rem1 > .sona-annual-highlight:only-child { grid-column: 1 / -1; }
 .sona-annual-highlights--rem2 > .sona-annual-highlight:nth-last-child(-n + 2) { grid-column: span 3; }
 
@@ -1221,7 +1221,7 @@
   color: var(--sona-annual-dim);
 }
 
-/* ---- 第一局 → 最后一局 ---- */
+/* ---- First game → Last game ---- */
 
 .sona-annual-timeline {
   display: flex;
@@ -1279,7 +1279,7 @@
   background: #0c1118;
 }
 
-/* ---- 开黑搭子 ---- */
+/* ---- Duo partners ---- */
 
 .sona-annual-teammates {
   display: flex;
@@ -1342,7 +1342,7 @@
   text-align: right;
 }
 
-/* ---- 页脚 ---- */
+/* ---- Footer ---- */
 
 .sona-annual-footer {
   display: flex;
@@ -1371,7 +1371,7 @@
 
 .sona-annual-footer .sona-btn { flex-shrink: 0; }
 
-/* ==================== 动画（都是一次性的，加载转圈只在加载期间存在） ==================== */
+/* ==================== Animations (all one-shot; the loading spinner only exists while loading) ==================== */
 
 @keyframes sona-annual-rise {
   from { opacity: 0; transform: translateY(12px); }

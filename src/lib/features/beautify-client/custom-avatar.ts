@@ -89,7 +89,7 @@ function loadRemoteAvatarOnce(avatarUrl: string): Promise<void> {
       settled = true
       image.onload = null
       image.onerror = null
-      reject(new Error('远程头像加载超时'))
+      reject(new Error('Remote avatar load timed out'))
     }, REMOTE_AVATAR_LOAD_TIMEOUT)
 
     const finish = (error?: Error) => {
@@ -104,7 +104,7 @@ function loadRemoteAvatarOnce(avatarUrl: string): Promise<void> {
 
     image.referrerPolicy = 'no-referrer'
     image.onload = () => finish()
-    image.onerror = () => finish(new Error('远程头像直链加载失败'))
+    image.onerror = () => finish(new Error('Failed to load remote avatar via direct URL'))
     image.src = avatarUrl
   })
 }
@@ -121,7 +121,7 @@ async function assertRemoteAvatarLoadable(avatarUrl: string): Promise<void> {
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('远程头像直链加载失败')
+  throw lastError instanceof Error ? lastError : new Error('Failed to load remote avatar via direct URL')
 }
 
 function getCurrentAvatarUrl(): string {
@@ -329,10 +329,11 @@ function updateRemoteAvatarFromFriendStatus(friend: ChatFriend, allowClear: bool
 
   const avatarUrl = decodeAvatarStatusPayload(getFriendStatusMessage(friend))
   if (!avatarUrl) {
-    // WS presence 事件可能只携带局部字段或瞬时空签名；只允许完整好友列表刷新清理缓存。
+    // WS presence events may carry only partial fields or a transient empty status message; only a full
+    // friend list refresh may clear the cache.
     if (!allowClear) return false
-    // 离线好友的 presence 通常不携带签名。此时保留上次解析到的头像缓存，
-    // 只有在线好友明确没有隐藏 URL 时，才认为对方取消了自定义头像。
+    // Offline friends' presence usually carries no status message. In that case keep the previously
+    // parsed avatar cache; only treat a custom avatar as removed when an online friend clearly has no hidden URL.
     if (isFriendOffline(friend)) return false
     if (!remoteAvatarCache.has(puuid) && !store.get('customAvatarRemoteCache')[puuid]) return false
 
@@ -399,7 +400,7 @@ function ensureOwnAvatarStatusPayload(statusMessage?: string | null) {
     }
   })()
     .catch((err) => {
-      logger.warn('[CustomAvatarSync] 恢复简介头像同步信息失败:', err)
+      logger.warn('[CustomAvatarSync] Failed to restore profile avatar sync info:', err)
     })
     .finally(() => {
       ownStatusRestorePromise = null
@@ -428,10 +429,10 @@ function migrateLegacyOwnAvatarIfNeeded() {
     if (!isLegacyImageHostingUrl(savedAvatarUrl)) return
 
     await syncCustomAvatarAssetPath(assetPath)
-    logger.info('[CustomAvatarSync] 已将旧图床头像迁移至当前图床。')
+    logger.info('[CustomAvatarSync] Migrated legacy image-host avatar to the current image host.')
   })()
     .catch((err) => {
-      logger.warn('[CustomAvatarSync] 迁移旧图床头像失败:', err)
+      logger.warn('[CustomAvatarSync] Failed to migrate legacy image-host avatar:', err)
     })
     .finally(() => {
       legacyAvatarMigrationPromise = null
@@ -455,7 +456,7 @@ function refreshFriendAvatarCache(forceAll: boolean, reason: string) {
       nextPuuids.forEach((puuid) => knownFriendPuuids.add(puuid))
 
       logger.info(
-        '[CustomAvatarSync] 好友列表刷新：%s，好友 PUUID %d 个，携带头像 %d 个，forceAll=%s',
+        '[CustomAvatarSync] Friend list refreshed: %s, friend PUUIDs: %d, with avatar: %d, forceAll=%s',
         reason,
         nextPuuids.size,
         advertisedAvatarCount,
@@ -464,7 +465,7 @@ function refreshFriendAvatarCache(forceAll: boolean, reason: string) {
     })
     .catch((err) => {
       friendPuuidMapUpdatedAt = 0
-      logger.error('[CustomAvatarSync] 刷新好友列表失败：%s', reason, err)
+      logger.error('[CustomAvatarSync] Failed to refresh friend list: %s', reason, err)
     })
     .finally(() => {
       friendPuuidMapPromise = null
@@ -888,7 +889,7 @@ function applyCustomAvatar(): boolean {
   if (friendScanSignature !== lastFriendAvatarScanSignature) {
     lastFriendAvatarScanSignature = friendScanSignature
     logger.debug(
-      '[CustomAvatarSync] 好友栏扫描：候选=%d，已映射 PUUID=%d，命中头像=%d，已替换=%d',
+      '[CustomAvatarSync] Friend list scan: candidates=%d, mapped PUUIDs=%d, matched avatars=%d, replaced=%d',
       friendCandidates.length,
       mappedFriendCandidates,
       matchedRemoteAvatars,
@@ -988,7 +989,7 @@ function enableCustomAvatar() {
       if (friend && puuid && !knownFriendPuuids.has(puuid)) {
         indexFriendPuuid(friend)
         knownFriendPuuids.add(puuid)
-        logger.info('[CustomAvatarSync] 好友 WS 捕获新增 PUUID：%s', puuid)
+        logger.info('[CustomAvatarSync] Friends WS captured new PUUID: %s', puuid)
       }
 
       scheduleFriendAvatarRefresh('friends-ws-update')
@@ -1061,7 +1062,7 @@ export function updateBeautifyCustomAvatar() {
     if (ownPuuid) restoreOwnPatchedAvatars(ownPuuid)
     scheduleApplyCustomAvatar()
     void clearAvatarUrlFromStatusMessage().catch((err) => {
-      logger.warn('[CustomAvatarSync] 清理简介头像同步信息失败:', err)
+      logger.warn('[CustomAvatarSync] Failed to clear profile avatar sync info:', err)
     })
   } else {
     void migrateLegacyOwnAvatarIfNeeded()
@@ -1078,12 +1079,12 @@ export async function syncCustomAvatarAssetPath(assetPath: string) {
       })
 
     if (!ownPuuid) {
-      throw new Error('无法获取当前玩家 PUUID。')
+      throw new Error('Unable to get the current player PUUID.')
     }
 
     const assetResponse = await fetch(getAssetUrl(assetPath))
     if (!assetResponse.ok) {
-      throw new Error(`读取头像资源失败：${assetResponse.status} ${assetResponse.statusText}`)
+      throw new Error(`Failed to read avatar asset: ${assetResponse.status} ${assetResponse.statusText}`)
     }
 
     const image = await assetResponse.blob()
@@ -1091,8 +1092,8 @@ export async function syncCustomAvatarAssetPath(assetPath: string) {
     const avatarUrl = await uploadImageToHostingService(image, sourceFileName)
     await assertRemoteAvatarLoadable(avatarUrl)
 
-    // CHAT_ME 的写入事件会触发 ensureOwnAvatarStatusPayload。必须先把目标 URL
-    // 登记到缓存，否则监听器会拿旧 URL 把刚写入的新 payload 覆盖回去。
+    // Write events on CHAT_ME trigger ensureOwnAvatarStatusPayload. The target URL must be
+    // registered in the cache first, or the listener will overwrite the newly written payload with the old URL.
     const previousAvatarUrl = remoteAvatarCache.get(ownPuuid)
     remoteAvatarCache.set(ownPuuid, avatarUrl)
     persistRemoteAvatarCacheEntry(ownPuuid, avatarUrl)
@@ -1109,7 +1110,7 @@ export async function syncCustomAvatarAssetPath(assetPath: string) {
       throw error
     }
 
-    logger.info('[CustomAvatarSync] 新头像 payload 已替换并通过延迟回读校验。')
+    logger.info('[CustomAvatarSync] New avatar payload replaced and verified by delayed read-back.')
     scheduleApplyCustomAvatar()
     await lcu.sendNotification(translate('notification.avatarSync.title'), translate('notification.avatarSync.details')).catch(() => {})
 

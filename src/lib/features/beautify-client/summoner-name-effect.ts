@@ -160,7 +160,7 @@ function getChampSelectIdentityByDomOrder(element: Element): ChampSelectPlayerId
 }
 
 function getChampSelectIdentityForElement(element: Element): ChampSelectPlayerIdentity | null {
-  // Ember 会复用节点并留下旧属性；当前 Session 与 DOM 左右楼层顺序才是最高优先级。
+  // Ember reuses nodes and leaves stale attributes behind; the current session and the DOM left/right bench order take top priority.
   const orderedIdentity = getChampSelectIdentityByDomOrder(element)
   if (orderedIdentity) return orderedIdentity
 
@@ -220,7 +220,7 @@ function getFriendEffectForElement(element: HTMLElement): SummonerNameGradientEf
     if (effect) return effect
   }
 
-  // 好友栏稳定展示 gameName；与开黑好友分组使用同一套 DOM 名字匹配兜底。
+  // The friends list reliably shows gameName; fall back to the same DOM name matching used for party friend groups.
   const memberName = normalize(element.textContent)
   return memberName ? effectsByName.get(memberName) ?? null : null
 }
@@ -228,7 +228,7 @@ function getFriendEffectForElement(element: HTMLElement): SummonerNameGradientEf
 function getEffectForElement(element: HTMLElement): SummonerNameGradientEffect | null {
   if (element.matches(CHAMP_SELECT_NAME_SELECTOR)) {
     const identity = getChampSelectIdentityForElement(element)
-    // 选人阶段禁止继续按节点旧属性/旧文本猜身份，避免 Ember 复用后把好友特效串给陌生人。
+    // During champion select, do not guess identity from stale node attributes/text, to avoid giving a friend's effect to a stranger after Ember reuses nodes.
     return identity ? getEffectForIdentity(identity) : null
   }
 
@@ -275,8 +275,8 @@ function applyElementEffect(element: HTMLElement, effect: SummonerNameGradientEf
   styledElements.add(element)
 }
 
-// 文档的 CSS 和 MutationObserver 都不会穿透名牌组件的 Shadow DOM。
-// 只访问主页身份区和房间名牌，所有根复用同一份样式。
+// Document CSS and MutationObserver do not pierce the nameplate component's Shadow DOM.
+// Only access the profile identity area and lobby nameplates; all roots share the same stylesheet.
 function observeNameRoot(root: ShadowRoot) {
   if (shadowObservers.has(root)) return
   const observer = new MutationObserver(scheduleIdentityMutationScan)
@@ -309,7 +309,7 @@ function cardEffect(card: Element, name: string): SummonerNameGradientEffect | n
   if (card.matches(SELF_CARD)) return getOwnEffect()
   const puuid = normalize(card.getAttribute('puuid') || card.getAttribute('data-puuid'))
   const id = normalizeId(card.getAttribute('summoner-id') || card.getAttribute('data-summoner-id'))
-  // 房间换位时旧名字可能尚未刷新。只要有明确 ID，就不再按旧名字猜测。
+  // When swapping positions in the lobby, the old name may not have refreshed yet. As long as there is a definite ID, stop guessing by old name.
   if (puuid || id) {
     const member = lobbyPlayersById.get(puuid ? `p:${puuid}` : `s:${id}`)
     if (member?.isSelf || (puuid ? puuid === ownPuuid : id === ownSummonerId)) return getOwnEffect()
@@ -335,7 +335,7 @@ function collectCardNames(targets: Map<HTMLElement, SummonerNameGradientEffect |
       if (node.childElementCount || node.matches('style, script, slot')) continue
       const name = normalize(node.textContent)
       if (!name || name.startsWith('#') || node.closest(NON_NAME)) continue
-      // 不给整个身份容器上色，避免签名、等级、称号、Tag 一起被染色。
+      // Do not color the entire identity container, to avoid tinting the status message, level, title, and tag along with it.
       const label = node.closest(NAME_LABEL)
       const knownName = ownNames.has(name) || (!card.matches(SELF_CARD) && (lobbyPlayersByName.has(name) || effectsByName.has(name)))
       if (!knownName && (!label || normalize(label.textContent) !== name)) continue

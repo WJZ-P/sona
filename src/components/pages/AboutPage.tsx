@@ -19,7 +19,7 @@ export function AboutPage() {
         {t('about.description')}
       </p>
 
-      {/* 信息卡片 + 技术栈 并排 */}
+      {/* Info cards + tech stack side by side */}
       <div className="sona-about-row">
         <div className="sona-about-cards">
           <InfoCard icon={<ZapIcon />} label={t('about.card.plugin')} value={`Sona v${__PLUGIN_VERSION__}`} />

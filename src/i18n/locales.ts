@@ -655,7 +655,7 @@ export const zhCN = {
   'annual.teammates.games': '{games} 局',
   'annual.footer.generatedAt': '生成于 {time} · ',
   'annual.footer.note': '不足 3 分钟的重开局不计入统计。',
-  // ---- 全年口径 ----
+  // ---- Full-year scope ----
   'annual.all.intro.title': '{year} 全年总结',
   'annual.all.intro.text': '排位、匹配、大乱斗、各种轮换模式……这一年你在联盟里的每一局，Sona 都帮你翻出来算了一笔总账。',
   'annual.all.intro.note': '需要翻阅全年所有模式的战绩，局数多的话可能要几十秒，数据只在本地汇总。',
@@ -690,7 +690,7 @@ export const zhCN = {
   'annual.all.persona.oneTrick.desc': '英雄那么多，你偏偏只爱这一个。熟练度早就刷满了，对面看到你亮英雄就知道这把不好打。',
   'annual.all.persona.allRounder.title': '六边形战士',
   'annual.all.persona.allRounder.desc': '输出、承伤、治疗、参团样样拿得出手，没有短板就是最大的长板。什么模式都能玩，什么位置都能补。',
-  // ---- 峡谷口径 ----
+  // ---- Summoner's Rift scope ----
   'annual.rift.intro.title': '{year} 峡谷总结',
   'annual.rift.intro.text': '这一年，你在召唤师峡谷补过多少刀、抢过多少条龙、说过多少次「赢一把就睡」？Sona 帮你把它们都翻出来。',
   'annual.rift.intro.note': '包含排位、匹配和快速模式，不含人机与自定义。需要翻阅全年战绩，可能要几十秒。',
@@ -725,7 +725,7 @@ export const zhCN = {
   'annual.rift.persona.oneTrick.desc': '英雄池不用深，够用就行。选人阶段从不犹豫，对面的 ban 位总有一个是留给你的。',
   'annual.rift.persona.allRounder.title': '六边形战士',
   'annual.rift.persona.allRounder.desc': '对线、打团、运营、视野样样拿得出手，没有短板就是最大的长板。队伍缺什么，你就补什么。',
-  // ---- 海斗口径 ----
+  // ---- Hextech ARAM scope ----
   'annual.hex.intro.title': '{year} 海斗总结',
   'annual.hex.intro.text': '这一年，你在嚎哭深渊抽过多少海克斯、摇过多少骰子、熬过多少个「最后一局」？Sona 帮你把它们都翻出来。',
   'annual.hex.intro.note': '只翻阅海克斯大乱斗的战绩，大约几秒到十几秒，数据只在本地汇总。',

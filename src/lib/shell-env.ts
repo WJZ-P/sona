@@ -1,6 +1,6 @@
 import type { ShellEnv } from '@/shell/contract'
 
-/** 壳传入的运行环境；dev 模式或旧入口直接加载本体时为 null。 */
+/** Runtime environment passed in by the shell; null in dev mode or when the core is loaded directly from the legacy entry. */
 let shellEnv: ShellEnv | null = null
 
 export function setShellEnv(env: ShellEnv | null | undefined) {

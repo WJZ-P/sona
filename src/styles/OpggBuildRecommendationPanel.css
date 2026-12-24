@@ -60,7 +60,7 @@
   background: linear-gradient(90deg, #1e2328 0%, #010a13 100%);
 }
 
-/* 标题栏空间不足时由这里让出宽度，英雄名随之缩小字号，关闭按钮始终保留在右侧。 */
+/* When the title bar runs out of space, this element gives up width so the champion name shrinks, while the close button always stays on the right. */
 .sobp-title-main {
   display: flex;
   min-width: 150px;

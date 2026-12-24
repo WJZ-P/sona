@@ -1,12 +1,12 @@
 /**
- * 英雄选择 T 级角标
+ * Champion select tier badges
  *
- * 在客户端英雄选择列表、备选席和左侧队友头像上展示全英雄梯度：
- * 常规模式使用 OP.GG，海克斯大乱斗（KIWI）使用 ARAM.GG 的专属 T1-T5 数据。
- * 两个独立开关：
- * - champSelectTierBadge：左侧队友头像
- * - champSelectGridTierBadge：英雄列表 / 英雄卡片 / 备选席左上角
- * 任一开启时模块即运行，关闭的那一类角标不注入并被清理。
+ * Shows tier ratings for all champions in the client's champion select list, bench, and left-side ally avatars:
+ * Normal modes use OP.GG; Hextech ARAM (KIWI) uses ARAM.GG's dedicated T1-T5 data.
+ * Two independent toggles:
+ * - champSelectTierBadge: left-side ally avatars
+ * - champSelectGridTierBadge: top-left of the champion list / champion cards / bench
+ * The module runs when either toggle is on; the class of badges that is off is not injected and is cleaned up.
  */
 
 import { logger } from '@/index'
@@ -204,13 +204,13 @@ function ensureTierMap(mode: TierDataMode, tier = getEffectiveTier(mode)): Promi
     .then((tierMap) => {
       entry.data = tierMap
       entry.promise = undefined
-      logger.info('[ChampTier] 已缓存 %s 英雄 T 级 → mode=%s, tier=%s, count=%d', source, mode, tier, tierMap.size)
+      logger.info('[ChampTier] Cached %s champion tiers → mode=%s, tier=%s, count=%d', source, mode, tier, tierMap.size)
       return tierMap
     })
     .catch((err) => {
       entry.promise = undefined
       tierCache.delete(cacheKey)
-      logger.warn('[ChampTier] %s 英雄 T 级预加载失败 → mode=%s, tier=%s:', source, mode, tier, err)
+      logger.warn('[ChampTier] Failed to preload %s champion tiers → mode=%s, tier=%s:', source, mode, tier, err)
       throw err
     })
 
@@ -220,7 +220,7 @@ function ensureTierMap(mode: TierDataMode, tier = getEffectiveTier(mode)): Promi
 
 export function preloadChampSelectTierBadgeData() {
   const selectedTier = normalizeOpggTier(store.get('opggBuildRecommendationTier'))
-  logger.info('[ChampTier] 开始预加载全模式英雄 T 级数据 → tier=%s', selectedTier)
+  logger.info('[ChampTier] Starting preload of champion tier data for all modes → tier=%s', selectedTier)
 
   PRELOAD_MODES.forEach((mode) => {
     const tier = mode === 'arena' || mode === 'kiwi' ? 'all' : selectedTier
@@ -256,7 +256,7 @@ async function loadTierData(session?: ChampSelectSession) {
   }
 
   currentCacheKey = cacheKey
-  logger.info('[ChampTier] 读取英雄 T 级缓存 → mode=%s, tier=%s, gameMode=%s, queueId=%d', mode, tier, gameMode || 'unknown', queueId)
+  logger.info('[ChampTier] Reading champion tier cache → mode=%s, tier=%s, gameMode=%s, queueId=%d', mode, tier, gameMode || 'unknown', queueId)
 
   try {
     const tierMap = await ensureTierMap(mode, tier)
@@ -480,11 +480,11 @@ function unmount() {
   cleanupBadges()
 }
 
-/** 由两个开关的 onChange 共同调用：任一开启则运行，并按最新开关状态重绘角标。 */
+/** Called by the onChange of both toggles: runs if either is on, and redraws badges according to the latest toggle state. */
 export function updateChampSelectTierBadge() {
   const enabled = isGridBadgeEnabled() || isPlayerIconBadgeEnabled()
   if (enabled && phaseUnsub) {
-    // 模块已在运行，只是某一类角标被切换：清掉后按新开关重新注入。
+    // The module is already running; only one badge class was toggled, so clear and re-inject per the new toggles.
     cleanupBadges()
     tryInjectTierBadges()
     return
@@ -514,7 +514,7 @@ export function updateChampSelectTierBadge() {
       if (phase === 'ChampSelect') mount()
     }).catch(() => { /* ignore */ })
 
-    logger.info('[ChampTier] 英雄选择 T 级角标已启用 ✓')
+    logger.info('[ChampTier] Champion select tier badges enabled ✓')
   } else if (!enabled && phaseUnsub) {
     phaseUnsub()
     phaseUnsub = null
@@ -523,6 +523,6 @@ export function updateChampSelectTierBadge() {
       champSelectUnsub = null
     }
     unmount()
-    logger.info('[ChampTier] 英雄选择 T 级角标已禁用')
+    logger.info('[ChampTier] Champion select tier badges disabled')
   }
 }

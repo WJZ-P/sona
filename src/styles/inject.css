@@ -1,6 +1,6 @@
 /* Sona Entry Button Styles */
 
-/* ✨ 呼吸光环动画 —— 模拟 Sona 的魔法韵律 */
+/* ✨ Breathing halo animation — mimics Sona's magical rhythm */
 @keyframes sona-glow-pulse {
   0%, 100% {
     box-shadow:
@@ -14,7 +14,7 @@
   }
 }
 
-/* ✨ 外圈涟漪扩散 —— 像琴弦拨动后的音波 */
+/* ✨ Outer ripple expansion — like sound waves after a string is plucked */
 @keyframes sona-ripple {
   0% {
     transform: scale(1);
@@ -26,22 +26,22 @@
   }
 }
 
-/* ✨ 悬停时的旋转微光 */
+/* ✨ Spinning shimmer on hover */
 @keyframes sona-ring-spin {
   0%   { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
 
 .sona-entry-btn {
-  /* 🪄 按钮现在是 .play-button-container 的兄弟节点，
-     绝对定位基于共同的父容器 */
+  /* 🪄 The button is now a sibling of .play-button-container,
+     so absolute positioning is relative to their shared parent container */
   position: absolute;
-  /* 定位到 play-button-container 的左侧 */
+  /* Positioned to the left of play-button-container */
   left: 37px;
   top: 50%;
   transform: translateX(-100%) translateY(-50%);
 
-  /* 🪄 魔法 3：让内部的 svg 音符居中 */
+  /* 🪄 Magic 3: center the inner svg music note */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -57,7 +57,7 @@
   pointer-events: auto;
   z-index: 9999;
 
-  /* ✨ 默认就有呼吸光环 */
+  /* ✨ Breathing halo is on by default */
   animation: sona-glow-pulse 2.5s ease-in-out infinite;
 }
 
@@ -65,7 +65,7 @@
   display: none !important;
 }
 
-/* ✨ 涟漪伪元素 —— 持续扩散的音波环 */
+/* ✨ Ripple pseudo-element — continuously expanding sound wave ring */
 .sona-entry-btn::before {
   content: '';
   position: absolute;
@@ -76,7 +76,7 @@
   pointer-events: none;
 }
 
-/* ✨ 旋转光弧伪元素 —— hover 时出现 */
+/* ✨ Spinning light arc pseudo-element — appears on hover */
 .sona-entry-btn::after {
   content: '';
   position: absolute;
@@ -98,19 +98,19 @@
     0 0 12px rgba(200, 170, 110, 0.4),
     0 0 24px rgba(100, 180, 255, 0.15),
     inset 0 0 8px rgba(200, 170, 110, 0.1);
-  /* ⚠️ 避坑重点：要把原始 transform 带上，再加上缩放 scale(1.08) */
+  /* ⚠️ Important gotcha: keep the original transform and add scale(1.08) */
   transform: translateX(-100%) translateY(-50%) scale(1.08);
-  /* 悬停时暂停呼吸，改用更亮的静态光 */
+  /* Pause the breathing on hover and use a brighter static glow instead */
   animation: none;
 }
 
-/* ✨ hover 时旋转光弧出现 */
+/* ✨ Spinning light arc appears on hover */
 .sona-entry-btn:hover::after {
   opacity: 1;
   animation: sona-ring-spin 2s linear infinite;
 }
 
-/* ✨ hover 时涟漪加速 */
+/* ✨ Ripple speeds up on hover */
 .sona-entry-btn:hover::before {
   animation: sona-ripple 1.5s ease-out infinite;
   border-color: rgba(200, 170, 110, 0.5);
@@ -125,13 +125,13 @@
     0 0 28px rgba(100, 180, 255, 0.12);
 }
 
-/* ✨ active 状态涟漪更明显 */
+/* ✨ Ripple is more prominent in the active state */
 .sona-entry-btn--active::before {
   border-color: rgba(200, 170, 110, 0.5);
   animation: sona-ripple 2s ease-out infinite;
 }
 
-/* ✨ active 状态旋转光弧常驻 */
+/* ✨ Spinning light arc stays on in the active state */
 .sona-entry-btn--active::after {
   opacity: 0.7;
   animation: sona-ring-spin 3s linear infinite;
@@ -148,13 +148,13 @@
   object-fit: contain;
   pointer-events: none;
   border-radius: 50%;
-  /* ✨ 给头像加一点柔和的金色内发光 */
+  /* ✨ Add a soft golden inner glow to the avatar */
   filter: drop-shadow(0 0 2px rgba(200, 170, 110, 0.3));
   transition: filter 0.3s ease;
 }
 
 .sona-entry-btn:hover .sona-entry-icon {
-  /* ✨ hover 时头像光芒更强 */
+  /* ✨ Avatar glow gets stronger on hover */
   filter: drop-shadow(0 0 4px rgba(200, 170, 110, 0.6));
 }
 
@@ -185,19 +185,19 @@
   display: flex;
 }
 
-/* 隐藏右侧导航文字：容器属性会覆盖当前及 Ember 后续创建的文字节点。 */
+/* Hide right-side nav text: the container attribute overrides current text nodes and ones Ember creates later. */
 .right-nav-menu[data-sona-hijacked-nav-text="true"] .menu-item-small-text {
   display: none !important;
 }
 
-/* 「游戏仍在进行中」面板里 Sona 注入的两个按钮 */
+/* The two buttons Sona injects into the "Game in Progress" panel */
 .game-in-progress-container [data-sona-game-analysis],
 .game-in-progress-container [data-sona-opgg-ingame-build] {
   display: block;
   margin-top: 12px;
 }
 
-/* 两个按钮相邻时彼此只留 8px；注入先后顺序不固定，两个方向都要覆盖 */
+/* Leave only 8px between the two buttons when adjacent; injection order is not fixed, so cover both directions */
 .game-in-progress-container [data-sona-game-analysis] + [data-sona-opgg-ingame-build],
 .game-in-progress-container [data-sona-opgg-ingame-build] + [data-sona-game-analysis] {
   margin-top: 8px;

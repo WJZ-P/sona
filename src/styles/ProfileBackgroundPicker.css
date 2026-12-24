@@ -1,4 +1,4 @@
-/* ==================== 生涯背景选择器 ==================== */
+/* ==================== Profile Background Picker ==================== */
 
 .spbg-container {
   display: flex;
@@ -7,7 +7,7 @@
   overflow: hidden;
 }
 
-/* ---- 标题 ---- */
+/* ---- Title ---- */
 
 .spbg-header {
   display: flex;
@@ -25,7 +25,7 @@
   letter-spacing: 2px;
 }
 
-/* ---- 搜索栏 ---- */
+/* ---- Search bar ---- */
 
 .spbg-toolbar {
   display: flex;
@@ -70,7 +70,7 @@
   margin-left: auto;
 }
 
-/* ---- 网格容器 ---- */
+/* ---- Grid container ---- */
 
 .spbg-grid-wrap {
   flex: 1;
@@ -109,7 +109,7 @@
   padding: 60px 0;
 }
 
-/* ---- 卡片 ---- */
+/* ---- Card ---- */
 
 .spbg-card {
   display: flex;
@@ -150,7 +150,7 @@
   transform: scale(1.05);
 }
 
-/* ---- hover 遮罩 "点击应用" ---- */
+/* ---- hover overlay "Click to apply" ---- */
 
 .spbg-card-hover {
   position: absolute;
@@ -172,7 +172,7 @@
   opacity: 1;
 }
 
-/* ---- 使用中角标 ---- */
+/* ---- In-use badge ---- */
 
 .spbg-card-badge {
   position: absolute;
@@ -185,7 +185,7 @@
   padding: 1px 6px;
 }
 
-/* ---- 皮肤名 ---- */
+/* ---- Skin name ---- */
 
 .spbg-card-name {
   margin-top: 6px;

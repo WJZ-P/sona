@@ -4,11 +4,11 @@ import { logger } from '@/index'
 import { injector } from '@/lib/InjectorManager'
 import { ProfileBackgroundPicker } from '@/components/ui/ProfileBackgroundPicker'
 
-// ==================== 生涯背景自定义 ====================
+// ==================== Custom profile background ====================
 
 const SONA_PROFILE_BG_ATTR = 'data-sona-profile-bg-hijacked'
 
-/** 生涯背景弹窗的独立 React root */
+/** Standalone React root for the profile background modal */
 let profileBgRoot: Root | null = null
 let profileBgContainer: HTMLDivElement | null = null
 
@@ -43,8 +43,8 @@ function cleanupProfileBg() {
 }
 
 /**
- * 注入任务：在生涯界面接管原生皮肤选择按钮的点击事件
- * 检测 style-profile-skin-picker-button，拦截点击后拉起自定义 Modal
+ * Injection task: take over clicks on the native skin picker button in the Profile view
+ * Detect style-profile-skin-picker-button and open the custom modal instead
  */
 function tryHijackProfileSkinButton(): boolean {
   const btn = document.querySelector('.style-profile-skin-picker-button') as HTMLElement | null
@@ -59,10 +59,10 @@ function tryHijackProfileSkinButton(): boolean {
     e.stopImmediatePropagation()
     e.preventDefault()
     showProfileBgPicker()
-    logger.info('[ProfileBg] 拦截原生按钮点击，打开自定义弹窗')
+    logger.info('[ProfileBg] Intercepted native button click; opening custom modal')
   }, true)
 
-  logger.info('[ProfileBg] 已接管皮肤选择按钮 ✓')
+  logger.info('[ProfileBg] Took over the skin picker button ✓')
   return true
 }
 
@@ -77,7 +77,7 @@ export function updateCustomProfileBg(enabled: boolean) {
     injector.unregister(tryHijackProfileSkinButton)
     profileBgRegistered = false
     cleanupProfileBg()
-    // 清除接管标记，让原生行为恢复
+    // Clear the takeover marker so native behavior is restored
     document.querySelectorAll(`[${SONA_PROFILE_BG_ATTR}]`).forEach((el) => {
       el.removeAttribute(SONA_PROFILE_BG_ATTR)
     })

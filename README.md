@@ -1,4 +1,4 @@
-## 一款基于Pengu Loader的全服可用英雄联盟客户端增强插件
+## A League of Legends client enhancement plugin for Pengu Loader, works on all servers
 <!-- PROJECT SHIELDS -->
 
 <div align="center">
@@ -38,15 +38,15 @@
 <h1 align="center">Sona</h1>
 
 <p align="center">
-  简体中文
+  English
   ·
-  <a href="README.en-US.md">English</a>
+  <a href="README.en-US.md">English (en-US)</a>
   <br>
-  <a href="#安装">快速开始</a>
+  <a href="#installation">Quick Start</a>
   ·
-  <a href="https://github.com/WJZ-P/sona/issues">报告 Bug</a>
+  <a href="https://github.com/WJZ-P/sona/issues">Report Bug</a>
   ·
-  <a href="https://github.com/WJZ-P/sona/issues">提出新特性</a>
+  <a href="https://github.com/WJZ-P/sona/issues">Request Feature</a>
 </p>
 
 <!-- LYRICS -->
@@ -60,330 +60,330 @@
 
 <h2 align="center">
 
-「当心弦交缠相牵 &nbsp; 花开遍荒芜岁月 &nbsp; 我们相伴在过去与明天」
+"When heartstrings intertwine &nbsp; flowers bloom through barren years &nbsp; we are together in the past and in tomorrow"
 
 </h2>
 
-## 目录
-- [简介](#简介)
-- [功能特性](#功能特性)
-- [效果展示](#效果展示)
-- [安装](#安装)
-- [使用](#使用)
-- [注意事项](#注意事项)
-- [技术架构](#技术架构)
-- [项目结构](#项目结构)
-- [交流群](#交流群)
+## Table of Contents
+- [Introduction](#introduction)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Notes](#notes)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [Community](#community)
 - [To Do List](#to-do-list)
 - [License](#license)
-- [致谢](#致谢)
-- [重要声明](#重要声明)
+- [Acknowledgements](#acknowledgements)
+- [Important Notice](#important-notice)
 
 <br>
 
-<h2 id="简介">简介</h2>
+<h2 id="introduction">Introduction</h2>
 
 <p align="center">
-  <img src="markdown/示例.png" alt="Sona 插件面板示例" width="100%">
+  <img src="markdown/示例.png" alt="Sona plugin panel preview" width="100%">
 </p>
 
-<p align="center"><em>▲ Sona 插件面板 — 按 F1 随时呼出，集成战绩查询、秒抢英雄、队友分析等丰富功能</em></p>
+<p align="center"><em>▲ Sona plugin panel — press F1 to open it anytime, with match history lookup, instant champion pick, teammate analysis, and much more</em></p>
 
 <br>
 
-<h2 id="功能特性">✨ 功能特性</h2>
+<h2 id="features">✨ Features</h2>
 
-共 58 项功能，按分类折叠，点击展开查看 👇
+58 features in total, grouped by category. Click a category to expand 👇
 
 <details>
-<summary><b>🎮 对局增强</b>（14 项）</summary>
+<summary><b>🎮 Match Enhancement</b> (14)</summary>
 
-|  | 功能 | 说明 |
+|  | Feature | Description |
 |:----:|------|------|
-| ⚡ | **自动接受对局** | 匹配到对局时自动接受，可配置随机延迟，并可在接受后继续点击拒绝 |
-| 🎯 | **秒选 / 自动 Ban 英雄队列** | 支持配置多个候选英雄，按优先级自动跳过不可用英雄；秒选可选「秒选并锁定」或「仅预选」，排位被系统补位时自动跳过 |
-| 🔄 | **大乱斗无CD换英雄** | 移除共享池英雄的切换冷却限制，随时换取心仪英雄 |
-| 🔵 | **红蓝方提示** | 进入英雄选择时在队伍聊天中提示本局所在阵营 |
-| 📊 | **牛马检测器** | 按当前模式查询队友近期战绩，计算胜率、KDA 与 `3.0～16.0` 综合评分（海克斯大乱斗改用 `1000～4000` 的海斗战力，并显示在队友名字上方），按队内排名给出「千里马 / 上等马 / 中等马 / 下等马 / 纯牛马」评级并发送到聊天框，可选仅自己可见或全队可见 |
-| 🌟 | **英雄选择阶段增强** | 根据胜率为队友头像添加 5 档粒子特效，底部显示胜率和 KDA；点击队友头像可查看详细战绩 |
-| 🔒 | **隐私 / 匿名模式兼容** | 隐藏队友名称时仍可分析战绩；选人界面补全真实名称，并保留客户端匿名代号和锁标识，换楼后自动同步 |
-| 🏷️ | **英雄 T 级角标** | 在英雄选择列表、备选席和左侧队友头像上展示 OP.GG 英雄 T 级角标（海克斯大乱斗使用 ARAM.GG 数据）；英雄列表与队友头像为两个独立开关，均默认关闭 |
-| 📈 | **全局战力分析弹窗** | 进入游戏后自动弹窗展示双方队伍胜率、KDA、段位与胜点、开黑分组；「游戏仍在进行中」面板内嵌「对局分析」按钮，可随时重新打开 |
-| 🚪 | **选人阶段退出按钮** | 非自定义对局的英雄选择界面右下角提供快捷退出按钮，可直接返回组队界面 |
-| 🔁 | **对局结束自动返回房间** | 对局结束后自动返回房间，保留开黑车队；支持「自动排队」和「仅返回房间」两种模式，内置重试机制 |
-| 🛡️ | **平衡性调整 buff 提示** | 在大乱斗（含海克斯大乱斗）、无限火力、克隆、极限闪击、斗魂竞技场、终极魔咒书中，悬停英雄头像显示该模式的平衡性数值调整；数据每周自动同步 |
-| 👍 | **对局结束自动点赞** | 对局结束后自动随机给队友点赞 |
-| 🧩 | **组队界面增强** | 在组队界面点击成员头像区域查看战绩，并在旗帜上方展示该模式近期胜率、KDA 和综合评分 |
+| ⚡ | **Auto Accept Match** | Automatically accepts when a match is found, with a configurable random delay, and still lets you click Decline after accepting |
+| 🎯 | **Auto Pick / Auto Ban Queue** | Configure multiple candidate champions, with unavailable ones skipped by priority; auto pick can either "pick and lock" or "hover only", and is skipped when you are autofilled in Ranked |
+| 🔄 | **ARAM No-Cooldown Champion Swaps** | Removes the swap cooldown for shared-pool champions, so you can swap to a champion you want at any time |
+| 🔵 | **Blue/Red Side Indicator** | Announces which side your team is on in team chat when you enter champion select |
+| 📊 | **Deadweight Detector** | Looks up teammates' recent matches for the current mode, calculating win rate, KDA, and a `3.0-16.0` overall rating (Hextech ARAM uses a `1000-4000` Hextech ARAM rating instead, shown above teammate names), then assigns a team-relative tier — Thoroughbred / Top Horse / Mid Horse / Low Horse / Pure Deadweight — and posts it to chat, visible either to you only or to the whole team |
+| 🌟 | **Champion Select Enhancement** | Adds 5 tiers of particle effects to teammate portraits based on win rate, shows win rate and KDA at the bottom; click a teammate's portrait to view detailed match history |
+| 🔒 | **Privacy / Anonymous Mode Support** | Teammate analysis still works when names are hidden; fills in real names in champion select while keeping the client's anonymous aliases and lock markers, and syncs automatically after player swaps |
+| 🏷️ | **Champion Tier Badges** | Shows OP.GG champion tier badges on the champion select grid, bench, and teammate portraits on the left (Hextech ARAM uses ARAM.GG data); the champion grid and teammate portraits are two separate toggles, both off by default |
+| 📈 | **Global Match Analysis Popup** | Automatically pops up after entering a game, showing both teams' win rates, KDA, ranks and LP, and premade groups; the "Game in Progress" panel has a built-in "Match Analysis" button so you can reopen it at any time |
+| 🚪 | **Champion Select Quit Button** | A quick exit button in the bottom-right corner of non-custom champion select lets you return directly to the lobby |
+| 🔁 | **Auto Return to Lobby After Match** | Automatically returns to the lobby after a match while keeping your premade party; supports "Auto Queue" and "Return Only" modes, with built-in retry logic |
+| 🛡️ | **Balance Buff Tooltips** | In ARAM (including Hextech ARAM), URF, One for All, Nexus Blitz, Arena, and Ultimate Spellbook, hovering a champion portrait shows that mode's balance value adjustments; data syncs automatically every week |
+| 👍 | **Auto Honor** | Randomly honors teammates after a match |
+| 🧩 | **Lobby Enhancement** | Click a member's portrait area in the lobby to view their match history, and see their recent win rate, KDA, and overall rating for the current mode above their banner |
 
 </details>
 
 <details>
-<summary><b>🧠 智能配装</b>（6 项）</summary>
+<summary><b>🧠 Smart Builds</b> (6)</summary>
 
-|  | 功能 | 说明 |
+|  | Feature | Description |
 |:---:|------|------|
-| 🧰 | **OP.GG 配装推荐面板** | 锁定英雄后点击皮肤选择下方的按钮打开，展示当前英雄与模式的核心装备、符文、召唤师技能、出装趋势和优势 / 劣势对局；斗魂、海斗额外展示海克斯推荐 |
-| 🎮 | **游戏中查看配装** | 进入游戏后，「游戏仍在进行中」面板内嵌「配装推荐」按钮，切回客户端即可查看本局配装 |
-| 🧭 | **智能分路推荐** | 排位优先使用本局分配位置，普通模式自动选择英雄最常见分路，也可在面板中手动切换上野中下辅 |
-| 🧠 | **自动配置符文 & 召唤师技能** | 按「英雄 + 模式」自动记忆并恢复玩家手动保存过的符文与召唤师技能；首次游玩会在进入游戏前记录最终配置（默认关闭） |
-| 📦 | **自动配装** | 锁定英雄后按模式和分路写入 Sona 管理的客户端装备集，按胜率排序出门装、鞋子、核心装和后续装备，并保留玩家自建装备集（默认关闭，暂不推荐使用，可能导致配装错乱） |
-| 🛟 | **多模式数据兜底** | 适配排位、普通、大乱斗、斗魂和特殊模式；推荐分段缺失时自动使用可用数据补全 |
+| 🧰 | **OP.GG Build Recommendation Panel** | Opens from the button below skin selection after locking in; shows core items, runes, summoner spells, build trends, and favorable / unfavorable matchups for the current champion and mode; Arena and Hextech ARAM also show Hextech augment recommendations |
+| 🎮 | **In-game Build View** | After entering a game, the "Game in Progress" panel has a built-in "Build Recommendations" button; switch back to the client to view this match's build |
+| 🧭 | **Smart Role Recommendations** | Ranked uses your assigned role for the match, Normal automatically picks the champion's most common role, and you can also manually switch between Top / Jungle / Mid / Bot / Support in the panel |
+| 🧠 | **Auto Runes & Summoner Spells** | Automatically remembers and restores runes and summoner spells you saved manually, per champion and mode; on your first game, records the final loadout before entering the game (off by default) |
+| 📦 | **Auto Item Sets** | After locking in, writes Sona-managed client item sets by mode and role, sorting starter items, boots, core items, and follow-up items by win rate, while preserving your own item sets (off by default; not recommended for now, may scramble your item sets) |
+| 🛟 | **Multi-mode Data Fallbacks** | Supports Ranked, Normal, ARAM, Arena, and special modes; fills in missing recommendation sections automatically using available data |
 
 </details>
 
 <details>
-<summary><b>🔍 战绩查询</b>（4 项）</summary>
+<summary><b>🔍 Match History</b> (4)</summary>
 
-|  | 功能 | 说明 |
+|  | Feature | Description |
 |:---:|------|------|
-| 🔍 | **任意玩家战绩查询** | 输入召唤师名#Tag 查询近期战绩，首屏加载 20 场，可点「加载更多」继续翻页；不支持跨联盟大区查询 |
-| 🏷️ | **模式过滤** | 支持按游戏模式下拉筛选（排位/匹配/大乱斗/斗魂等），使用 SGP 接口按队列过滤 |
-| 📋 | **详细战报** | 每场显示英雄、KDA、装备、符文、召唤师技能、补刀、金币、伤害，点击可展开整局十人详情 |
-| 📎 | **Game ID 复制** | 一键复制 Game ID，配合回放功能使用 |
+| 🔍 | **Look Up Any Player's Match History** | Enter a Summoner Name#Tag to look up recent matches; loads 20 matches on the first page, with "Load More" to continue paging; cross-region lookup is not supported |
+| 🏷️ | **Mode Filter** | Filter by game mode from a dropdown (Ranked / Normal / ARAM / Arena, etc.), using the SGP API to filter by queue |
+| 📋 | **Detailed Match Reports** | Each match shows champion, KDA, items, runes, summoner spells, CS, gold, and damage; click to expand the full 10-player breakdown |
+| 📎 | **Game ID Copy** | Copy the Game ID with one click for use with the replay feature |
 
 </details>
 
 <details>
-<summary><b>👥 社交</b>（10 项）</summary>
+<summary><b>👥 Social</b> (10)</summary>
 
-|  | 功能 | 说明 |
+|  | Feature | Description |
 |:---:|------|------|
-| ✏️ | **解锁自定义签名** | 移除客户端对签名编辑的禁用限制 |
-| 📱 | **增强在线状态** | 支持手机在线、隐身等额外状态，并在客户端启动时恢复上次选择 |
-| 🖼️ | **自定义生涯背景** | 可从所有皮肤中选择生涯背景（不限于已拥有，好友可见），支持搜索和分页懒加载 |
-| 🎏 | **自定义挑战旗帜** | 在挑战身份页面选择任意旗帜作为本地展示（仅自己可见），支持段位旗帜与未拥有旗帜 |
-| 👥 | **开黑好友标记** | 同一对局中的好友用相同颜色标记，一眼看出谁在开黑 |
-| ⏱️ | **增强游戏中好友状态** | 右侧好友列表显示游戏中好友的模式和实时对局时长 |
-| 🎭 | **段位伪装** | 伪装好友列表名片中显示的段位（好友可见），支持黑铁到最强王者任选，一键恢复真实段位 |
-| 🚫 | **卸下头像边框** | 一键移除头像框装饰，恢复干净头像 |
-| 🏅 | **卸下身份徽章** | 一键清空头像下方的三个挑战徽章展示位 |
-| 🧹 | **卸下头像** | 一键恢复客户端默认召唤师头像 |
+| ✏️ | **Unlock Custom Status Message** | Removes the client's restriction on editing your status message |
+| 📱 | **Enhanced Availability** | Supports extra statuses such as Mobile and Invisible, and restores your last choice when the client starts |
+| 🖼️ | **Custom Profile Background** | Choose from all skins as your profile background (not limited to owned skins, visible to friends), with search and paginated lazy loading |
+| 🎏 | **Custom Challenge Banner** | Pick any banner on the Challenges identity page to display locally (visible only to you), including ranked banners and banners you don't own |
+| 👥 | **Premade Friend Markers** | Friends in the same match are marked in the same color, so you can see at a glance who is queued together |
+| ⏱️ | **Enhanced In-game Friend Status** | The friends list on the right shows in-game friends' mode and live match duration |
+| 🎭 | **Rank Disguise** | Disguise the rank shown on your friends-list card (visible to friends), choose anything from Iron to Challenger, and restore your real rank in one click |
+| 🚫 | **Remove Avatar Border** | Removes avatar frame decorations in one click for a clean avatar |
+| 🏅 | **Remove Identity Badges** | Clears all three challenge badge display slots below your avatar in one click |
+| 🧹 | **Remove Avatar** | Restores the client's default Summoner icon in one click |
 
 </details>
 
 <details>
-<summary><b>🎨 美化</b>（9 项）</summary>
+<summary><b>🎨 Beautify</b> (9)</summary>
 
-|  | 功能 | 说明 |
+|  | Feature | Description |
 |:---:|------|------|
-| 🎨 | **美化页面** | 侧边栏「美化」分页，集中管理客户端视觉美化功能 |
-| 🖼️ | **自定义主页壁纸** | 支持将 `assets` 中的图片 / 视频设为主页背景，可拖动、缩放调整取景，并调节模糊和底色 |
-| 🪄 | **壁纸模式与场景毛玻璃** | 隐藏首页活动中心、清空右侧栏背景，并单独调节模式选择、组队大厅等场景的毛玻璃强度 |
-| 🎲 | **随机壁纸** | 客户端启动时从主页壁纸列表随机应用一张，并尽量避免和上次重复 |
-| 🧊 | **好友栏毛玻璃** | 独立调节右侧好友栏和壁纸模式侧栏的模糊与底色强度 |
-| 🧭 | **顶部导航栏美化** | 支持调节导航栏模糊强度，并可隐藏图标分隔线与底部边框 |
-| ↔️ | **好友列表可收起** | 好友列表左侧的把手点击或向右拖动即可收起，露出更多壁纸；收起后把手停在窗口右边缘，点击即可展开 |
-| 🧑‍🎤 | **自定义头像** | 支持多头像列表与点击切换；双方安装 Sona 时可同步显示，并为离线好友保留本地缓存 |
-| 🌈 | **流光召唤师名** | 自定义渐变起止色和角度，平滑循环流动，并同步到好友栏、组队大厅与英雄选择界面 |
-| 📦 | **资源管理** | 一键打开 `assets` 目录；输入文件名即可录入，可省略 `.png` / `.mp4` 等后缀并支持子目录，从资源列表拖到壁纸或头像区即可使用 |
+| 🎨 | **Beautify Page** | A "Beautify" sidebar tab that brings all client visual beautification features together |
+| 🖼️ | **Custom Home Wallpaper** | Supports setting images / videos from `assets` as the home background, drag and zoom to adjust the framing, and adjust blur and tint |
+| 🪄 | **Wallpaper Mode and Scene Frosted Glass** | Hides the home activity center, clears the right sidebar background, and separately adjusts frosted glass strength for scenes such as mode select and the lobby |
+| 🎲 | **Random Wallpaper** | Applies a random wallpaper from the home wallpaper list on client start, avoiding repeats of the last one when possible |
+| 🧊 | **Friends List Frosted Glass** | Independently adjusts blur and tint strength for the right friends list and the wallpaper-mode sidebar |
+| 🧭 | **Top Navbar Beautify** | Adjust navbar blur strength, and optionally hide icon separators and the bottom border |
+| ↔️ | **Collapsible Friends List** | Click or drag the handle on the left side of the friends list to the right to collapse it and reveal more wallpaper; once collapsed, the handle stays at the right edge of the window, and clicking it expands the list |
+| 🧑‍🎤 | **Custom Avatars** | Supports a multi-avatar list with click-to-switch; synced and displayed when both sides have Sona installed, with a local cache kept for offline friends |
+| 🌈 | **Flowing Summoner Names** | Customize gradient start/end colors and angle with a smooth looping flow, synced to the friends list, lobby, and champion select |
+| 📦 | **Asset Manager** | Opens the `assets` folder in one click; enter a filename to register it, extensions like `.png` / `.mp4` are optional and subfolders are supported; drag from the asset list onto the wallpaper or avatar area to use it |
 
 </details>
 
 <details>
-<summary><b>🧰 工具</b>（7 项）</summary>
+<summary><b>🧰 Tools</b> (7)</summary>
 
-|  | 功能 | 说明 |
+|  | Feature | Description |
 |:---:|------|------|
-| 🎬 | **回放观看** | 输入 Game ID 下载或直接观看对局回放 |
-| 💾 | **设置备份/恢复** | 备份客户端设置（常规配置 + 热键），按账号保存多个命名存档 |
-| 🎁 | **通行证奖励领取** | 展示所有待选择奖励，可按奖励规则勾选领取，也可「一键领取」全部 |
-| 🪟 | **窗口特效** | 毛玻璃、亚克力、混合、云母（Win11）、透明等窗口视觉效果 |
-| ✨ | **全局粒子美化** | 为客户端添加星光粒子背景效果 |
-| 🏆 | **2026 年度总结** | 面板侧边栏一键生成年度报告，可在「全年 / 峡谷 / 海斗」三种口径间切换：年度人设、全年账单、月度足迹、本命英雄、高光时刻、深夜局与最肝的一天、开黑搭子；全年总结附模式分布，峡谷总结附位置分布与补刀视野，海斗总结附海斗战力与海克斯强化 |
-| 🔔 | **自动热更新** | 启动后在后台检查新版本，有新版本自动下载，按 Ctrl+Enter 重启客户端即可生效；新版本出错会自动回退，可在设置中关闭 |
-| 🔧 | **开发者调试面板** | 完整的 LCU API 调试工具，含战绩、聊天、回放、配装、签名解析和对局分析模拟等 |
+| 🎬 | **Replay Viewing** | Enter a Game ID to download or watch a match replay directly |
+| 💾 | **Settings Backup / Restore** | Back up client settings (general config + hotkeys), saving multiple named snapshots per account |
+| 🎁 | **Pass Reward Claiming** | Lists all pending reward choices; tick rewards to claim according to reward rules, or "Claim All" in one click |
+| 🪟 | **Window Effects** | Frosted glass, acrylic, unified, mica (Win11), transparent, and other window visual effects |
+| ✨ | **Global Particle Beautification** | Adds a starry particle background effect to the client |
+| 🏆 | **2026 Year in Review** | Generate a yearly report in one click from the panel sidebar, switchable between three views — "All Year / Rift / Hextech ARAM": yearly persona, yearly totals, monthly footprint, signature champion, highlight moments, late-night games and your grindiest day, premade partners; the All Year summary includes mode distribution, the Rift summary includes role distribution with CS and vision, and the Hextech ARAM summary includes Hextech ARAM rating and Hextech augments |
+| 🔔 | **Automatic Hot Updates** | Checks for new versions in the background after startup and downloads them automatically; press Ctrl+Enter to restart the client and take effect. Broken versions roll back automatically, and it can be disabled in Settings |
+| 🔧 | **Developer Debug Panel** | A full set of LCU API debugging tools, including match history, chat, replays, builds, status message parsing, and match analysis simulation |
 
 </details>
 
 <details>
-<summary><b>🖥️ 界面</b>（8 项）</summary>
+<summary><b>🖥️ Interface</b> (8)</summary>
 
-|  | 功能 | 说明 |
+|  | Feature | Description |
 |:---:|------|------|
-| 🏠 | **Sona 入口** | 客户端 Play 按钮旁的快捷入口，可在设置中隐藏（隐藏后仍可用快捷键呼出面板） |
-| ⌨️ | **快捷键** | 按 F1（可配置 F1~F5）随时呼出/关闭面板 |
-| 🚀 | **快速大厅模式** | 点击 Play 时跳过模式选择，直接进入预设队列的组队大厅 |
-| 🗂️ | **游戏模式过滤** | 在玩家对战页面按需隐藏不常玩的队列入口 |
-| 🧹 | **客户端界面精简** | 可隐藏首页云顶之弈、经典模式入口、顶部右侧导航文字和赛事直播浮窗 |
-| 🎨 | **恢复炫彩分页** | 在国服藏品页面恢复被隐藏的「炫彩」子分页 |
-| 🌐 | **多语言界面** | 支持简体中文、英文和自动跟随客户端语言 |
-| 🔄 | **DOM 自愈** | 客户端 Ember.js 刷新 DOM 后自动补回所有注入功能 |
+| 🏠 | **Sona Entry** | A quick entry next to the client's Play button, can be hidden in Settings (the hotkey still opens the panel when hidden) |
+| ⌨️ | **Hotkey** | Press F1 (configurable F1-F5) to open / close the panel at any time |
+| 🚀 | **Quick Lobby Mode** | Clicking Play skips mode selection and goes straight into the lobby for your preset queue |
+| 🗂️ | **Game Mode Filter** | Hide queue entries you rarely play on the PvP page as needed |
+| 🧹 | **Client UI Cleanup** | Optionally hide the home page's Teamfight Tactics and Classic mode entries, the top-right navbar labels, and the esports broadcast popup |
+| 🎨 | **Restore Chromas Tab** | Restores the hidden "Chromas" sub-tab on the CN server Collection page |
+| 🌐 | **Multi-language Interface** | Supports Simplified Chinese, English, and automatically following the client language |
+| 🔄 | **DOM Self-healing** | Automatically restores all injected features after the client's Ember.js refreshes the DOM |
 
 </details>
 
 <br>
 
-<h2 id="效果展示">🖼️ 效果展示</h2>
+<h2 id="screenshots">🖼️ Screenshots</h2>
 
 <details>
-<summary><b>英雄选择界面增强</b></summary>
+<summary><b>Champion Select Enhancement</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/英雄选择界面增强.png" alt="英雄选择界面增强" width="100%">
+  <img src="markdown/examples/英雄选择界面增强.png" alt="Champion Select Enhancement" width="100%">
 </p>
 
-<p align="center"><em>▲ 选人阶段显示队友近期胜率、KDA、头像粒子特效，并支持点击头像查看战绩。</em></p>
+<p align="center"><em>▲ Champion select shows teammates' recent win rates, KDA, and portrait particle effects, and supports clicking a portrait to view match history.</em></p>
 
 </details>
 
 <details>
-<summary><b>英雄 T 级展示</b></summary>
+<summary><b>Champion Tier Display</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/英雄选择T级展示.png" alt="英雄选择 T 级展示" width="100%">
+  <img src="markdown/examples/英雄选择T级展示.png" alt="Champion Select Tier Display" width="100%">
 </p>
 
-<p align="center"><em>▲ 在英雄选择网格、己方头像和备选席展示 OP.GG T 级角标。</em></p>
+<p align="center"><em>▲ OP.GG tier badges shown in the champion select grid, on allied portraits, and on the bench.</em></p>
 
 </details>
 
 <details>
-<summary><b>配装推荐</b></summary>
+<summary><b>Build Recommendations</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/配装推荐.png" alt="配装推荐" width="100%">
+  <img src="markdown/examples/配装推荐.png" alt="Build Recommendations" width="100%">
 </p>
 
-<p align="center"><em>▲ 锁定英雄后查看当前模式的 OP.GG 配装、符文和召唤师技能推荐，并可自动识别或手动切换分路。</em></p>
+<p align="center"><em>▲ After locking in a champion, view OP.GG build, rune, and summoner spell recommendations for the current mode, with automatic role detection or manual role switching.</em></p>
 
 </details>
 
 <details>
-<summary><b>海克斯推荐</b></summary>
+<summary><b>Augment Recommendations</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/海克斯推荐.png" alt="海克斯推荐" width="100%">
+  <img src="markdown/examples/海克斯推荐.png" alt="Augment Recommendations" width="100%">
 </p>
 
-<p align="center"><em>▲ 斗魂、海斗展示海克斯推荐。</em></p>
+<p align="center"><em>▲ Arena and Hextech ARAM show Hextech augment recommendations.</em></p>
 
 </details>
 
 <details>
-<summary><b>增强组队界面</b></summary>
+<summary><b>Enhanced Lobby</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/增强组队界面.png" alt="增强组队界面" width="100%">
+  <img src="markdown/examples/增强组队界面.png" alt="Enhanced Lobby" width="100%">
 </p>
 
-<p align="center"><em>▲ 组队界面旗帜上方展示近期表现，点击成员头像区域可打开战绩面板。</em></p>
+<p align="center"><em>▲ Recent performance is shown above the lobby banner; click a member's portrait area to open the match history panel.</em></p>
 
 </details>
 
 <details>
-<summary><b>游戏中好友状态</b></summary>
+<summary><b>In-game Friend Status</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/游戏中好友显示模式和时长.png" alt="游戏中好友显示模式和时长" width="100%">
+  <img src="markdown/examples/游戏中好友显示模式和时长.png" alt="In-game Friend Mode and Duration Display" width="100%">
 </p>
 
-<p align="center"><em>▲ 好友列表中实时显示游戏中好友的模式与对局时长。</em></p>
+<p align="center"><em>▲ The friends list shows in-game friends' mode and match duration in real time.</em></p>
 
 </details>
 
 <details>
-<summary><b>自定义生涯背景</b></summary>
+<summary><b>Custom Profile Background</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/自定义生涯背景.png" alt="自定义生涯背景" width="100%">
+  <img src="markdown/examples/自定义生涯背景.png" alt="Custom Profile Background" width="100%">
 </p>
 
-<p align="center"><em>▲ 生涯背景选择器支持搜索所有皮肤，包括特殊皮肤与多形态皮肤。</em></p>
+<p align="center"><em>▲ The profile background picker supports searching all skins, including special skins and multi-form skins.</em></p>
 
 </details>
 
 <details>
-<summary><b>自定义旗帜</b></summary>
+<summary><b>Custom Banner</b></summary>
 
 <p align="center">
-  <img src="markdown/examples/自定义旗帜.png" alt="自定义旗帜" width="100%">
+  <img src="markdown/examples/自定义旗帜.png" alt="Custom Banner" width="100%">
 </p>
 
-<p align="center"><em>▲ 在挑战身份页面本地更换任意旗帜，打造更个性化的客户端展示。</em></p>
+<p align="center"><em>▲ Locally change any banner on the Challenges identity page for a more personalized client display.</em></p>
 
 </details>
 
 <br>
 
-<h2 id="安装">📦 安装</h2>
+<h2 id="installation">📦 Installation</h2>
 
-### 前置条件
+### Prerequisites
 
-- 已安装 [Pengu Loader](https://pengu.lol/) v1.1.0 及以上版本（建议使用最新版）
+- [Pengu Loader](https://pengu.lol/) v1.1.0 or later installed (latest recommended)
 
-### 安装步骤
+### Installation Steps
 
-1. 前往 [Pengu Loader 项目地址](https://github.com/PenguLoader/PenguLoader)，在 Release 中下载最新版 `setup.exe` 并安装。打开后如下图显示 ready 即表示安装成功，之后不再需要打开该软件，正常启动 LOL 即可。如果需要你选择 LOL 路径，选择到「英雄联盟」文件夹即可。
+1. Go to the [Pengu Loader repository](https://github.com/PenguLoader/PenguLoader), download the latest `setup.exe` from Releases, and install it. When it opens and shows ready as in the image below, installation succeeded; you no longer need to open the program, just start LoL normally. If it asks you to choose the LoL path, select the "League of Legends" folder.
 
 <p align="center">
 <img src="markdown/pengu1.png" alt="Pengu Loader" width="70%">
 </p>
 
-2. 从本项目的 [Releases](https://github.com/WJZ-P/sona/releases) 下载最新的 `sona-vX.Y.Z.zip`（**不要下载项目源码使用**），解压得到 `sona` 文件夹。文件夹里应该有 `index.js` 和 `assets` 文件夹。从 v1.12.0 起支持热更新，之后的新版本会自动下载，不用再重复安装。
+2. Download the latest `sona-vX.Y.Z.zip` from this project's [Releases](https://github.com/WJZ-P/sona/releases) (**do not download the source code to use**), and extract it to get the `sona` folder. The folder should contain `index.js` and an `assets` folder. Hot updates have been supported since v1.12.0; newer versions download automatically, so you don't need to reinstall.
 
-3. 在 Pengu Loader 中点击上方的 Plugins，再点右下角「打开插件目录」，把 `sona` 文件夹整个拖进去（Loader 不支持直接拖入文件）。
-
-<p align="center">
-<img src="markdown/path.png" alt="插件目录" width="70%">
-</p>
-
-4. 回到 Loader 点「刷新」，像下图一样看到 sona 被勾选就是安装成功了，接着重启客户端即可。
+3. In Pengu Loader, click Plugins at the top, then click "Open plugins folder" in the bottom-right corner, and drag the whole `sona` folder in (the Loader does not support dragging files directly).
 
 <p align="center">
-<img src="markdown/pengu2.png" alt="Pengu Loader 插件列表" width="70%">
+<img src="markdown/path.png" alt="Plugins folder" width="70%">
 </p>
 
-> 💡 **升级新版本**：下载新的压缩包直接覆盖解压即可，**不要先删除整个 `sona` 文件夹**，否则 `assets` 里你放的壁纸、头像等自定义资源会一起丢失。插件设置保存在 Pengu Loader 的 DataStore 中，升级不受影响。Sona 启动时也会自动检查新版本并提示。
+4. Go back to the Loader and click "Refresh"; if you see sona checked like in the image below, installation succeeded. Then restart the client.
+
+<p align="center">
+<img src="markdown/pengu2.png" alt="Pengu Loader plugin list" width="70%">
+</p>
+
+> 💡 **Upgrading to a new version**: download the new archive and extract it directly over the old one; **do not delete the whole `sona` folder first**, otherwise the custom wallpapers, avatars, and other assets you put in `assets` will be lost too. Plugin settings are stored in Pengu Loader's DataStore and are unaffected by upgrades. Sona also checks for new versions automatically on startup and notifies you.
 
 <br>
 
-<h2 id="使用">🚀 使用</h2>
+<h2 id="usage">🚀 Usage</h2>
 
-1. 启动英雄联盟客户端
-2. 点击 Play 按钮旁的 **Sona 头像图标**，或按 **F1**（可在设置页改为 F1~F5）打开面板
-3. 在侧边栏切换页面：
-   - **工具** — 对局、配装、战绩、社交、界面相关的功能开关与配置
-   - **美化** — 主页壁纸、毛玻璃、导航栏、自定义头像、流光昵称、资源管理
-   - **领取** — 通行证待选奖励领取
-   - **设置** — 界面语言、面板快捷键、隐藏入口图标、全局粒子、开发者模式
-4. 所有设置自动持久化，下次启动自动恢复
-
-<br>
-
-<h2 id="注意事项">⚠️ 注意事项</h2>
-
-1. **需要 Pengu Loader** — 本插件运行在 Pengu Loader 之上，不能独立使用。请先安装 [Pengu Loader](https://pengu.lol/) v1.1.0+。
-
-2. **客户端环境限制** — 插件运行在英雄联盟客户端内置浏览器中，直接通过 fetch 调用 LCU API，无需额外配置端口或 Token。
-
-3. **工作方式** — 客户端控制通过 LCU API 与 DOM 注入完成，不注入游戏进程；配装数据会使用 OP.GG、ARAM.GG 等外部数据源。段位伪装仅影响好友列表名片，不影响实际排位数据。
-
-4. **设置备份** — 备份存储在 Sona DataStore 中，按 PUUID 隔离不同账号，避免客户端重启后丢失。
-
-5. **战绩查询** — 战绩查询优先使用 SGP 接口，支持按队列模式过滤；部分大区、网络或客户端状态异常时会回退到客户端原生接口，仍可能查询失败。
-
-6. **好友同步** — 自定义头像与流光昵称通过签名中的隐藏配置同步，双方均安装并启用 Sona 时才能互相显示。
+1. Start the League of Legends client
+2. Click the **Sona avatar icon** next to the Play button, or press **F1** (configurable to F1-F5 on the Settings page) to open the panel
+3. Switch pages from the sidebar:
+   - **Tools** — toggles and settings for match, build, match history, social, and interface features
+   - **Beautify** — home wallpaper, frosted glass, navbar, custom avatars, flowing names, and asset management
+   - **Rewards** — claim pending pass rewards
+   - **Settings** — interface language, panel hotkey, hiding the entry icon, global particles, and Developer Mode
+4. All settings are persisted automatically and restored on the next launch
 
 <br>
 
-<h2 id="技术架构">🏗️ 技术架构</h2>
+<h2 id="notes">⚠️ Notes</h2>
+
+1. **Pengu Loader required** — This plugin runs on top of Pengu Loader and cannot be used standalone. Please install [Pengu Loader](https://pengu.lol/) v1.1.0+ first.
+
+2. **Client environment limitations** — The plugin runs in the League of Legends client's built-in browser and calls the LCU API directly via fetch, with no need to configure a port or token.
+
+3. **How it works** — Client control is done through the LCU API and DOM injection, without injecting into the game process; build data uses external data sources such as OP.GG and ARAM.GG. Rank disguise only affects the friends-list card and does not affect actual ranked data.
+
+4. **Settings backup** — Backups are stored in Sona's DataStore, isolated per account by PUUID, so they aren't lost when the client restarts.
+
+5. **Match history** — Match history prefers the SGP API and supports filtering by queue mode; in some regions, or when the network or client state is abnormal, it falls back to the client's native API, which may still fail.
+
+6. **Friend sync** — Custom avatars and flowing names are synced through hidden config in status messages, and are only visible to each other when both sides have Sona installed and enabled.
+
+<br>
+
+<h2 id="architecture">🏗️ Architecture</h2>
 
 <details>
-<summary>点击展开</summary>
+<summary>Click to expand</summary>
 
 ```mermaid
 flowchart TD
-  Client["League Client<br/>Ember.js + 内置 Chromium"] --> Pengu["Pengu Loader v1.1.0+<br/>init(context) → load()"]
+  Client["League Client<br/>Ember.js + built-in Chromium"] --> Pengu["Pengu Loader v1.1.0+<br/>init(context) → load()"]
 
   subgraph Sona["Sona Plugin"]
     direction TB
-    UI["React App<br/>面板 UI"]
-    Features["Features<br/>功能模块"]
-    Injections["Injections<br/>DOM 注入"]
-    Hooks["Ember Hook / XHR 规则<br/>init 阶段挂载"]
+    UI["React App<br/>panel UI"]
+    Features["Features<br/>feature modules"]
+    Injections["Injections<br/>DOM injections"]
+    Hooks["Ember Hook / XHR rules<br/>mounted during init"]
     LCU["LCUManager<br/>REST + WebSocket"]
-    Store["SonaStore<br/>持久配置"]
-    Injector["InjectorManager<br/>DOM 自愈守护"]
+    Store["SonaStore<br/>persistent config"]
+    Injector["InjectorManager<br/>self-healing DOM guardian"]
     UI --> LCU
     Features --> LCU
     Injections --> Injector
@@ -392,80 +392,80 @@ flowchart TD
 
   Pengu --> Sona
   LCU --> LCUAPI["LCU API"]
-  Features --> Ext["外部数据源<br/>OP.GG · ARAM.GG · SGP 战绩"]
+  Features --> Ext["External data sources<br/>OP.GG · ARAM.GG · SGP match history"]
 ```
 
-**核心设计理念：**
+**Core design principles:**
 
-- **LCUManager** — REST + WebSocket 双通道统一管理，所有 LCU 交互集中在一个单例中；战绩查询优先走 SGP，失败时回退客户端原生接口
-- **InjectorManager** — 单一 MutationObserver + requestAnimationFrame 节流，注入点被客户端刷掉后自动补回（自愈机制）
-- **Ember Hook** — 在 `init` 阶段通过 Pengu 的 RCP API 拦截 `getEmber()`，从组件层面修改客户端行为
-- **XHR 规则** — 在 `init` 阶段挂载请求改写规则，例如屏蔽客户端的广告弹窗请求
-- **SonaStore** — 内存缓存 + DataStore 持久化 + 变化监听，类型安全的配置管理
-- **功能驱动** — 所有功能通过 store 配置开关控制，监听变化自动开启/关闭
-- **轻量 i18n** — 字典式中英文翻译，`auto` 模式跟随客户端 `html lang`
+- **LCUManager** — unified dual-channel REST + WebSocket management, with all LCU interactions centralized in one singleton; match history prefers SGP and falls back to the client's native API on failure
+- **InjectorManager** — a single MutationObserver throttled with requestAnimationFrame re-adds injection points automatically when the client wipes them (self-healing mechanism)
+- **Ember Hook** — intercepts `getEmber()` via Pengu's RCP API during `init` to modify client behavior at the component level
+- **XHR rules** — request rewrite rules mounted during `init`, e.g. blocking the client's ad popup requests
+- **SonaStore** — in-memory cache + DataStore persistence + change listeners, for type-safe config management
+- **Feature-driven** — every feature is controlled by a store config toggle that turns it on / off automatically when the value changes
+- **Lightweight i18n** — dictionary-based Chinese / English translations; `auto` mode follows the client's `html lang`
 
 </details>
 
 <br>
 
-<h2 id="项目结构">📁 项目结构</h2>
+<h2 id="project-structure">📁 Project Structure</h2>
 
 <details>
-<summary>点击展开</summary>
+<summary>Click to expand</summary>
 
 ```
 sona/
 ├── src/
-│   ├── shell/                         # 热更新壳：选择 / 执行本体、后台下载新版本、崩溃回滚
-│   ├── index.tsx                      # 本体入口（init / load 生命周期）
-│   ├── App.tsx                        # 主应用（侧边栏 + 页面路由）
-│   ├── i18n/                          # 轻量多语言（中 / 英 / 跟随客户端）
+│   ├── shell/                         # Hot-update shell: selects / runs the core, downloads new versions in the background, rolls back on crash
+│   ├── index.tsx                      # Core entry (init / load lifecycle)
+│   ├── App.tsx                        # Main app (sidebar + page routing)
+│   ├── i18n/                          # Lightweight i18n (Chinese / English / follow client)
 │   ├── data/
-│   │   └── champion-balance.json      # 各模式英雄平衡数据（CI 定期自动同步）
+│   │   └── champion-balance.json      # Per-mode champion balance data (auto-synced by CI)
 │   ├── lib/
-│   │   ├── lcu.ts                     # LCU REST + WebSocket 封装、SGP 战绩查询
-│   │   ├── store.ts                   # 配置管理（DataStore 持久化 + 变化监听）
-│   │   ├── features.ts                # 功能开关的生命周期注册
-│   │   ├── features/                  # 独立功能模块（自动接受、秒选 / Ban、配装推荐、对局分析……）
-│   │   │   └── beautify-client/       # 客户端美化（壁纸、毛玻璃、导航栏、自定义头像、流光昵称）
-│   │   ├── injections.ts              # DOM 注入点注册中心
-│   │   ├── InjectorManager.ts         # 全局 MutationObserver 守护（DOM 自愈）
-│   │   ├── ember-hook.ts              # 基于 RCP API 的 Ember 组件 Hook
-│   │   ├── xhr/                       # XHR 请求改写规则
-│   │   ├── opgg-api.ts                # OP.GG 配装 / 符文 / T 级数据
-│   │   ├── aramgg-api.ts              # ARAM.GG 海克斯大乱斗数据
-│   │   ├── player-strength-score.ts   # 牛马检测器 / 对局分析的评分算法
-│   │   ├── hex-mayhem-score.ts        # 海克斯大乱斗「海斗战力」评分算法
-│   │   ├── annual-report.ts           # 年度总结（全年 / 峡谷 / 海斗）的数据拉取与统计
-│   │   ├── champ-select-puuid.ts      # 匿名选人模式的 PUUID 还原
-│   │   ├── image-hosting-service.ts   # 自定义头像图床上传
-│   │   ├── update-checker.ts          # 版本更新检查
-│   │   ├── shell-env.ts / core-style.ts # 热更新本体的运行环境与样式注入
-│   │   ├── plugin-resolver.ts         # 插件资源路径解析
-│   │   ├── assets.ts                  # 游戏资源映射（装备 / 技能 / 英雄 / 符文 / 队列 / 地图）
-│   │   ├── modal.ts                   # 面板显隐 + 快捷键
-│   │   ├── hooks.ts                   # React 自定义 hooks
-│   │   ├── logger.ts                  # 日志系统
-│   │   └── utils.ts                   # 工具函数
+│   │   ├── lcu.ts                     # LCU REST + WebSocket wrapper, SGP match history
+│   │   ├── store.ts                   # Config management (DataStore persistence + change listeners)
+│   │   ├── features.ts                # Feature toggle lifecycle registration
+│   │   ├── features/                  # Standalone feature modules (auto accept, instant pick / ban, build recommendations, match analysis...)
+│   │   │   └── beautify-client/       # Client beautification (wallpaper, frosted glass, navbar, custom avatars, flowing names)
+│   │   ├── injections.ts              # DOM injection point registry
+│   │   ├── InjectorManager.ts         # Global MutationObserver guardian (DOM self-healing)
+│   │   ├── ember-hook.ts              # Ember component hook based on the RCP API
+│   │   ├── xhr/                       # XHR request rewrite rules
+│   │   ├── opgg-api.ts                # OP.GG builds / runes / tier data
+│   │   ├── aramgg-api.ts              # ARAM.GG Hextech ARAM data
+│   │   ├── player-strength-score.ts   # Rating algorithm for Deadweight Detector / match analysis
+│   │   ├── hex-mayhem-score.ts        # Hextech ARAM "Hextech ARAM rating" scoring algorithm
+│   │   ├── annual-report.ts           # Data fetching and stats for Year in Review (All Year / Rift / Hextech ARAM)
+│   │   ├── champ-select-puuid.ts      # PUUID recovery in anonymous champion select
+│   │   ├── image-hosting-service.ts   # Image hosting upload for custom avatars
+│   │   ├── update-checker.ts          # Version update checker
+│   │   ├── shell-env.ts / core-style.ts # Runtime env and style injection for the hot-updated core
+│   │   ├── plugin-resolver.ts         # Plugin asset path resolution
+│   │   ├── assets.ts                  # Game asset mapping (items / spells / champions / runes / queues / maps)
+│   │   ├── modal.ts                   # Panel visibility + hotkey
+│   │   ├── hooks.ts                   # React custom hooks
+│   │   ├── logger.ts                  # Logging system
+│   │   └── utils.ts                   # Utility functions
 │   ├── types/
-│   │   ├── lcu.ts                     # LCU API 类型定义
-│   │   └── sgp.ts                     # SGP 战绩接口类型定义
+│   │   ├── lcu.ts                     # LCU API type definitions
+│   │   └── sgp.ts                     # SGP match history API type definitions
 │   ├── components/
-│   │   ├── pages/                     # 主页 / 工具 / 美化 / 领取 / 更新 / 设置 / 关于 / 调试
-│   │   └── ui/                        # 通用组件与弹窗（战绩、整局详情、对局分析、配装推荐、生涯背景、旗帜……）
-│   └── styles/                        # 页面与组件样式
+│   │   ├── pages/                     # Home / Tools / Beautify / Rewards / Update / Settings / About / Debug
+│   │   └── ui/                        # Shared components and modals (match history, full match details, match analysis, build recommendations, profile background, banner...)
+│   └── styles/                        # Page and component styles
 ├── scripts/
-│   └── update-champion-balance.ts     # 从 Fandom LoL Wiki 抓取模式平衡数据
+│   └── update-champion-balance.ts     # Scrapes per-mode balance data from the Fandom LoL Wiki
 ├── .github/
 │   └── workflows/
-│       ├── release.yml                # 推 v* tag 自动构建并发布 Release
-│       └── update-balance.yml         # 每周定时同步平衡数据并自动发布补丁版本
-├── assets/                            # 静态资源（Sona 头像）
-├── markdown/                          # README 配图
-├── CHANGELOG.md                       # 版本变更日志
-├── pengu.yml                          # Pengu 插件元信息
-├── pengu.d.ts                         # Pengu Loader API 类型声明
+│       ├── release.yml                # Auto-build and publish a Release when a v* tag is pushed
+│       └── update-balance.yml         # Weekly scheduled balance data sync with automatic patch releases
+├── assets/                            # Static assets (Sona avatar)
+├── markdown/                          # README images
+├── CHANGELOG.md                       # Version changelog
+├── pengu.yml                          # Pengu plugin metadata
+├── pengu.d.ts                         # Pengu Loader API type declarations
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
@@ -476,55 +476,55 @@ sona/
 
 <br>
 
-<h2 id="交流群">💬 交流群</h2>
+<h2 id="community">💬 Community</h2>
 
-欢迎加入交流群一起讨论使用技巧、反馈问题或提建议！
+Welcome to join the community to discuss tips, report issues, or share suggestions!
 
 <p align="center">
-  <img src="markdown/group.jpg" alt="Sona 交流群" width="280">
+  <img src="markdown/group.jpg" alt="Sona community group" width="280">
 </p>
 
 <br>
 
 <h2 id="to-do-list">📝 To Do List</h2>
 
-- [ ] **对局数据看板**（实时数据统计）
+- [ ] **Match data dashboard** (real-time statistics)
 
 <details>
-<summary>已完成（32 项）</summary>
+<summary>Completed (32)</summary>
 
-- [x] **自动接受对局**
-- [x] **大乱斗无CD换英雄**
-- [x] **秒选 / 自动 Ban 英雄队列**（按优先级跳过不可用英雄）
-- [x] **牛马检测器**（自动查战绩 + 综合评分 + 队内评级 + 聊天框发送）
-- [x] **英雄选择头像粒子特效**（5 档胜率视觉反馈）
-- [x] **战绩查询系统**（分页加载 + 模式过滤 + 整局详情）
-- [x] **自动配置符文 & 召唤师技能**（按英雄和模式自动记忆与恢复）
-- [x] **自动配装**（按模式和分路写入推荐装备集，暂不推荐使用）
-- [x] **OP.GG 配装推荐面板**（装备/符文/召唤师技能/海克斯/matchup，游戏中也可查看）
-- [x] **自定义生涯背景**（全皮肤选择器）
-- [x] **自定义挑战旗帜**
-- [x] **开黑好友标记**（同局好友颜色分组）
-- [x] **增强游戏中好友状态**（模式 + 实时对局时长）
-- [x] **组队界面增强**（点击头像看战绩 + 近期表现）
-- [x] **段位伪装**
-- [x] **回放下载 & 观看**
-- [x] **设置备份/恢复**（常规配置 + 热键双通道，DataStore 持久化）
-- [x] **增强在线状态**（手机在线/隐身 + 持久化恢复）
-- [x] **全局粒子美化**
-- [x] **全局战力分析弹窗**（双方胜率/KDA/段位胜点/开黑分组 + 客户端内嵌按钮）
-- [x] **对局结束自动返回房间**（自动排队/仅返回房间 + 开黑车队保留 + 重试机制）
-- [x] **平衡性调整 buff 提示**（六种特殊模式数值调整悬停展示 + 每周自动同步）
-- [x] **隐私 / 匿名模式队友分析**（匿名身份匹配 + 真实昵称回填 + 换楼同步）
-- [x] **智能分路配装**（排位分配位置/英雄常见分路/手动切换）
-- [x] **选人阶段快捷退出与红蓝方提示**
-- [x] **快速大厅与游戏模式过滤**
-- [x] **通行证奖励领取**（按需勾选 + 一键领取）
-- [x] **客户端界面精简**（隐藏云顶之弈 / 经典模式 / 右侧导航文字 / 赛事直播浮窗）
-- [x] **客户端美化**（主页壁纸/随机壁纸/毛玻璃/导航栏/自定义头像/流光昵称）
-- [x] **好友可见自定义头像**（图床上传 + 签名零宽字符同步 + 离线缓存）
-- [x] **多语言支持**（简体中文/英文/自动跟随客户端语言）
-- [x] **DOM 自愈注入机制**
+- [x] **Auto Accept Matches**
+- [x] **ARAM No-Cooldown Champion Swaps**
+- [x] **Auto Pick / Auto Ban Champion Queue** (skips unavailable champions by priority)
+- [x] **Deadweight Detector** (automatic match lookup + overall rating + team ranking + chat post)
+- [x] **Champion Select Portrait Particle Effects** (5-tier win rate visual feedback)
+- [x] **Match History System** (paginated loading + mode filter + full match details)
+- [x] **Auto Runes & Summoner Spells** (auto remember and restore per champion and mode)
+- [x] **Auto Item Sets** (writes recommended item sets by mode and role; not recommended for now)
+- [x] **OP.GG Build Recommendation Panel** (items / runes / summoner spells / Hextech augments / matchups, viewable in-game too)
+- [x] **Custom Profile Background** (all-skin picker)
+- [x] **Custom Challenge Banner**
+- [x] **Premade Friend Markers** (color grouping for friends in the same match)
+- [x] **Enhanced In-game Friend Status** (mode + live match duration)
+- [x] **Lobby Enhancement** (click avatar for match history + recent performance)
+- [x] **Rank Disguise**
+- [x] **Replay Download & Viewing**
+- [x] **Settings Backup / Restore** (general config + hotkeys, persisted in DataStore)
+- [x] **Enhanced Availability** (mobile / invisible + persisted restore)
+- [x] **Global Particle Beautification**
+- [x] **Global Match Analysis Popup** (both teams' win rate / KDA / rank and LP / premade groups + in-client button)
+- [x] **Auto Return to Lobby After Match** (auto queue / return only + keep premade party + retry logic)
+- [x] **Balance Buff Tooltips** (hover display of balance value adjustments in six special modes + weekly auto-sync)
+- [x] **Teammate Analysis in Privacy / Anonymous Mode** (anonymous identity matching + real nickname backfill + sync on swaps)
+- [x] **Smart Role Builds** (assigned role in Ranked / champion's common role / manual switching)
+- [x] **Quick Exit in Champion Select and Blue/Red Side Indicator**
+- [x] **Quick Lobby and Game Mode Filter**
+- [x] **Pass Reward Claiming** (tick as needed + claim all in one click)
+- [x] **Client UI Cleanup** (hide Teamfight Tactics / Classic mode / right navbar labels / esports broadcast popup)
+- [x] **Client Beautification** (home wallpaper / random wallpaper / frosted glass / navbar / custom avatars / flowing names)
+- [x] **Friends-visible Custom Avatars** (image hosting upload + zero-width character status sync + offline cache)
+- [x] **Multi-language Support** (Simplified Chinese / English / automatically follow client language)
+- [x] **Self-healing DOM Injection**
 
 </details>
 
@@ -532,7 +532,7 @@ sona/
 
 <h2 id="license">📄 License</h2>
 
-该项目签署了 AGPL-3.0 授权许可，详情请参阅 [LICENSE](https://github.com/WJZ-P/sona/blob/main/LICENSE)
+This project is licensed under AGPL-3.0. See [LICENSE](https://github.com/WJZ-P/sona/blob/main/LICENSE) for details.
 
 <br>
 
@@ -546,15 +546,15 @@ Made by **WJZ_P** with love ❤
 
 ## 🐧 LINUX DO
 
-本项目支持 [LINUX DO](https://linux.do) 社区
+This project supports the [LINUX DO](https://linux.do) community.
 
 <br>
 
 <br>
 
-<h2 id="致谢">💝 致谢</h2>
+<h2 id="acknowledgements">💝 Acknowledgements</h2>
 
-Sona 能走到今天，离不开这些前辈们的无私开源。站在前人的肩膀上，我才能看得更远。在此郑重感谢这些项目，我从它们的代码里学到了很多，真的超级感谢大家～ ₍ᐢ..ᐢ₎♡
+Sona wouldn't be where it is today without the selfless open-source work of these predecessors. Only by standing on the shoulders of those who came before can I see further. My sincere thanks to these projects — I've learned so much from their code, and I'm truly grateful to everyone ~ ₍ᐢ..ᐢ₎♡
 
 - [**BakaFT / BetterTencentLCU**](https://github.com/BakaFT/BetterTencentLCU)
 - [**imunproductive / upl**](https://github.com/imunproductive/upl)
@@ -562,22 +562,22 @@ Sona 能走到今天，离不开这些前辈们的无私开源。站在前人的
 - [**nomi-san / balance-buff-viewer**](https://github.com/nomi-san/balance-buff-viewer) 
 - [**LeagueAkari / LeagueAkari**](https://github.com/LeagueAkari/LeagueAkari) 
 
-每一个 commit、每一行注释、每一个巧妙的设计，都是前辈们留给社区的珍贵财富。Sona 只是一个小小的学习者，未来也会把自己学到的东西继续开源回馈出去。感谢每一位奉献者 ✨
+Every commit, every comment, every clever design is a precious gift our predecessors left to the community. Sona is just a humble learner, and will keep giving back by open-sourcing what it learns in the future. Thanks to every contributor ✨
 
 <br>
 
-<h2 id="重要声明">📢 重要声明</h2>
+<h2 id="important-notice">📢 Important Notice</h2>
 
-> 由于项目的特殊性，本项目 **不接受任何形式的赞助** ᕙ(⇀‸↼‶)ᕗ
+> Due to the special nature of this project, it **does not accept sponsorship of any kind** ᕙ(⇀‸↼‶)ᕗ
 >
-> 也 **不接受 Pull Request** (｡•́︿•̀｡)
+> Nor does it **accept Pull Requests** (｡•́︿•̀｡)
 >
-> 但是非常欢迎提出建议和反馈！请到 [Issues](https://github.com/WJZ-P/sona/issues) 畅所欲言～ ₍ᐢ..ᐢ₎♡
+> Suggestions and feedback are very welcome, though! Feel free to speak your mind in [Issues](https://github.com/WJZ-P/sona/issues) ~ ₍ᐢ..ᐢ₎♡
 
 <br>
 
-## 如果觉得好用，请给个 ⭐ 支持一下！ ٩(◕‿◕｡)۶
+## If you find it useful, please give it a ⭐ to show your support! ٩(◕‿◕｡)۶
 
-## ⭐ Star 历史
+## ⭐ Star History
 
 [![Stargazers over time](https://starchart.cc/WJZ-P/sona.svg?variant=adaptive)](https://starchart.cc/WJZ-P/sona)

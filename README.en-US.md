@@ -35,9 +35,9 @@
 <h1 align="center">Sona</h1>
 
 <p align="center">
-  <a href="README.md">简体中文</a>
+  <a href="README.md">English</a>
   ·
-  English
+  English (en-US)
   <br>
   <a href="#installation">Quick Start</a>
   ·
@@ -85,14 +85,14 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🎯 | **Auto Pick / Auto Ban Queue** | Configure multiple candidate champions; unavailable ones are skipped by priority. Auto pick can either lock in or only hover, and is skipped when you are autofilled in ranked. |
 | 🔄 | **ARAM Bench No Cooldown** | Removes bench swap cooldown in ARAM. |
 | 🔵 | **Side Indicator** | Reports whether your team is blue side or red side in champion-select chat. |
-| 📊 | **Deadweight Detector** | Uses matches from the current mode to calculate win rate, KDA, and a `3.0–16.0` strength score (ARAM Mayhem uses a `1000–4000` Hex score instead, also shown above teammate names), ranks teammates into tiers, and posts the result to chat (visible to yourself only, or to the whole team). |
+| 📊 | **Deadweight Detector** | Uses matches from the current mode to calculate win rate, KDA, and a `3.0-16.0` overall rating (Hextech ARAM uses a `1000-4000` Hextech ARAM rating instead, also shown above teammate names), ranks teammates into tiers, and posts the result to chat (visible to yourself only, or to the whole team). |
 | 🌟 | **Champion Select Assist** | Adds 5 win-rate particle tiers to teammate portraits, shows win rate and KDA, and opens match history on click. |
 | 🔒 | **Privacy / Anonymous Mode Support** | Keeps teammate analysis working when names are hidden, restores real names beside client aliases, and tracks player swaps. |
-| 🏷️ | **Champion Tier Badges** | Shows OP.GG tier badges on the champion grid, bench, and teammate portraits (ARAM Mayhem uses ARAM.GG data). The grid and teammate portraits have separate switches, both off by default. |
+| 🏷️ | **Champion Tier Badges** | Shows OP.GG tier badges on the champion grid, bench, and teammate portraits (Hextech ARAM uses ARAM.GG data). The grid and teammate portraits have separate switches, both off by default. |
 | 📈 | **Game Analysis Popup** | Displays both teams' win rate, KDA, rank with LP, and premade groups after entering game; a "Game Analysis" button in the in-game panel reopens it any time. |
 | 🚪 | **Champion Select Quit Button** | Adds a quick exit button to non-custom champion select so you can return to the lobby. |
 | 🔁 | **Auto Return to Lobby** | Returns to lobby after a game while keeping your premade, with "auto queue" or "return only" modes and retry logic. |
-| 🛡️ | **Balance Buff Tooltip** | Shows mode-specific balance modifiers on hover in ARAM (including ARAM Mayhem), URF, One for All, Nexus Blitz, Arena, and Ultimate Spellbook. Data is synced automatically every week. |
+| 🛡️ | **Balance Buff Tooltip** | Shows mode-specific balance modifiers on hover in ARAM (including Hextech ARAM), URF, One for All, Nexus Blitz, Arena, and Ultimate Spellbook. Data is synced automatically every week. |
 | 👍 | **Auto Honor** | Randomly honors teammates after the game. |
 | 🧩 | **Lobby Enhancement** | Click lobby member avatars for match history and show recent performance above banners. |
 
@@ -103,7 +103,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 
 |  | Feature | Description |
 |:---:|---|---|
-| 🧰 | **OP.GG Recommendation Panel** | Opens from the button under skin selection after lock-in. Shows core items, runes, summoner spells, build trends, and matchups; Arena and ARAM Mayhem also show augments. |
+| 🧰 | **OP.GG Recommendation Panel** | Opens from the button under skin selection after lock-in. Shows core items, runes, summoner spells, build trends, and matchups; Arena and Hextech ARAM also show Hextech augment recommendations. |
 | 🎮 | **In-game Build View** | A "Build Recommendations" button in the in-game panel lets you check this game's build from the client. |
 | 🧭 | **Position-aware Recommendations** | Uses your assigned role in ranked, the champion's most common role elsewhere, and offers a Top/Jungle/Mid/ADC/Support selector. |
 | 🧠 | **Auto Runes & Summoner Spells** | Remembers and restores manually saved runes and spells per champion and mode; the final loadout is learned before your first game. Off by default. |
@@ -117,7 +117,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 
 |  | Feature | Description |
 |:---:|---|---|
-| 🔍 | **Player Lookup** | Search any player by Riot ID. Loads 20 games first, with "Load more" for further pages. Cross-region lookup is not supported. |
+| 🔍 | **Look Up Any Player's Match History** | Enter a Summoner Name#Tag to look up recent matches; loads 20 matches on the first page, with "Load More" to continue paging; cross-region lookup is not supported. |
 | 🏷️ | **Mode Filter** | Filter match history by queue using SGP query tags. |
 | 📋 | **Match Details** | View champions, KDA, items, runes, spells, CS, gold, and damage; click a game for the full 10-player breakdown. |
 | 📎 | **Game ID Copy** | Copy Game ID for replay tools. |
@@ -170,7 +170,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🎁 | **Battle Pass Rewards** | Review pending choice rewards and claim only the items you select, or claim everything in one click. |
 | 🪟 | **Window Effects** | Blur-behind, acrylic, unified, mica (Win11), and transparent window effects. |
 | ✨ | **Global Particles** | Adds star-like particles to the client background. |
-| 🏆 | **2026 Year in Review** | Generates a yearly report from the panel sidebar, switchable between All modes, Summoner's Rift and ARAM Mayhem: persona, yearly totals, monthly activity, signature champions, highlight games, late-night games, and duo partners, plus mode breakdown (All), positions, CS and vision (Rift), and Hex score and augments (Mayhem). |
+| 🏆 | **2026 Year in Review** | Generates a yearly report from the panel sidebar, switchable between All Year, Rift and Hextech ARAM: yearly persona, yearly totals, monthly footprint, signature champion, highlight moments, late-night games and your grindiest day, premade partners, plus mode distribution (All Year), role distribution with CS and vision (Rift), and Hextech ARAM rating and Hextech augments (Hextech ARAM). |
 | 🔔 | **Auto Update** | Checks for a new version in the background after startup and downloads it automatically; restart the client with Ctrl+Enter to apply. Broken versions roll back automatically. Can be turned off in Settings. |
 | 🔧 | **Debug Panel** | LCU, chat, replay, builds, status-payload inspection, and mock game-analysis tools for advanced users. |
 
@@ -376,10 +376,10 @@ sona/
 │   │   ├── ember-hook.ts              # Ember component hook via RCP API
 │   │   ├── xhr/                       # XHR request rewrite rules
 │   │   ├── opgg-api.ts                # OP.GG builds / runes / tiers
-│   │   ├── aramgg-api.ts              # ARAM.GG ARAM Mayhem data
-│   │   ├── player-strength-score.ts   # Scoring for Deadweight Detector / game analysis
-│   │   ├── hex-mayhem-score.ts        # ARAM Mayhem Hex score
-│   │   ├── annual-report.ts           # Data fetching and stats for the yearly reports (All / Rift / Mayhem)
+│   │   ├── aramgg-api.ts              # ARAM.GG Hextech ARAM data
+│   │   ├── player-strength-score.ts   # Scoring for Deadweight Detector / match analysis
+│   │   ├── hex-mayhem-score.ts        # Hextech ARAM "Hextech ARAM rating" scoring algorithm
+│   │   ├── annual-report.ts           # Data fetching and stats for Year in Review (All Year / Rift / Hextech ARAM)
 │   │   ├── champ-select-puuid.ts      # PUUID recovery in anonymous champ select
 │   │   ├── image-hosting-service.ts   # Image hosting for custom avatars
 │   │   ├── update-checker.ts          # Release update checker

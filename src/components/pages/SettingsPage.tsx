@@ -30,8 +30,8 @@ export function SettingsPage() {
   const shellEnv = getShellEnv()
   const localeOptions = [
     { value: 'auto', label: t('settings.language.auto') },
-    { value: 'zh-CN', label: t('settings.language.zhCN') },
     { value: 'en-US', label: t('settings.language.enUS') },
+    { value: 'zh-CN', label: t('settings.language.zhCN') },
   ]
 
   useEffect(() => {

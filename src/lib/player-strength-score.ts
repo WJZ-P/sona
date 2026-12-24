@@ -38,7 +38,7 @@ export interface SonaGameStrengthScore {
   role: SonaStrengthRole
   win: boolean
   placement: number
-  /** WeGame 风格展示分，范围 3.0 - 16.0。 */
+  /** WeGame-style display score, range 3.0 - 16.0. */
   score: number
   breakdown: SonaScoreBreakdown
   metrics: {
@@ -56,9 +56,9 @@ export interface SonaGameStrengthScore {
 
 export interface SonaPlayerStrengthScore {
   puuid: string
-  /** WeGame 风格综合展示分，范围 3.0 - 16.0。 */
+  /** WeGame-style overall display score, range 3.0 - 16.0. */
   score: number
-  /** 未经过样本置信度、稳定性和趋势修正的原始展示分。 */
+  /** Raw display score before sample confidence, consistency, and trend adjustments. */
   rawScore: number
   confidence: number
   validGames: number
@@ -86,17 +86,17 @@ export interface SonaTeamStrengthScore {
 }
 
 export interface SonaStrengthScoreOptions {
-  /** 最近战绩权重半衰期。SGP 通常按新到旧返回，越靠前权重越高。 */
+  /** Half-life for weighting recent matches. SGP usually returns newest first, so earlier entries weigh more. */
   recencyHalfLife: number
-  /** 低于该样本数时仍计算，但会明显向中性分收缩。 */
+  /** Still calculated below this sample size, but shrinks noticeably toward the neutral score. */
   minConfidenceGames: number
-  /** 达到该样本数后视为满置信度。 */
+  /** Sample size at which confidence is considered full. */
   fullConfidenceGames: number
-  /** 样本足够时削弱极端局，避免一两场超神/爆炸扭曲评分。 */
+  /** Dampen extreme games when there are enough samples, so one or two pop-off/disaster games do not distort the rating. */
   trimOutliers: boolean
-  /** 早期投降局数据不完整，默认跳过。 */
+  /** Early surrender games have incomplete data; skipped by default. */
   skipEarlySurrender: boolean
-  /** 有挂机队友的对局会明显污染表现数据，默认跳过。 */
+  /** Games with an AFK teammate noticeably pollute performance data; skipped by default. */
   skipAfkTeammate: boolean
 }
 
@@ -108,7 +108,7 @@ const INTERNAL_MAX_SCORE = 100
 const INTERNAL_NEUTRAL_SCORE = 50
 const DISPLAY_MIN_SCORE = 3.0
 const DISPLAY_MAX_SCORE = 16.0
-/** 放大中段表现差距，让差/好玩家更容易落在个位数/两位数两侧。 */
+/** Expand mid-range performance gaps so weak/strong players land more clearly on the single-digit/double-digit sides. */
 const DISPLAY_CONTRAST = 1.22
 const DISPLAY_NEUTRAL_SCORE = toDisplayScore(INTERNAL_NEUTRAL_SCORE)
 
@@ -162,7 +162,7 @@ export function calculateSonaPlayerStrengthScore(
 
   const consistencyAdjustment = clamp((consistencyScore - 50) * 0.012, -0.6, 0.6)
   const trendAdjustment = clamp((trendScore - 50) * 0.01, -0.5, 0.5)
-  // 置信度仍用于抑制小样本噪声，但最低保留 72% 的真实差距，避免所有人都挤在中性分附近。
+  // Confidence still dampens small-sample noise, but at least 72% of the real gap is kept so everyone does not cluster near the neutral score.
   const confidenceScale = 0.57 + confidence * 0.43
   const score = clamp(
     DISPLAY_NEUTRAL_SCORE + (rawScore - DISPLAY_NEUTRAL_SCORE) * confidenceScale + consistencyAdjustment + trendAdjustment,
@@ -296,10 +296,10 @@ export function shouldSkipSonaStrengthGame(
 }
 
 /**
- * 对 SGP 返回结果做当前队列的本地二次校验。
+ * Local secondary validation of SGP results for the current queue.
  *
- * 正常情况下服务端会依据 `q_<queueId>` tag 过滤；这里额外兜住部分大区忽略 tag、
- * 以及 SGP 降级到原生 LCU 历史接口时返回混合模式数据的情况。
+ * Normally the server filters by the `q_<queueId>` tag; this additionally covers some regions ignoring the tag,
+ * and the case where SGP falls back to the native LCU history endpoint and returns mixed-mode data.
  */
 export function filterSonaStrengthGamesByQueue(
   games: SgpGameSummaryLol[],

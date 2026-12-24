@@ -1,18 +1,21 @@
 /**
- * 允许接受对局后再拒绝
+ * Allow declining after accepting a match
  *
- * 解禁 ReadyCheck 的接受/拒绝按钮，让玩家在已响应后仍能改变主意，且与"自动接受"不冲突。
+ * Unlock the ReadyCheck accept/decline buttons so players can still change their mind after responding,
+ * without conflicting with "auto accept".
  *
- * 设计要点：
- *   1. 状态来源——监听 /lol-matchmaking/v1/ready-check（LcuEventUri.READY_CHECK）ws 事件，
- *      读取 playerResponse（None/Accepted/Declined），即状态机上的 ready-check-data-player-response。
- *   2. 定向解禁——已接受(Accepted)只放开"拒绝"，已拒绝(Declined)只放开"接受"，
- *      未响应(None)保持原生（两个本就可点），避免"两个同时亮"的尴尬。
- *   3. 触发方式——纯事件驱动：READY_CHECK 事件在 15s 内每秒推送，每次推送都按最新状态解禁，
- *      不依赖 DOM 变化（置灰是 attribute/shadowRoot 变化，MutationObserver 时序不稳易漏触发）；
- *      正式进入 ChampSelect（或离开 ReadyCheck）即清理。
- *   4. 点击接管——按钮原生 handler 在已响应后不再处理点击，故给两个按钮各补一个 click，
- *      直接调用 lcu.acceptMatch()/declineMatch()，并通知自动接受模块（拒绝暂停、接受恢复）。
+ * Design notes:
+ *   1. State source - listen to /lol-matchmaking/v1/ready-check (LcuEventUri.READY_CHECK) ws events,
+ *      reading playerResponse (None/Accepted/Declined), i.e. ready-check-data-player-response in the state machine.
+ *   2. Targeted unlock - Accepted only re-enables "Decline", Declined only re-enables "Accept",
+ *      None keeps native behavior (both are already clickable), avoiding the awkward "both lit at once".
+ *   3. Trigger - purely event-driven: READY_CHECK events are pushed every second for 15s, and each push
+ *      unlocks based on the latest state, without relying on DOM changes (greying is attribute/shadowRoot
+ *      changes, and MutationObserver timing is unreliable and easy to miss); clean up once ChampSelect is
+ *      properly entered (or ReadyCheck is left).
+ *   4. Click takeover - the buttons' native handler stops handling clicks after a response, so add a click
+ *      to each button that directly calls lcu.acceptMatch()/declineMatch() and notifies the auto-accept module
+ *      (decline pauses it, accept resumes it).
  */
 
 import { logger } from '@/index'
@@ -23,35 +26,35 @@ import { notifyUserManuallyAccepted, notifyUserManuallyDeclined } from '@/lib/fe
 const BUTTONS_CONTAINER_SELECTOR = '.ready-check-buttons-element'
 const ACCEPT_BUTTON_SELECTOR = '.ready-check-button-accept'
 const DECLINE_BUTTON_SELECTOR = '.ready-check-button-decline'
-/** shadowRoot 内需要解禁的元素 */
+/** Elements inside shadowRoot that need unlocking */
 const SHADOW_BUTTON_SELECTOR = '.lol-uikit-flat-button-wrapper, .lol-uikit-flat-button'
-/** 已绑定点击事件的标记，避免重复绑定 */
+/** Marker for elements that already have a click handler bound, to avoid double binding */
 const CLICK_BOUND_ATTR = 'data-sona-readycheck-bound'
 
 type PlayerResponse = ReadyCheck['playerResponse']
 
-/** ReadyCheck 阶段内的轮询间隔（ReadyCheck 仅 ~15s，轮询不会过久） */
+/** Polling interval during the ReadyCheck phase (ReadyCheck lasts only ~15s, so polling stays short) */
 const POLL_INTERVAL_MS = 300
 
-/** 当前玩家在本次 ReadyCheck 的响应，决定解禁哪个按钮 */
+/** Current player's response in this ReadyCheck, deciding which button to unlock */
 let currentResponse: PlayerResponse = 'None'
-/** gameflow 阶段订阅（离开 ReadyCheck 时清理） */
+/** gameflow phase subscription (cleaned up when leaving ReadyCheck) */
 let phaseUnsub: (() => void) | null = null
-/** ready-check 状态订阅（WS 快速通道：更新 playerResponse 并解禁） */
+/** ready-check state subscription (WS fast path: update playerResponse and unlock) */
 let readyCheckUnsub: (() => void) | null = null
-/** ReadyCheck 阶段内的轮询定时器（兜底：首次冷启动 WS 订阅不生效时仍能工作） */
+/** Polling timer during the ReadyCheck phase (fallback: still works when the WS subscription does not take effect on first cold start) */
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
-// ==================== 定向解禁 ====================
+// ==================== Targeted unlock ====================
 
-/** 解禁单个按钮：移除 light DOM 的 *-disabled 与 shadowRoot 内的 .disabled，返回移除数量 */
+/** Unlock a single button: remove *-disabled from light DOM and .disabled inside shadowRoot; return how many were removed */
 function unlockButton(container: Element, target: 'accept' | 'decline'): number {
   const el = container.querySelector(target === 'accept' ? ACCEPT_BUTTON_SELECTOR : DECLINE_BUTTON_SELECTOR)
   if (!el) return 0
 
   let removed = 0
 
-  // light DOM：移除形如 ready-check-button-xxx-disabled 的灰态 class
+  // light DOM: remove grey-out classes like ready-check-button-xxx-disabled
   Array.from(el.classList).forEach((cls) => {
     if (cls.endsWith('-disabled')) {
       el.classList.remove(cls)
@@ -59,7 +62,7 @@ function unlockButton(container: Element, target: 'accept' | 'decline'): number 
     }
   })
 
-  // shadowRoot：移除 wrapper / button 上的 disabled
+  // shadowRoot: remove disabled from wrapper / button
   el.querySelectorAll('lol-uikit-flat-button').forEach((host) => {
     const root = (host as HTMLElement).shadowRoot
     if (!root) return
@@ -75,10 +78,10 @@ function unlockButton(container: Element, target: 'accept' | 'decline'): number 
 }
 
 /**
- * 根据当前响应解禁"相反"的按钮：
- *   - 已接受 → 放开拒绝按钮
- *   - 已拒绝 → 放开接受按钮
- *   - 未响应 → 保持原生（不干预）
+ * Unlock the "opposite" button based on the current response:
+ *   - Accepted → enable the Decline button
+ *   - Declined → enable the Accept button
+ *   - None → keep native (do not interfere)
  */
 function applyUnlock() {
   const container = document.querySelector(BUTTONS_CONTAINER_SELECTOR)
@@ -86,17 +89,17 @@ function applyUnlock() {
 
   if (currentResponse === 'Accepted') {
     const removed = unlockButton(container, 'decline')
-    // 仅在真正移除时打日志，避免轮询每 300ms 刷屏
-    if (removed > 0) logger.info('[ReadyCheckControl] 已接受 → 解禁拒绝按钮，移除禁用标记 %d 处', removed)
+    // Only log when something was actually removed, to avoid spamming every 300ms from polling
+    if (removed > 0) logger.info('[ReadyCheckControl] Accepted → unlocked Decline button, removed %d disabled marker(s)', removed)
   } else if (currentResponse === 'Declined') {
     const removed = unlockButton(container, 'accept')
-    if (removed > 0) logger.info('[ReadyCheckControl] 已拒绝 → 解禁接受按钮，移除禁用标记 %d 处', removed)
+    if (removed > 0) logger.info('[ReadyCheckControl] Declined → unlocked Accept button, removed %d disabled marker(s)', removed)
   }
 }
 
-// ==================== 点击事件接管 ====================
+// ==================== Click takeover ====================
 
-/** 记录已绑定的元素与 handler，停止时统一解绑 */
+/** Record bound elements and handlers so they can all be unbound together on stop */
 const boundClicks: Array<{ el: Element; handler: EventListener }> = []
 
 function bindClickHandler(el: Element | null, kind: 'accept' | 'decline') {
@@ -104,18 +107,18 @@ function bindClickHandler(el: Element | null, kind: 'accept' | 'decline') {
   el.setAttribute(CLICK_BOUND_ATTR, 'true')
 
   const handler: EventListener = () => {
-    // 先通知自动接受：玩家手动操作优先，拒绝则暂停、接受则恢复自动接受
+    // Notify auto-accept first: manual player action takes priority; decline pauses it, accept resumes it
     if (kind === 'accept') {
       notifyUserManuallyAccepted()
     } else {
       notifyUserManuallyDeclined()
     }
 
-    // 不拦截默认/冒泡，让原生逻辑（若仍有效）照常运行，我们只额外补一刀
+    // Do not block default/bubbling so native logic (if still active) runs as usual; we only add an extra action
     const action = kind === 'accept' ? lcu.acceptMatch() : lcu.declineMatch()
     action
-      .then(() => logger.info('[ReadyCheckControl] 已主动%s对局 ✓', kind === 'accept' ? '接受' : '拒绝'))
-      .catch((err) => logger.error('[ReadyCheckControl] %s 调用失败:', kind, err))
+      .then(() => logger.info('[ReadyCheckControl] Manually %s match ✓', kind === 'accept' ? 'accepted' : 'declined'))
+      .catch((err) => logger.error('[ReadyCheckControl] %s call failed:', kind, err))
   }
 
   el.addEventListener('click', handler)
@@ -135,12 +138,12 @@ function unbindClickHandlers() {
   boundClicks.length = 0
 }
 
-// ==================== 触发与清理 ====================
+// ==================== Trigger and cleanup ====================
 
 /**
- * 确保接受/拒绝按钮已接管点击（幂等）。
- * 这是与"解禁"完全独立的职责——只负责绑定点击转发到 LCU 接口，
- * 不参与、也不触发任何解禁逻辑。
+ * Ensure the Accept/Decline buttons have click takeover (idempotent).
+ * This is fully independent from "unlocking" - it only binds clicks forwarded to the LCU API,
+ * and does not participate in or trigger any unlock logic.
  */
 function ensureClickHandlers() {
   const container = document.querySelector(BUTTONS_CONTAINER_SELECTOR)
@@ -149,32 +152,32 @@ function ensureClickHandlers() {
 }
 
 /**
- * 按最新玩家响应刷新：更新状态 + 接管点击 + 定向解禁。
- * WS 事件与轮询共用此入口。
+ * Refresh from the latest player response: update state + take over clicks + targeted unlock.
+ * Shared entry point for WS events and polling.
  */
 function refreshFromResponse(next: PlayerResponse) {
   if (next !== currentResponse) {
     currentResponse = next
-    logger.info('[ReadyCheckControl] 玩家响应状态变化 → %s', currentResponse)
+    logger.info('[ReadyCheckControl] Player response changed → %s', currentResponse)
   }
   ensureClickHandlers()
   applyUnlock()
 }
 
-/** 轮询一次 ready-check 状态（REST，HTTP 请求不受 WS 订阅时机影响，冷启动也可用） */
+/** Poll ready-check state once (REST; HTTP requests are unaffected by WS subscription timing and work on cold start) */
 async function pollReadyCheckOnce() {
   try {
     const rc = await lcu.getReadyCheck()
     refreshFromResponse(rc?.playerResponse ?? 'None')
   } catch {
-    // ReadyCheck 不存在（如刚离开）等错误忽略
+    // Ignore errors such as ReadyCheck not existing (e.g. just left)
   }
 }
 
-/** 进入 ReadyCheck：启动轮询（兜底首次冷启动 WS 订阅不生效的情况） */
+/** Enter ReadyCheck: start polling (fallback when the WS subscription does not take effect on first cold start) */
 function startPolling() {
   if (pollTimer) return
-  logger.info('[ReadyCheckControl] 进入 ReadyCheck，启动轮询解禁（每 %dms 一次）', POLL_INTERVAL_MS)
+  logger.info('[ReadyCheckControl] Entered ReadyCheck, starting unlock polling (every %dms)', POLL_INTERVAL_MS)
   void pollReadyCheckOnce()
   pollTimer = setInterval(() => void pollReadyCheckOnce(), POLL_INTERVAL_MS)
 }
@@ -186,33 +189,33 @@ function stopPolling() {
   }
 }
 
-/** 离开 ReadyCheck（进入 ChampSelect 等）时清理：停轮询、解绑点击、重置状态 */
+/** Clean up when leaving ReadyCheck (entering ChampSelect, etc.): stop polling, unbind clicks, reset state */
 function cleanup() {
   stopPolling()
   unbindClickHandlers()
   currentResponse = 'None'
 }
 
-// ==================== 生命周期 ====================
+// ==================== Lifecycle ====================
 
 let registered = false
 
 export function updateAllowDeclineAfterAccept(enabled: boolean) {
-  logger.info('[ReadyCheckControl] updateAllowDeclineAfterAccept 调用 → enabled=%s, registered=%s', enabled, registered)
+  logger.info('[ReadyCheckControl] updateAllowDeclineAfterAccept called → enabled=%s, registered=%s', enabled, registered)
   if (enabled && !registered) {
     registered = true
     currentResponse = 'None'
 
-    // WS 快速通道：READY_CHECK 事件可用时（热重启后）即时解禁，更灵敏
+    // WS fast path: unlock immediately when READY_CHECK events are available (after hot restart), more responsive
     readyCheckUnsub = lcu.observe(LcuEventUri.READY_CHECK, (event: LCUEventMessage) => {
       const rc = event.data as ReadyCheck | null
       refreshFromResponse(rc?.playerResponse ?? 'None')
     })
 
-    // 可靠驱动：gameflow 阶段（冷启动也稳）。进入 ReadyCheck 启动轮询，离开即清理
+    // Reliable driver: gameflow phase (works even on cold start). Enter ReadyCheck to start polling, leave to clean up
     phaseUnsub = lcu.observe(LcuEventUri.GAMEFLOW_PHASE_CHANGE, (event: LCUEventMessage) => {
       const phase = event.data as GameflowPhase
-      logger.info('[ReadyCheckControl] gameflow 阶段变化 → %s', phase)
+      logger.info('[ReadyCheckControl] gameflow phase changed → %s', phase)
       if (phase === 'ReadyCheck') {
         startPolling()
       } else {
@@ -220,7 +223,7 @@ export function updateAllowDeclineAfterAccept(enabled: boolean) {
       }
     })
 
-    // 插件启用时可能已处于 ReadyCheck（热重启场景），立即补一次
+    // The plugin may be enabled while already in ReadyCheck (hot restart); catch up immediately
     lcu.getGameflowPhase().then((phase) => {
       if (phase === 'ReadyCheck') startPolling()
     }).catch(() => { /* ignore */ })

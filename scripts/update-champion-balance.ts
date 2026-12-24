@@ -1,18 +1,19 @@
 /**
- * 英雄平衡数据更新脚本（Node 环境）
+ * Champion balance data updater script (Node environment)
  *
- * 从 LoL Wiki 的 Module:ChampionData/data 拉取官方 Lua 数据，
- * 解析后提取特殊模式的平衡调整数值，写入 src/data/champion-balance.json。
+ * Pulls the official Lua data from the LoL Wiki's Module:ChampionData/data,
+ * parses it and extracts special-mode balance adjustments, then writes them to
+ * src/data/champion-balance.json.
  *
- * 数据源：https://wiki.leagueoflegends.com/en-us/Module:ChampionData/data
- *        （直接抓 HTML 页面，提取 `-- <pre>` 标记内的 Lua return 表）
- * 数据特点：字段天然稀疏——没调整就不存在，直接忽略
+ * Data source: https://wiki.leagueoflegends.com/en-us/Module:ChampionData/data
+ *        (Scrapes the HTML page directly and extracts the Lua return table inside the `-- <pre>` markers)
+ * Data characteristics: fields are naturally sparse -- if there is no adjustment, the field does not exist; simply ignore it
  *
- * 退出码：
- *   0 - 有更新（数据已写入）
- *   1 - 无变化或失败（调用方无需发版本）
+ * Exit codes:
+ *   0 - Updated (data written)
+ *   1 - No change or failed (callers do not need to bump the version)
  *
- * 使用方式：
+ * Usage:
  *   npx tsx scripts/update-champion-balance.ts
  */
 
@@ -30,10 +31,10 @@ const __dirname = path.dirname(__filename)
 const WIKI_DATA_URL = 'https://wiki.leagueoflegends.com/en-us/Module:ChampionData/data'
 const OUTPUT_PATH = path.resolve(__dirname, '..', 'src', 'data', 'champion-balance.json')
 
-/** 支持的模式（Wiki 原始 key） */
+/** Supported modes (raw Wiki keys) */
 const GAME_MODES = ['aram', 'urf', 'ofa', 'nb', 'ar', 'usb'] as const
 
-/** 我们关心的平衡属性（Wiki 原始字段名） */
+/** Balance stats we care about (raw Wiki field names) */
 const STAT_PROPS = [
   'dmg_dealt',
   'dmg_taken',
@@ -47,7 +48,7 @@ const STAT_PROPS = [
   'tenacity',
 ] as const
 
-// ==================== Lua AST 解析工具 ====================
+// ==================== Lua AST parsing helpers ====================
 
 type LuaField = {
   key?: { raw?: string }
@@ -62,7 +63,7 @@ type LuaValue = {
   fields?: LuaField[]
 }
 
-/** 按 key 查找 table 的 field */
+/** Look up a field in a table by key */
 function getField(fields: LuaField[] | undefined, key: string): LuaValue | undefined {
   if (!Array.isArray(fields)) return undefined
   const quoted = `"${key}"`
@@ -72,7 +73,7 @@ function getField(fields: LuaField[] | undefined, key: string): LuaValue | undef
   return undefined
 }
 
-/** 提取数值（处理负数的 UnaryExpression） */
+/** Extract a number (handles UnaryExpression for negative values) */
 function getFieldNumber(fields: LuaField[] | undefined, key: string): number | undefined {
   const field = getField(fields, key)
   if (!field) return undefined
@@ -81,20 +82,20 @@ function getFieldNumber(fields: LuaField[] | undefined, key: string): number | u
   return undefined
 }
 
-/** 提取字符串（去掉双引号） */
+/** Extract a string (strip the double quotes) */
 function getFieldString(fields: LuaField[] | undefined, key: string): string | undefined {
   const field = getField(fields, key)
   if (!field?.raw) return undefined
   return field.raw.replace(/^"|"$/g, '')
 }
 
-// ==================== 主流程 ====================
+// ==================== Main flow ====================
 
 function sha1(text: string): string {
   return crypto.createHash('sha1').update(text).digest('hex')
 }
 
-/** 解码 HTML 实体（&amp; 放最后，避免二次解码） */
+/** Decode HTML entities (&amp; goes last to avoid double decoding) */
 function decodeHtmlEntities(text: string): string {
   return text
     .replace(/&quot;/g, '"')
@@ -107,31 +108,31 @@ function decodeHtmlEntities(text: string): string {
 }
 
 /**
- * 从 wiki 页面 HTML 中提取 Lua return 表。
- * 数据被包在 `-- <pre> ... -- </pre>` 注释标记内（HTML 中 `<` 被转义成 `&lt;`）。
+ * Extract the Lua return table from the wiki page HTML.
+ * The data is wrapped in the `-- <pre> ... -- </pre>` comment markers (in HTML, `<` is escaped as `&lt;`).
  */
 function extractLuaTable(html: string): string {
-  // 先锚定到 `-- <pre>` 标记，避免误命中页面其它脚本里的 "return {"
+  // Anchor on the `-- <pre>` marker first to avoid matching "return {" in other scripts on the page
   let preIdx = html.indexOf('&lt;pre')
   if (preIdx < 0) preIdx = html.indexOf('<pre')
   const searchFrom = preIdx >= 0 ? preIdx : 0
 
   const startIdx = html.indexOf('return {', searchFrom)
-  if (startIdx < 0) throw new Error('未找到 "return {" 起始标记')
+  if (startIdx < 0) throw new Error('Start marker "return {" not found')
 
-  // 结束标记：lua 注释 `-- </pre>`（HTML 中 `<` 转义），找不到再退回真正的 </pre> 标签
+  // End marker: the lua comment `-- </pre>` (`<` is escaped in HTML); fall back to the real </pre> tag if not found
   let endIdx = html.indexOf('&lt;/pre', startIdx)
   if (endIdx < 0) endIdx = html.indexOf('</pre', startIdx)
   if (endIdx < 0) endIdx = html.length
 
-  // 回退到结束注释前的 `--`，去掉尾部的 `-- </pre>`
+  // Back up to the `--` before the end comment to strip the trailing `-- </pre>`
   const dashIdx = html.lastIndexOf('--', endIdx)
   if (dashIdx > startIdx) endIdx = dashIdx
 
   return decodeHtmlEntities(html.substring(startIdx, endIdx)).replace(/\r\n/g, '\n').trimEnd()
 }
 
-/** 读取 Windows 系统代理（WinINET），node 的 fetch 默认不会走系统代理 */
+/** Read the Windows system proxy (WinINET); node's fetch does not use the system proxy by default */
 function detectWinInetProxy(): string {
   if (process.platform !== 'win32') return ''
   try {
@@ -145,7 +146,7 @@ function detectWinInetProxy(): string {
     if (!match) return ''
 
     let value = match[1].trim()
-    // 形如 "http=host:port;https=host:port" 时优先取 https/http
+    // For values like "http=host:port;https=host:port", prefer https/http
     if (value.includes('=')) {
       const map = Object.fromEntries(value.split(';').map((s) => s.split('=')))
       value = map['https'] || map['http'] || ''
@@ -157,7 +158,7 @@ function detectWinInetProxy(): string {
   }
 }
 
-/** 解析代理：优先环境变量，其次 Windows 系统代理 */
+/** Resolve proxy: environment variables first, then the Windows system proxy */
 function resolveProxy(): string {
   return (
     process.env.HTTPS_PROXY ||
@@ -171,17 +172,17 @@ function resolveProxy(): string {
 }
 
 async function fetchLuaSource(): Promise<string> {
-  // Cloudflare 会按 TLS 指纹拦截 node 直连；若存在代理则让 fetch 走代理
+  // Cloudflare blocks direct node connections by TLS fingerprint; route fetch through a proxy if one exists
   const proxyUrl = resolveProxy()
   if (proxyUrl) {
     setGlobalDispatcher(new ProxyAgent(proxyUrl))
-    console.log(`[update-balance] 使用代理: ${proxyUrl}`)
+    console.log(`[update-balance] Using proxy: ${proxyUrl}`)
   }
 
-  console.log(`[update-balance] 从 LoL Wiki 拉取: ${WIKI_DATA_URL}`)
+  console.log(`[update-balance] Fetching from LoL Wiki: ${WIKI_DATA_URL}`)
   const res = await fetch(WIKI_DATA_URL, {
     headers: {
-      // Cloudflare 会拦截“伪装浏览器”的 UA，反而放行 curl/wget 这类简单 UA
+      // Cloudflare blocks "browser-spoofing" UAs, but lets simple UAs like curl/wget through
       'Accept': '*/*',
       'User-Agent': 'curl/8.13.0',
     },
@@ -195,15 +196,15 @@ async function fetchLuaSource(): Promise<string> {
 
 async function main() {
   const lua = await fetchLuaSource()
-  console.log(`[update-balance] 原始 Lua 长度: ${lua.length} bytes`)
+  console.log(`[update-balance] Raw Lua length: ${lua.length} bytes`)
 
-  // 解析 AST
+  // Parse AST
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ast = luaparse.parse(lua) as any
   const table = ast.body[0].arguments[0]
-  console.log(`[update-balance] 顶层英雄数: ${table.fields.length}`)
+  console.log(`[update-balance] Top-level champions: ${table.fields.length}`)
 
-  // 遍历每个英雄
+  // Iterate over each champion
   const champions: Record<string, unknown> = {}
   let count = 0
 
@@ -218,7 +219,7 @@ async function main() {
     const stats = getField(champFields, 'stats')
     if (!stats?.fields) continue
 
-    // 收集各个模式的平衡调整
+    // Collect balance adjustments for each mode
     const modeStats: Record<string, Record<string, number>> = {}
 
     for (const mode of GAME_MODES) {
@@ -228,8 +229,8 @@ async function main() {
       const propMap: Record<string, number> = {}
       for (const prop of STAT_PROPS) {
         const value = getFieldNumber(modeNode.fields, prop)
-        // 只收录"有调整"的字段：数值存在、且不是默认 1
-        // Wiki 的数据天然稀疏（没有调整就没这字段），但有些会显式写 = 1，过滤掉
+        // Only keep fields that "have an adjustment": the value exists and is not the default 1
+        // Wiki data is naturally sparse (no adjustment means the field is absent), but some explicitly set = 1; filter those out
         if (value != null && value !== 1) {
           propMap[prop] = value
         }
@@ -248,11 +249,11 @@ async function main() {
     count++
   }
 
-  // 计算核心数据哈希（不含 _meta）
+  // Compute a hash of the core data (excluding _meta)
   const championsJson = JSON.stringify(champions)
   const hash = sha1(championsJson)
 
-  // 比对旧文件
+  // Compare with the old file
   let oldHash = ''
   if (fs.existsSync(OUTPUT_PATH)) {
     try {
@@ -264,11 +265,11 @@ async function main() {
   }
 
   if (hash === oldHash) {
-    console.log(`[update-balance] 数据未变化 (sha1=${hash.slice(0, 8)})，跳过更新`)
+    console.log(`[update-balance] Data unchanged (sha1=${hash.slice(0, 8)}), skipping update`)
     process.exit(1)
   }
 
-  // 写入新文件
+  // Write the new file
   const output = {
     _meta: {
       source: 'lol-wiki',
@@ -283,14 +284,14 @@ async function main() {
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true })
   fs.writeFileSync(OUTPUT_PATH, JSON.stringify(output, null, 2) + '\n', 'utf-8')
 
-  console.log(`[update-balance] ✓ 更新完成：${count} 个英雄`)
-  console.log(`[update-balance]   旧 hash: ${oldHash.slice(0, 8) || '(empty)'}`)
-  console.log(`[update-balance]   新 hash: ${hash.slice(0, 8)}`)
-  console.log(`[update-balance]   写入: ${OUTPUT_PATH}`)
+  console.log(`[update-balance] ✓ Update complete: ${count} champions`)
+  console.log(`[update-balance]   old hash: ${oldHash.slice(0, 8) || '(empty)'}`)
+  console.log(`[update-balance]   new hash: ${hash.slice(0, 8)}`)
+  console.log(`[update-balance]   written to: ${OUTPUT_PATH}`)
   process.exit(0)
 }
 
 main().catch((err) => {
-  console.error('[update-balance] 失败:', err)
+  console.error('[update-balance] Failed:', err)
   process.exit(1)
 })

@@ -1,9 +1,10 @@
 /**
- * 关闭右下角赛事直播弹窗
+ * Close the esports live stream popup in the bottom-right corner
  *
- * 客户端右下角会弹出官方赛事直播浮窗，本体是一个 iframe#tv-official-pop。
- * 借助全局 InjectorManager 持续守护，一旦检测到该 iframe 就直接移除，
- * 客户端反复弹出也会被持续清掉。
+ * The client shows an official esports stream floating window in the bottom-right corner,
+ * which is an iframe#tv-official-pop. Using the global InjectorManager to keep watch,
+ * we remove the iframe as soon as it is detected, so repeated popups from the client
+ * keep getting cleared.
  */
 
 import { logger } from '@/index'
@@ -15,7 +16,7 @@ function tryRemoveEsportsPopup(): boolean {
   const popup = document.querySelector(POPUP_SELECTOR)
   if (popup) {
     popup.remove()
-    logger.info('[HideEsportsPopup] 已移除右下角赛事弹窗')
+    logger.info('[HideEsportsPopup] Removed bottom-right esports popup')
   }
   return true
 }

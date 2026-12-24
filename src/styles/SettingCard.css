@@ -1,6 +1,6 @@
 /* Sona Setting Card & Group Styles */
 
-/* ---- 设置分组 ---- */
+/* ---- Setting groups ---- */
 .sona-setting-group {
   margin-bottom: 28px;
 }
@@ -23,7 +23,7 @@
   gap: 8px;
 }
 
-/* ---- 设置卡片 ---- */
+/* ---- Setting cards ---- */
 .sona-setting-card {
   position: relative;
   z-index: 1;
@@ -48,7 +48,7 @@
   transform: translateX(2px);
 }
 
-/* 包含下拉菜单的卡片，展开时层级最高 */
+/* Cards containing a dropdown get the highest stacking level when expanded */
 .sona-setting-card:has(.sona-select-dropdown) {
   z-index: 200;
 }
@@ -104,7 +104,7 @@
   justify-content: flex-start;
 }
 
-/* ---- 通用小标题/说明文字 ---- */
+/* ---- Shared subtitle/description text ---- */
 .sona-subtitle {
   margin: 8px 0 4px;
   font-size: 11px;

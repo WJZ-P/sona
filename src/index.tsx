@@ -1,5 +1,5 @@
 /// <reference path="../pengu.d.ts" />
-declare const __PLUGIN_VERSION__: string  //  这个变量信息在vite.config.js中定义
+declare const __PLUGIN_VERSION__: string  //  This variable is defined in vite.config.js
 
 import { createRoot } from 'react-dom/client'
 import { App } from '@/App'
@@ -82,12 +82,13 @@ export function init(context: PenguContext, env?: ShellEnv) {
   penguContext = context
   setShellEnv(env)
   injectCoreStyle()
-  // 本体由壳执行时 import.meta.url 不是插件目录，必须用壳传入的地址解析插件路径。
+  // When the core runs inside the shell, import.meta.url is not the plugin directory,
+  // so the plugin path must be resolved using the URL passed in by the shell.
   initPluginResolver(env?.metaUrl ?? import.meta.url, context)
   installAdBlockXhrRules()
   lcu.bindContext(context)
 
-  // 必须在 init 阶段注册 RCP hook——要赶在客户端调用 getEmber 之前
+  // The RCP hook must be registered during init, before the client calls getEmber
   installEmberHook(context)
   registerChromaRules()
 
@@ -100,10 +101,10 @@ export function init(context: PenguContext, env?: ShellEnv) {
  */
 export function load() {
   logger.info('Plugin loading...')
-  registerAllInjections()  //  注册所有 DOM 注入点并启动守护
-  initFeatures()           //  初始化功能监听（自动接受、解锁签名等）
-  registerHotkey()         //  注册 F1 快捷键
-  initAssets()             //  初始化装备/技能资源映射（异步，不阻塞）
+  registerAllInjections()  //  Register all DOM injection points and start guards
+  initFeatures()           //  Initialize feature listeners (auto accept, unlock status message, etc.)
+  registerHotkey()         //  Register the F1 hotkey
+  initAssets()             //  Initialize item/spell asset mappings (async, non-blocking)
   mountApp()
   void checkForUpdates()
   maybeShowUpdateNotes()
@@ -117,15 +118,15 @@ export function getContext(): PenguContext | null {
 }
 
 /**
- * 容器守护注入任务
- * 检测 #sona-root 是否脱离 DOM，脱离则自动重新挂载
+ * Container guard injection task
+ * Detects whether #sona-root has detached from the DOM and reattaches it automatically
  */
 function tryGuardContainer(): boolean {
   const runtime = getRuntime()
   if (runtime.container?.isConnected) return true
   if (runtime.container) {
-    // 宿主重建 DOM 时会在原位置留下一份同 id、无事件的 HTML 副本，不删掉的话
-    // getElementById 会先拿到它
+    // When the host rebuilds the DOM, it leaves a same-id, listener-less HTML copy in place;
+    // unless it is removed, getElementById will find it first
     document.querySelectorAll(`#${CONTAINER_ID}`).forEach((el) => {
       if (el !== runtime.container) el.remove()
     })
@@ -146,7 +147,7 @@ function mountApp() {
   const runtime = getRuntime()
   const container = ensureContainer(runtime)
 
-  // 将容器守护注册到全局 InjectorManager
+  // Register the container guard with the global InjectorManager
   injector.register(tryGuardContainer)
 
   if (!runtime.root) {
@@ -161,7 +162,7 @@ function mountApp() {
   logger.info('Mounted ✓ (container connected: %s)', String(container.isConnected))
 
   if (!runtime.hasShownStartupToast) {
-    Toast.success('Sona 已启动 ♫')
+    Toast.success('Sona is running ♫')
     runtime.hasShownStartupToast = true
   }
 

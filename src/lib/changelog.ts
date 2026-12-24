@@ -1,15 +1,15 @@
 /**
- * 内置 CHANGELOG 解析
+ * Built-in CHANGELOG parser
  *
- * 构建时通过 `?raw` 把仓库根目录的 CHANGELOG.md 打进本体，热更新后的新本体自带对应版本的更新说明，
- * 不需要联网读取。
+ * At build time, the repo root's CHANGELOG.md is bundled into the core via `?raw`. A hot-updated core
+ * carries the release notes for its own version, so no network fetch is needed.
  */
 import changelogRaw from '../../CHANGELOG.md?raw'
 
 export interface ChangelogEntry {
   version: string
   date: string
-  /** 该版本标题下的 markdown 正文（不含标题行与分隔线）。 */
+  /** Markdown body under the version heading (excluding the heading line and separators). */
   body: string
 }
 
@@ -54,7 +54,7 @@ export function compareVersion(left: string, right: string): number {
   return 0
 }
 
-/** 返回 (fromVersion, toVersion] 区间内的更新说明，新版本在前。 */
+/** Returns release notes in the (fromVersion, toVersion] range, newest first. */
 export function getChangelogBetween(fromVersion: string, toVersion: string): ChangelogEntry[] {
   return getChangelogEntries().filter((entry) => {
     return compareVersion(entry.version, fromVersion) > 0 && compareVersion(entry.version, toVersion) <= 0

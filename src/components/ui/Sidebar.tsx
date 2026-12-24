@@ -24,7 +24,7 @@ export function Sidebar({ items, activeId, onSelect, collapsed, onToggle }: Side
 
   return (
     <div className={`sona-sidebar${collapsed ? ' sona-sidebar--collapsed' : ''}`}>
-      {/* Logo 区域 */}
+      {/* Logo area */}
       <div className="sona-sidebar-logo">
         <span className="sona-sidebar-logo-icon"><MusicIcon /></span>
         {!collapsed && (
@@ -35,7 +35,7 @@ export function Sidebar({ items, activeId, onSelect, collapsed, onToggle }: Side
         )}
       </div>
 
-      {/* 导航项 */}
+      {/* Nav items */}
       <nav className="sona-sidebar-nav">
         {items.map((item) => (
           <button
@@ -50,7 +50,7 @@ export function Sidebar({ items, activeId, onSelect, collapsed, onToggle }: Side
         ))}
       </nav>
 
-      {/* 底部展开/收缩按钮 */}
+      {/* Bottom expand/collapse button */}
       <div className="sona-sidebar-footer">
         <button className="sona-sidebar-toggle" onClick={onToggle} title={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}>
           {collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}

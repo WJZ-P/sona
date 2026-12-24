@@ -116,13 +116,13 @@ function ChampionPriorityCards({
               alt=""
             />
             <span className="sona-champ-priority-name">
-              {champion ? `${champion.title} ${champion.name}` : `英雄#${championId}`}
+              {champion ? `${champion.title} ${champion.name}` : `Champion #${championId}`}
             </span>
             <button
               className="sona-champ-priority-remove"
               type="button"
               onClick={() => onRemove(championId)}
-              aria-label="移除"
+              aria-label="Remove"
             >
               ×
             </button>
@@ -137,7 +137,7 @@ export function ToolsPage() {
   const { t } = useI18n()
   const [autoAccept, setAutoAccept] = useState(store.get('autoAcceptMatch'))
   const [allowDeclineAfterAccept, setAllowDeclineAfterAccept] = useState(store.get('allowDeclineAfterAccept'))
-  // 延迟值在 UI 里用字符串存，避免"删到空 → 变 NaN"、"输到一半"等中间态被推回 store
+  // Store delay values as strings in the UI to avoid pushing intermediate states like "deleted to empty -> NaN" or "half-typed" back to the store
   const [autoAcceptDelayMin, setAutoAcceptDelayMin] = useState(String(store.get('autoAcceptDelayMin')))
   const [autoAcceptDelayMax, setAutoAcceptDelayMax] = useState(String(store.get('autoAcceptDelayMax')))
   const [unlockStatus, setUnlockStatus] = useState(store.get('unlockStatus'))
@@ -273,7 +273,7 @@ export function ToolsPage() {
     return () => unsubs.forEach((fn) => fn())
   }, [])
 
-  // 拉取可用队列列表供「快速大厅模式」下拉使用（assets 初始化可能稍晚，未就绪时轮询重试）
+  // Fetch the available queue list for the "Quick Lobby Mode" dropdown (assets may initialize a bit later; poll and retry until ready)
   useEffect(() => {
     const load = () => {
       const queues = getPlayableQueues()
@@ -288,7 +288,7 @@ export function ToolsPage() {
     return () => window.clearInterval(timer)
   }, [])
 
-  // 点击外部关闭英雄联想下拉
+  // Close the champion autocomplete dropdown when clicking outside
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (champSuggestRef.current && !champSuggestRef.current.contains(e.target as Node)) {
@@ -348,7 +348,7 @@ export function ToolsPage() {
     store.set('autoLockChampionIds', next)
     setChampSearchText('')
     setShowChampSuggestions(false)
-    logger.info('[AutoLock] 已加入目标英雄队列: %s %s (ID: %d)', champion.title, champion.name, champion.id)
+    logger.info('[AutoLock] Added to target champion queue: %s %s (ID: %d)', champion.title, champion.name, champion.id)
   }
 
   const removeAutoLockChampion = (championId: number) => {
@@ -369,7 +369,7 @@ export function ToolsPage() {
     store.set('autoBanChampionIds', next)
     setBanChampSearchText('')
     setShowBanChampSuggestions(false)
-    logger.info('[AutoBan] 已加入目标英雄队列: %s %s (ID: %d)', champion.title, champion.name, champion.id)
+    logger.info('[AutoBan] Added to target champion queue: %s %s (ID: %d)', champion.title, champion.name, champion.id)
   }
 
   const removeAutoBanChampion = (championId: number) => {
@@ -389,9 +389,9 @@ export function ToolsPage() {
         preferredBannerType: current.bannerType,
         selectedPrestigeCrest: 22,
       })
-      logger.info('头像边框已卸下 ✓')
+      logger.info('Avatar border removed ✓')
     } catch (err) {
-      logger.error('卸下头像边框失败:', err)
+      logger.error('Failed to remove avatar border:', err)
     } finally {
       setIsRemovingCrest(false)
     }
@@ -403,9 +403,9 @@ export function ToolsPage() {
     try {
       setIsRemovingChallengeBadges(true)
       await lcu.updateChallengePlayerPreferences({ challengeIds: [] })
-      logger.info('身份徽章已全部卸下 ✓')
+      logger.info('All challenge badges removed ✓')
     } catch (err) {
-      logger.error('卸下身份徽章失败:', err)
+      logger.error('Failed to remove challenge badges:', err)
     } finally {
       setIsRemovingChallengeBadges(false)
     }
@@ -460,13 +460,13 @@ export function ToolsPage() {
                 <SonaInput
                   value={autoAcceptDelayMin}
                   onChange={(v) => {
-                    // 毫秒只收整数
+                    // Milliseconds: integers only
                     const cleaned = v.replace(/[^\d]/g, '')
                     setAutoAcceptDelayMin(cleaned)
                     const n = parseInt(cleaned, 10)
                     store.set('autoAcceptDelayMin', Number.isFinite(n) ? n : 0)
                   }}
-                  placeholder="最小"
+                  placeholder="Min"
                 />
               </div>
               <span style={{ color: '#a09b8c', fontSize: 13 }}>—</span>
@@ -479,10 +479,10 @@ export function ToolsPage() {
                     const n = parseInt(cleaned, 10)
                     store.set('autoAcceptDelayMax', Number.isFinite(n) ? n : 0)
                   }}
-                  placeholder="最大"
+                  placeholder="Max"
                 />
               </div>
-              <span style={{ color: '#a09b8c', fontSize: 13 }}>毫秒</span>
+              <span style={{ color: '#a09b8c', fontSize: 13 }}>ms</span>
             </div>
           </SettingCard>
         )}
@@ -620,7 +620,7 @@ export function ToolsPage() {
             onChange={(v) => { setBalanceBuffTooltip(v); store.set('balanceBuffTooltip', v) }}
           />
         </SettingCard>
-        {/* 秒退的接口用不了 */}
+        {/* The dodge endpoint doesn't work */}
         {/* <SettingCard
           title={t('tools.champSelectQuitButton.title')}
           description={t('tools.champSelectQuitButton.description')}
@@ -831,9 +831,9 @@ export function ToolsPage() {
           <SonaButton onClick={async () => {
             try {
               await lcu.setProfileIcon(29)
-              logger.info('头像已恢复为默认头像 ✓')
+              logger.info('Avatar restored to default avatar ✓')
             } catch (err) {
-              logger.error('恢复默认头像失败:', err)
+              logger.error('Failed to restore default avatar:', err)
             }
           }}>
             {t('tools.unequip')}
@@ -1031,16 +1031,16 @@ export function ToolsPage() {
 
               setReplayState('downloading')
               try {
-                // 1. 查元数据
+                // 1. Fetch metadata
                 const metaRes = await fetch(`/lol-replays/v1/metadata/${id}`)
                 if (!metaRes.ok) {
-                  logger.error('[Replay] 获取元数据失败:', metaRes.status)
+                  logger.error('[Replay] Failed to fetch metadata:', metaRes.status)
                   setReplayState('error')
                   return
                 }
                 const meta = await metaRes.json() as { state: string; downloadProgress: number; gameId: number }
 
-                // 2. 已就绪 → 直接观看
+                // 2. Ready -> watch directly
                 if (meta.state === 'watch') {
                   setReplayState('launching')
                   const res = await fetch(`/lol-replays/v1/rofls/${id}/watch`, {
@@ -1049,12 +1049,12 @@ export function ToolsPage() {
                     body: JSON.stringify({ componentType: 'replay', contextData: 'match-history' }),
                   })
                   setReplayState(res.ok ? 'ready' : 'error')
-                  if (res.ok) logger.info('[Replay] 开始播放 #%d ✓', id)
-                  else logger.error('[Replay] 播放失败:', await res.text())
+                  if (res.ok) logger.info('[Replay] Started playback #%d ✓', id)
+                  else logger.error('[Replay] Playback failed:', await res.text())
                   return
                 }
 
-                // 3. 未下载 → 触发下载
+                // 3. Not downloaded -> trigger download
                 if (meta.state !== 'downloading') {
                   await fetch(`/lol-replays/v1/rofls/${id}/download`, {
                     method: 'POST',
@@ -1063,13 +1063,13 @@ export function ToolsPage() {
                   })
                 }
 
-                // 4. 轮询 metadata 等待下载完成
+                // 4. Poll metadata until the download completes
                 for (let i = 0; i < 30; i++) {
                   await new Promise((r) => setTimeout(r, 2000))
                   const checkRes = await fetch(`/lol-replays/v1/metadata/${id}`)
                   if (!checkRes.ok) continue
                   const checkMeta = await checkRes.json() as { state: string; downloadProgress: number }
-                  logger.info('[Replay] 下载中... %d%%', checkMeta.downloadProgress)
+                  logger.info('[Replay] Downloading... %d%%', checkMeta.downloadProgress)
 
                   if (checkMeta.state === 'watch') {
                     setReplayState('launching')
@@ -1079,15 +1079,15 @@ export function ToolsPage() {
                       body: JSON.stringify({ componentType: 'replay', contextData: 'match-history' }),
                     })
                     setReplayState(res.ok ? 'ready' : 'error')
-                    if (res.ok) logger.info('[Replay] 下载完成，开始播放 #%d ✓', id)
-                    else logger.error('[Replay] 播放失败:', await res.text())
+                    if (res.ok) logger.info('[Replay] Download complete, starting playback #%d ✓', id)
+                    else logger.error('[Replay] Playback failed:', await res.text())
                     return
                   }
                 }
-                logger.warn('[Replay] 等待超时')
+                logger.warn('[Replay] Wait timed out')
                 setReplayState('error')
               } catch (err) {
-                logger.error('[Replay] 异常:', err)
+                logger.error('[Replay] Exception:', err)
                 setReplayState('error')
               }
             }}

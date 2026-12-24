@@ -32,7 +32,7 @@ export function getCurrentLocale(): SonaLocale {
 
 export function translate(key: TranslationKey, params?: Record<string, string | number>): string {
   const locale = getCurrentLocale()
-  const template = locales[locale][key] ?? locales['zh-CN'][key] ?? key
+  const template = locales[locale][key] ?? locales['en-US'][key] ?? key
   if (!params) return template
 
   return template.replace(/\{(\w+)\}/g, (match, name) => {
@@ -69,7 +69,7 @@ export function useI18n() {
 
   const t = useMemo(() => {
     return (key: TranslationKey, params?: Record<string, string | number>) => {
-      const template = locales[locale][key] ?? locales['zh-CN'][key] ?? key
+      const template = locales[locale][key] ?? locales['en-US'][key] ?? key
       if (!params) return template
 
       return template.replace(/\{(\w+)\}/g, (match, name) => {

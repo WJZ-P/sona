@@ -357,8 +357,8 @@ async function applyStatusPayloadPatch(patch: StatusPayloadPatch, fallbackStatus
   const nextStatusMessage = embedSonaStatusPayload(baseStatusMessage, nextPayload)
   if (nextStatusMessage === currentStatusMessage) return
 
-  // PUT 的响应会回显刚提交的内容，但 CHAT_ME 监听器或客户端自己的 presence
-  // 同步仍可能紧接着覆盖它。延迟后重新 GET，才能确认最终持久化状态。
+  // The PUT response echoes what was just submitted, but the CHAT_ME listener or the client's
+  // own presence sync may still overwrite it right after. Re-GET after a delay to confirm the persisted state.
   await lcu.setStatusMessage(nextStatusMessage)
   let persistedStatusMessage = ''
   for (const delay of STATUS_VERIFY_DELAYS) {
@@ -368,7 +368,7 @@ async function applyStatusPayloadPatch(patch: StatusPayloadPatch, fallbackStatus
   }
 
   throw new Error(
-    `头像/昵称同步信息写入后回读校验失败（写入 ${nextStatusMessage.length} 字符，回读 ${persistedStatusMessage.length} 字符）`,
+    `Avatar/nickname sync payload read-back verification failed after write (wrote ${nextStatusMessage.length} chars, read back ${persistedStatusMessage.length} chars)`,
   )
 }
 

@@ -33,7 +33,7 @@ function ParticleCanvas() {
       const cx = canvas.width / 2
       const cy = canvas.height / 2
       const isGold = Math.random() > 0.35
-      // 在头像圆形边缘附近生成
+      // Spawn near the edge of the circular avatar
       const angle = Math.random() * Math.PI * 2
       const radius = 30 + Math.random() * 20
       particles.push({
@@ -52,7 +52,7 @@ function ParticleCanvas() {
     const render = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-      // 每帧生成 1 个粒子
+      // Spawn 1 particle per frame
       if (particles.length < 80) {
         spawn()
       }
@@ -62,12 +62,12 @@ function ParticleCanvas() {
         p.life++
         p.x += p.vx
         p.y += p.vy
-        // 水平微微飘动
+        // Slight horizontal drift
         p.vx += (Math.random() - 0.5) * 0.01
-        // 向上的轻微加速（负重力，越飘越轻）
+        // Slight upward acceleration (negative gravity, drifting lighter as it rises)
         p.vy -= 0.001
 
-        // 前 20% 淡入，后 30% 淡出
+        // Fade in over the first 20%, fade out over the last 30%
         const progress = p.life / p.maxLife
         if (progress < 0.2) {
           p.opacity = (progress / 0.2) * 0.8
@@ -117,12 +117,12 @@ export function HomePage() {
 
   return (
     <div className="sona-home">
-      {/* SONA 标题 */}
+      {/* SONA title */}
       <h1 className="sona-home-brand">
         <span className="sona-home-brand-text">SONA</span>
       </h1>
 
-      {/* 头像 + 粒子 */}
+      {/* Avatar + particles */}
       <div className="sona-home-avatar-wrap">
         <ParticleCanvas />
         <div className="sona-home-avatar-glow" />
@@ -134,7 +134,7 @@ export function HomePage() {
         />
       </div>
 
-      {/* 欢迎语 */}
+      {/* Welcome message */}
       <div className="sona-home-welcome">
         <h2 className="sona-home-heading">{t('home.heading')}</h2>
         <p className="sona-home-subtitle">
@@ -142,7 +142,7 @@ export function HomePage() {
         </p>
       </div>
 
-      {/* 琴女语录 */}
+      {/* Sona quote */}
       <p className="sona-home-quote">
         {t('home.quote')}
         <br />

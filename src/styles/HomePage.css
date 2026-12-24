@@ -12,7 +12,7 @@
   z-index: 1;
 }
 
-/* ---- 粒子 Canvas 背景 ---- */
+/* ---- Particle canvas background ---- */
 .sona-home-particle-canvas {
   position: absolute;
   inset: 0;
@@ -22,7 +22,7 @@
   z-index: 0;
 }
 
-/* ---- SONA 品牌标题 ---- */
+/* ---- SONA brand title ---- */
 .sona-home-brand {
   position: relative;
   z-index: 5;
@@ -62,7 +62,7 @@
   }
 }
 
-/* ---- 头像区域 ---- */
+/* ---- Avatar area ---- */
 .sona-home-avatar-wrap {
   position: relative;
   z-index: 1;
@@ -73,7 +73,7 @@
   overflow: visible;
 }
 
-/* 粒子 Canvas（头像周围） */
+/* Particle canvas (around the avatar) */
 .sona-home-particle-canvas {
   position: absolute;
   inset: -60px;
@@ -106,7 +106,7 @@
   }
 }
 
-/* 呼吸光晕 */
+/* Breathing glow */
 .sona-home-avatar-glow {
   position: absolute;
   inset: -18px;
@@ -132,7 +132,7 @@
   }
 }
 
-/* ---- 欢迎区域 ---- */
+/* ---- Welcome area ---- */
 .sona-home-welcome {
   margin-top: 10px;
   position: relative;
@@ -157,7 +157,7 @@
   letter-spacing: 1px;
 }
 
-/* ---- 语录 ---- */
+/* ---- Quote ---- */
 .sona-home-quote {
   position: relative;
   z-index: 1;

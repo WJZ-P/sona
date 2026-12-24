@@ -10,7 +10,7 @@ export interface UpdateNotesModalProps {
   onClose: () => void
   previousVersion: string
   currentVersion: string
-  /** 是否由热更新完成（否则是用户手动安装的新版本）。 */
+  /** Whether the update was completed by hot update (otherwise it's a new version the user installed manually). */
   autoUpdated: boolean
   entries: ChangelogEntry[]
 }
@@ -26,7 +26,8 @@ export function UpdateNotesModal({
   const { t } = useI18n()
 
   return (
-    // 高度随内容变化：内容少时是紧凑的确认弹窗，内容多时只有更新列表区域滚动
+    // Height adapts to content: compact confirmation dialog when there's little content; when there's a lot,
+    // only the update list area scrolls
     <Modal open={open} onClose={onClose} width={520} height="auto">
       <div className="sona-update-notes-modal">
         <div className="sona-update-notes-header">
@@ -58,7 +59,7 @@ export function UpdateNotesModal({
   )
 }
 
-// ==================== 轻量 markdown（只覆盖 CHANGELOG 用到的语法） ====================
+// ==================== Lightweight markdown (only covers the syntax used by CHANGELOG) ====================
 
 interface ListItem {
   text: string
@@ -114,7 +115,7 @@ function parseBlocks(text: string): Block[] {
   return blocks
 }
 
-/** 行内语法：**粗体**、`代码`。用 React 元素渲染，不拼 HTML。 */
+/** Inline syntax: **bold**, `code`. Rendered with React elements; no HTML string concatenation. */
 function renderInline(text: string): ReactNode {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {

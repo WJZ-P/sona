@@ -28,22 +28,22 @@ import '@/styles/OpggBuildRecommendationPanel.css'
 const MAX_RECOMMENDATION_ROWS = 5
 const RANKED_MINI_CREST_BASE = '/fe/lol-static-assets/images/ranked-mini-crests'
 const OPGG_TIER_BASE_OPTIONS: Array<{ value: OpggTier; label: string }> = [
-  { value: 'all', label: '全部段位' },
-  { value: 'challenger', label: '最强王者' },
-  { value: 'grandmaster', label: '傲世宗师' },
-  { value: 'master_plus', label: '超凡大师+' },
-  { value: 'master', label: '超凡大师' },
-  { value: 'diamond_plus', label: '璀璨钻石+' },
-  { value: 'diamond', label: '璀璨钻石' },
-  { value: 'emerald_plus', label: '流光翡翠+' },
-  { value: 'emerald', label: '流光翡翠' },
-  { value: 'platinum_plus', label: '华贵铂金+' },
-  { value: 'platinum', label: '华贵铂金' },
-  { value: 'gold_plus', label: '荣耀黄金+' },
-  { value: 'gold', label: '荣耀黄金' },
-  { value: 'silver', label: '不屈白银' },
-  { value: 'bronze', label: '英勇黄铜' },
-  { value: 'iron', label: '坚韧黑铁' },
+  { value: 'all', label: 'All Ranks' },
+  { value: 'challenger', label: 'Challenger' },
+  { value: 'grandmaster', label: 'Grandmaster' },
+  { value: 'master_plus', label: 'Master+' },
+  { value: 'master', label: 'Master' },
+  { value: 'diamond_plus', label: 'Diamond+' },
+  { value: 'diamond', label: 'Diamond' },
+  { value: 'emerald_plus', label: 'Emerald+' },
+  { value: 'emerald', label: 'Emerald' },
+  { value: 'platinum_plus', label: 'Platinum+' },
+  { value: 'platinum', label: 'Platinum' },
+  { value: 'gold_plus', label: 'Gold+' },
+  { value: 'gold', label: 'Gold' },
+  { value: 'silver', label: 'Silver' },
+  { value: 'bronze', label: 'Bronze' },
+  { value: 'iron', label: 'Iron' },
 ]
 const OPGG_TIER_OPTIONS: Array<{ value: OpggTier; label: string; icon?: string }> = OPGG_TIER_BASE_OPTIONS.map((option) => ({
   ...option,
@@ -113,15 +113,15 @@ export interface OpggBuildRecommendationPanelProps {
   onClose: () => void
 }
 
-/** 英雄名字号范围：放不下时逐级缩小，到下限仍放不下才省略 */
+/** Champion name font size range: shrink step by step when it does not fit, and only ellipsize if it still does not fit at the minimum */
 const TITLE_NAME_MAX_FONT_SIZE = 18
 const TITLE_NAME_MIN_FONT_SIZE = 12
 
 /**
- * 让英雄名字号适应标题区的可用宽度
+ * Fit the champion name font size to the available width of the title area
  *
- * 观察的是 .sobp-title-text：它的宽度由标题栏 flex 决定，不受字号影响，不会形成
- * ResizeObserver 回环；.sobp-title 是按内容收缩的绝对定位元素，不能作为观察目标。
+ * Observes .sobp-title-text: its width is determined by the title bar flex layout and is unaffected by font size, so it will not cause a
+ * ResizeObserver loop; .sobp-title is an absolutely positioned element that shrinks to its content, so it cannot be the observation target.
  */
 function useFitTitleFontSize(
   containerRef: RefObject<HTMLElement | null>,
@@ -335,10 +335,10 @@ function TrendMeta({ meta }: { meta?: RecommendationMeta }) {
 }
 
 function getRankTrend(delta: number | null): { kind: 'up' | 'down' | 'flat' | 'unknown'; text: string } {
-  if (delta == null) return { kind: 'unknown', text: '暂无' }
+  if (delta == null) return { kind: 'unknown', text: 'N/A' }
   if (delta > 0) return { kind: 'up', text: `↑ ${delta}` }
   if (delta < 0) return { kind: 'down', text: `↓ ${Math.abs(delta)}` }
-  return { kind: 'flat', text: '持平' }
+  return { kind: 'flat', text: 'Unchanged' }
 }
 
 function TierBadge({ value }: { value: string }) {
@@ -392,13 +392,13 @@ function normalizeTierText(value: string): string {
 
 function getSummaryKind(value: string): SummaryKind {
   const text = value.toLowerCase()
-  if (value.includes('胜率')) {
+  if (text.includes('win rate')) {
     const winRate = Number.parseFloat(value.replace(/[^\d.]/g, ''))
     return Number.isFinite(winRate) && winRate > 50 ? 'win-high' : 'win-low'
   }
-  if (value.includes('登场')) return 'pick'
+  if (text.includes('pick rate')) return 'pick'
   if (text.includes('tier')) return 'tier'
-  if (value.includes('排名')) return 'rank'
+  if (text.includes('rank')) return 'rank'
   return 'default'
 }
 
@@ -526,7 +526,7 @@ function MatchupGroup({ title, items, tone }: { title: string; items: BuildRecom
       <div className="sobp-matchup-list">
         {items.map((item) => {
           const champion = getChampionById(item.championId)
-          const championName = champion ? `${champion.title} ${champion.name}` : `英雄 ${item.championId}`
+          const championName = champion ? `${champion.title} ${champion.name}` : `Champion ${item.championId}`
           return (
             <div className="sobp-matchup" key={`${tone}-${item.championId}`}>
               <img className="sobp-matchup-icon" src={`/lol-game-data/assets/v1/champion-icons/${item.championId}.png`} alt="" />
@@ -534,7 +534,7 @@ function MatchupGroup({ title, items, tone }: { title: string; items: BuildRecom
                 <span className="sobp-matchup-name" title={championName}>{championName}</span>
                 <span className="sobp-matchup-detail">
                   <span className={`sobp-matchup-rate sobp-matchup-rate--${tone}`}>{formatPercent(item.winRate)}</span>
-                  <span className="sobp-matchup-play">{item.play.toLocaleString()}场</span>
+                  <span className="sobp-matchup-play">{item.play.toLocaleString()} matches</span>
                 </span>
               </div>
             </div>
@@ -575,7 +575,7 @@ function RuneSection({ title, runes, championName, modeLabel }: { title: string;
       try {
         await lcu.sendChampSelectMessage(t('opgg.chat.runesApplied', { championName, modeLabel }), 'celebration')
       } catch {
-        // 非选人阶段或聊天室未就绪时忽略
+        // Ignore when not in champion select or the chat room is not ready
       }
     } catch {
       setApplyErrorKey(key)
@@ -649,7 +649,7 @@ function AugmentSection({ title, groups, winRateFirst = false }: { title: string
                 const info = getAugmentInfo(augment.id)
                 const detailText = Number.isFinite(augment.winRate)
                   ? formatAugmentWinRateText(augment, winRateFirst)
-                  : `登场 ${formatPercent(augment.pickRate)} · 均排 ${formatPlace(augment.averagePlace)}`
+                  : `Pick Rate ${formatPercent(augment.pickRate)} · Avg Place ${formatPlace(augment.averagePlace)}`
                 return (
                   <div className="sobp-augment" key={augment.id}>
                     <BuildIcon
@@ -676,8 +676,8 @@ function AugmentSection({ title, groups, winRateFirst = false }: { title: string
 }
 
 function formatAugmentWinRateText(augment: { pickRate: number; winRate?: number }, winRateFirst: boolean): string {
-  const winRateText = `胜率 ${formatPercent(augment.winRate)}`
-  const pickRateText = `登场 ${formatPercent(augment.pickRate)}`
+  const winRateText = `Win Rate ${formatPercent(augment.winRate)}`
+  const pickRateText = `Pick Rate ${formatPercent(augment.pickRate)}`
   return winRateFirst ? `${winRateText} · ${pickRateText}` : `${pickRateText} · ${winRateText}`
 }
 
@@ -929,14 +929,14 @@ function formatPercent(value: number | undefined): string {
 
 function formatPlace(value: number | undefined): string {
   if (!Number.isFinite(value)) return '-'
-  return `${(value ?? 0).toFixed(2)}名`
+  return `${(value ?? 0).toFixed(2)}`
 }
 
 function getAugmentRarityLabel(rarity: number): string {
-  if (rarity === 1) return '银色'
-  if (rarity === 4) return '金色'
-  if (rarity === 8) return '棱彩'
-  return `稀有度 ${rarity}`
+  if (rarity === 1) return 'Silver'
+  if (rarity === 4) return 'Gold'
+  if (rarity === 8) return 'Prismatic'
+  return `Rarity ${rarity}`
 }
 
 function getAugmentBorder(rarity: string | undefined): string {

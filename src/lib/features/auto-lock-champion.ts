@@ -6,20 +6,20 @@ import { sleep } from '@/lib/utils'
 import { getChampionById, getQueue } from '@/lib/assets'
 import { translate } from '@/i18n'
 
-// ==================== 秒抢英雄 ====================
+// ==================== Auto-lock champion ====================
 
 /**
- * 秒抢/预选成功后发送 celebration 消息到聊天框
+ * Send a celebration message to chat after a successful instant lock / preselect
  */
 async function notifyAutoLockSuccess(championId: number, isLock: boolean) {
   const champInfo = getChampionById(championId)
-  const champName = champInfo?.name || `英雄#${championId}`
+  const champName = champInfo?.name || `Champion #${championId}`
   const action = isLock ? translate('champSelect.autoLock.lock') : translate('champSelect.autoLock.preselect')
   const msg = translate('champSelect.autoLock.message', { action, championName: champName })
   try {
     await lcu.sendChampSelectMessage(msg, 'celebration')
   } catch {
-    // 聊天室未就绪时静默忽略
+    // Silently ignore when the chat room is not ready yet
   }
 }
 
@@ -52,8 +52,8 @@ async function getRankedAutofillReason(session: ChampSelectSession): Promise<str
   const localPlayer = session.myTeam.find((player) => player.cellId === session.localPlayerCellId)
   if (localPlayer?.isAutofilled === true) return 'champ-select:isAutofilled'
 
-  // 部分客户端版本不回填 myTeam.isAutofilled。gameflow 的 selectedRole 格式为
-  // CURRENT.ASSIGNMENT_REASON.PRIMARY.SECONDARY，可直接识别 AUTOFILL。
+  // Some client versions do not populate myTeam.isAutofilled. The gameflow selectedRole format is
+  // CURRENT.ASSIGNMENT_REASON.PRIMARY.SECONDARY, so AUTOFILL can be detected directly.
   const gameflow = await lcu.getGameflowSession().catch(() => null)
   if (gameflow) {
     const localPuuid = localPlayer?.puuid || (await lcu.getSummonerInfo().catch(() => null))?.puuid || ''
@@ -63,8 +63,8 @@ async function getRankedAutofillReason(session: ChampSelectSession): Promise<str
     if (assignmentReason === 'AUTOFILL') return 'gameflow:selectedRole'
   }
 
-  // 最后一层兼容：将排位分配位置与排队前的两个偏好位置对比。只有两个偏好
-  // 都是明确分路且实际位置都不匹配时才判为补位，避免拿不到数据时误停秒选。
+  // Final fallback: compare the assigned ranked position with the two queue preferences.
+  // Only treat it as autofill when both preferences are concrete roles and the assigned position matches neither, avoiding false autofill stops when data is missing.
   const lobby = await lcu.getLobby().catch(() => null)
   const assignedPosition = normalizePosition(localPlayer?.assignedPosition)
   const primary = normalizePosition(lobby?.localMember.firstPositionPreference)
@@ -141,29 +141,29 @@ async function resolveTargetChampionId(session: ChampSelectSession, actionChampi
 }
 
 /**
- * 监听英雄选择的 actions 变化，当轮到自己的 pick action 处于 isInProgress 时秒锁
- * 仅在有 pick 动作的模式生效（排位/匹配等），大乱斗等无 pick 的模式不受影响
+ * Watch champion select action changes and instant-lock when our pick action is isInProgress.
+ * Only applies to modes with pick actions (Ranked/Normal, etc.); modes without picks such as ARAM are unaffected.
  */
 async function tryAutoLockChampion() {
   if (getConfiguredChampionIds().length === 0) {
-    logger.warn('[AutoLock] 未设置目标英雄队列')
+    logger.warn('[AutoLock] No target champion queue configured')
     return
   }
 
   let lastPreselectedChampionId = 0
   let autofillCheckCompleted = false
 
-  // 排位赛 BP 可能长达 5 分钟，300 次 × 1s 轮询足够覆盖
+  // Ranked pick/ban can last up to 5 minutes; 300 × 1s polls is enough to cover it
   for (let attempt = 0; attempt < 300; attempt++) {
     try {
       const session = await lcu.getChampSelectSession()
 
-      // 排位补位时，实际分路不在玩家本来的选择内，继续执行预选或秒锁容易
-      // 锁下不适合该位置的英雄。LCU 会在本地玩家条目上直接标记 isAutofilled。
+      // When autofilled in Ranked, the assigned role is not one of the player's preferences, so preselecting
+      // or instant-locking could lock a champion unsuited to that role. LCU marks isAutofilled directly on the local player entry.
       if (!autofillCheckCompleted) {
         const localPlayer = session.myTeam.find((player) => player.cellId === session.localPlayerCellId)
-        // 排位的分路信息可能比首个 session 快照稍晚到达；等它就绪后只检查一次，
-        // 避免在后续整段 BP 轮询里反复请求 gameflow / lobby。
+        // Ranked role info may arrive slightly after the first session snapshot; wait for it and check only once,
+        // avoiding repeated gameflow / lobby requests across the rest of pick/ban polling.
         if (session.queueId <= 0 || (isRankedQueue(session.queueId) && !localPlayer?.assignedPosition)) {
           await sleep(250)
           continue
@@ -172,7 +172,7 @@ async function tryAutoLockChampion() {
         const autofillReason = await getRankedAutofillReason(session)
         if (autofillReason) {
           logger.info(
-            '[AutoLock] 检测到本局被自动补位（assignedPosition=%s, reason=%s），跳过预选与秒锁',
+            '[AutoLock] Autofill detected for this match (assignedPosition=%s, reason=%s), skipping preselect and instant lock',
             localPlayer?.assignedPosition || 'unknown',
             autofillReason,
           )
@@ -193,7 +193,7 @@ async function tryAutoLockChampion() {
 
       if (!myPickAction) {
         if (allActions.every((a) => a.type !== 'pick' || a.actorCellId !== session.localPlayerCellId)) {
-          logger.info('[AutoLock] 当前模式无需选人（大乱斗等），跳过')
+          logger.info('[AutoLock] Current mode needs no champion pick (ARAM, etc.), skipping')
           return
         }
         await sleep(1000)
@@ -220,9 +220,9 @@ async function tryAutoLockChampion() {
 
           if (patchRes.ok) {
             lastPreselectedChampionId = championId
-            logger.info('[AutoLock] 预选阶段已亮出英雄 ID: %d (actionId: %d)', championId, myPickAction.id)
+            logger.info('[AutoLock] Showed champion during planning phase, ID: %d (actionId: %d)', championId, myPickAction.id)
           } else {
-            logger.warn('[AutoLock] 预选阶段亮英雄失败 (status=%d)', patchRes.status)
+            logger.warn('[AutoLock] Failed to show champion during planning phase (status=%d)', patchRes.status)
           }
         }
 
@@ -233,7 +233,7 @@ async function tryAutoLockChampion() {
       if (myPickAction.isInProgress) {
         const championId = await resolveTargetChampionId(session, myPickAction.championId)
         if (!championId) {
-          logger.warn('[AutoLock] 目标英雄队列中没有当前可选英雄')
+          logger.warn('[AutoLock] No currently pickable champion in the target champion queue')
           return
         }
 
@@ -241,9 +241,9 @@ async function tryAutoLockChampion() {
         const actionUrl = `/lol-champ-select/v1/session/actions/${myPickAction.id}`
 
         if (instant) {
-          logger.info('[AutoLock] 真正轮到选人了！秒锁英雄 ID: %d (actionId: %d)', championId, myPickAction.id)
+          logger.info('[AutoLock] It is our pick turn! Instant-locking champion ID: %d (actionId: %d)', championId, myPickAction.id)
 
-          // 方案：PATCH 带 completed:true 一步到位完成选择+锁定
+          // Approach: PATCH with completed:true selects and locks in one step
           const patchRes = await fetch(actionUrl, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
@@ -258,11 +258,11 @@ async function tryAutoLockChampion() {
           })
 
           if (patchRes.ok) {
-            logger.info('[AutoLock] 秒锁成功 (PATCH completed:true) ✓')
+            logger.info('[AutoLock] Instant lock succeeded (PATCH completed:true) ✓')
             notifyAutoLockSuccess(championId, true)
           } else {
-            // 备用方案：先 PATCH 选择，再 POST /select 锁定
-            logger.warn('[AutoLock] PATCH 方案失败，尝试备用方案 /select')
+            // Fallback: PATCH the pick first, then POST /select to lock
+            logger.warn('[AutoLock] PATCH approach failed, trying fallback /select')
             await fetch(actionUrl, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
@@ -271,20 +271,20 @@ async function tryAutoLockChampion() {
             await sleep(200)
             const selectRes = await fetch(`${actionUrl}/select`, { method: 'POST' })
             if (selectRes.ok) {
-              logger.info('[AutoLock] 秒锁成功 (select 备用) ✓')
+              logger.info('[AutoLock] Instant lock succeeded (/select fallback) ✓')
               notifyAutoLockSuccess(championId, true)
             } else {
-              logger.error('[AutoLock] 秒锁失败，可能英雄被抢或被 Ban')
+              logger.error('[AutoLock] Instant lock failed; champion may have been taken or banned')
             }
           }
         } else {
-          logger.info('[AutoLock] 轮到选人，预选英雄 ID: %d（不锁定）', championId)
+          logger.info('[AutoLock] Our pick turn: preselecting champion ID: %d (no lock)', championId)
           await fetch(actionUrl, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ championId }),
           })
-          logger.info('[AutoLock] 预选成功 ✓')
+          logger.info('[AutoLock] Preselect succeeded ✓')
           notifyAutoLockSuccess(championId, false)
         }
 
@@ -293,13 +293,13 @@ async function tryAutoLockChampion() {
 
       await sleep(1000)
     } catch {
-      // 轮询期间有人秒退（getChampSelectSession 会报 404），直接结束
-      logger.error('[AutoLock] 轮询中断 (可能有人秒退了房间)')
+      // Someone dodged during polling (getChampSelectSession returns 404); stop immediately
+      logger.error('[AutoLock] Polling interrupted (someone may have dodged the lobby)')
       return
     }
   }
 
-  logger.warn('[AutoLock] 等待超时 (5分钟)，未能秒锁')
+  logger.warn('[AutoLock] Timed out after 5 minutes, did not instant lock')
 }
 
 let autoLockChampionUnsub: (() => void) | null = null

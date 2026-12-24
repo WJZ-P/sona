@@ -1,21 +1,26 @@
 /**
- * Ember Hook —— 基于 Pengu Loader 官方 RCP API 实现
+ * Ember Hook -- implemented on top of Pengu Loader's official RCP API
  *
- * 原理：
- *   1. 客户端所有 Ember 组件都通过 `rcp-fe-ember-libs` 模块的 getEmber() 获取 Ember 实例
- *   2. Pengu Loader 提供 context.rcp.postInit(name, cb) 让插件在该模块初始化后拿到其 api
- *   3. 劫持 api.getEmber：等客户端调用时，在返回的 Ember 上再劫持 Component.extend
- *   4. 每当客户端 Ember.Component.extend({ classNames: ['xxx'], ... }) 创建组件类时，
- *      我们检查 classNames 是否匹配已注册的规则，匹配则：
- *        - 用 Mixin 覆盖成员（包括属性、computed getter、方法）
- *        - 或 wrap 指定方法
+ * How it works:
+ *   1. Every Ember component in the client gets its Ember instance via getEmber()
+ *      from the `rcp-fe-ember-libs` module
+ *   2. Pengu Loader provides context.rcp.postInit(name, cb), letting plugins grab the
+ *      module's api after it has initialized
+ *   3. Hijack api.getEmber: when the client calls it, also hijack Component.extend on the
+ *      returned Ember instance
+ *   4. Whenever the client creates a component class via
+ *      Ember.Component.extend({ classNames: ['xxx'], ... }), we check whether classNames
+ *      matches a registered rule; if so:
+ *        - override members with a Mixin (properties, computed getters, methods)
+ *        - or wrap specific methods
  *
- * window.Ember 那些被完全封死了，搞不到Ember对象。还是走RCP优雅。
+ * window.Ember is completely sealed off, so we can't get the Ember object from there.
+ * Going through RCP is the elegant way.
  */
 
 import { logger } from '@/index'
 
-/** Ember.Component 的简单建模（runtime 里实际是 Ember 对象，这里只标注我们用到的部分） */
+/** Minimal model of Ember.Component (the actual runtime object is Ember; only the parts we use are typed here) */
 type EmberComponentClass = {
   extend: (...mixins: unknown[]) => EmberComponentClass
   proto: () => Record<string, unknown>
@@ -26,57 +31,60 @@ type EmberNamespace = {
   [key: string]: unknown
 }
 
-/** 方法劫持器：调用原函数的包装，你可以改参数/改返回值 */
+/** Method wrapper: wraps a call to the original function; you can alter args or the return value */
 export type MethodWrap = {
-  /** 实例方法名（存在于 Component prototype 上） */
+  /** Instance method name (exists on the Component prototype) */
   name: string
   /**
-   * 替换体。第一个参数是调用原方法的函数，第二个是原参数数组。
-   * 你想调原函数就 `original(...args)` 或自己传改过的 args。
+   * Replacement body. The first parameter is a function that calls the original method,
+   * the second is the original args array. Call the original with `original(...args)`,
+   * or pass your own modified args.
    */
   replacement: (this: unknown, original: (...args: unknown[]) => unknown, args: unknown[]) => unknown
 }
 
-/** Mixin 工厂：返回会被 Component.extend(...) 合并进去的对象 */
+/** Mixin factory: returns an object that will be merged in by Component.extend(...) */
 export type MixinFactory = (Ember: EmberNamespace, extendArgs: unknown[]) => Record<string, unknown>
 
 /**
- * Matcher —— 规则的匹配器，支持三种写法：
- *   - string：精确匹配 classNames 数组里有这个名字的组件（最常用，语义明确）
- *   - '*'：匹配所有组件（慎用，会遍历全部 extend 调用）
- *   - (extendArgs) => boolean：自定义判断，extendArgs 是 Component.extend(...) 被调用时的完整参数
- *     典型用法：判断传入的 mixin 对象里是否含有某个字段
+ * Matcher -- rule matcher, supports three forms:
+ *   - string: exactly matches components whose classNames array contains this name
+ *     (most common, unambiguous)
+ *   - '*': matches all components (use with care; walks every extend call)
+ *   - (extendArgs) => boolean: custom predicate; extendArgs is the full argument list
+ *     passed to Component.extend(...). Typical use: check whether an incoming mixin
+ *     object contains a certain field
  */
 export type Matcher = string | ((extendArgs: unknown[]) => boolean)
 
-/** 规则定义 */
+/** Rule definition */
 export type EmberRule = {
-  /** 用于日志/去重的名字 */
+  /** Name used for logging/deduplication */
   name: string
-  /** 匹配条件 —— 支持 classNames 字符串 / '*' / 自定义函数 */
+  /** Match condition -- supports a classNames string / '*' / custom function */
   matcher: Matcher
-  /** 可选：覆盖/追加成员的 Mixin 工厂 */
+  /** Optional: Mixin factory that overrides/appends members */
   mixin?: MixinFactory
-  /** 可选：劫持 prototype 上的方法 */
+  /** Optional: wrap methods on the prototype */
   wraps?: MethodWrap[]
 }
 
-// ========== 内部状态 ==========
+// ========== Internal state ==========
 
 const rules: EmberRule[] = []
 let installed = false
 
-/** 防止同一个函数被重复包裹 */
+/** Prevents the same function from being wrapped twice */
 const WRAPPED_MARK = Symbol('SonaEmberWrapped')
 
-/** 防止同一个组件 prototype 被同一规则重复处理 */
+/** Prevents the same component prototype from being processed twice by the same rule */
 const APPLIED_RULES_KEY = '__sonaAppliedRules'
 
-// ========== 核心工具 ==========
+// ========== Core utilities ==========
 
 /**
- * 包裹一个对象上的方法：让 `replacement` 接到 `(original, args)`，
- * 既能调 original，也能改参数改返回值。幂等（用 Symbol 标记）。
+ * Wraps a method on an object so that `replacement` receives `(original, args)`;
+ * it can call the original and change args or the return value. Idempotent (marked with a Symbol).
  */
 function wrapMethod(
   target: Record<string | symbol, unknown>,
@@ -86,7 +94,7 @@ function wrapMethod(
   const fn = target[name]
   if (typeof fn !== 'function') return false
 
-  // 若同一个 name 已被我们包过就跳过（target 维度的标记）
+  // Skip if this name was already wrapped by us (marker kept per target)
   const wrappedSet = (target[WRAPPED_MARK] as Set<string> | undefined) ?? new Set<string>()
   if (wrappedSet.has(name)) return false
 
@@ -102,8 +110,8 @@ function wrapMethod(
 }
 
 /**
- * 从 Ember.Component.extend(...args) 的 args 里抽出 classNames。
- * 客户端典型写法：Component.extend(MixinA, MixinB, { classNames: ['foo-bar'], ... })
+ * Extracts classNames from the args passed to Ember.Component.extend(...args).
+ * Typical client usage: Component.extend(MixinA, MixinB, { classNames: ['foo-bar'], ... })
  */
 function extractClassNames(args: unknown[]): string[] {
   const collected: string[] = []
@@ -121,8 +129,8 @@ function extractClassNames(args: unknown[]): string[] {
 }
 
 /**
- * 对一个 extend 的结果 klass 应用单条规则。
- * 注意：Ember 的 `.extend(mixin)` 返回新的子类，所以要链式更新 klass。
+ * Applies a single rule to the class `klass` returned by extend.
+ * Note: Ember's `.extend(mixin)` returns a new subclass, so klass must be updated in a chain.
  */
 function applyRuleToClass(
   Ember: EmberNamespace,
@@ -132,7 +140,7 @@ function applyRuleToClass(
 ): EmberComponentClass {
   let cur = klass
 
-  // 1. Mixin 覆盖
+  // 1. Mixin overrides
   if (rule.mixin) {
     try {
       const mixinObj = rule.mixin(Ember, extendArgs)
@@ -143,12 +151,12 @@ function applyRuleToClass(
     }
   }
 
-  // 2. wraps 劫持方法
+  // 2. wraps method hijacks
   if (rule.wraps?.length) {
     try {
       const proto = cur.proto() as Record<string | symbol, unknown>
 
-      // proto 维度防重：同一 proto + 同一 rule 只处理一次
+      // Per-proto dedup: a given proto + rule is processed only once
       const applied = (proto[APPLIED_RULES_KEY] as Set<string> | undefined) ?? new Set<string>()
       if (!applied.has(rule.name)) {
         for (const w of rule.wraps) {
@@ -167,28 +175,28 @@ function applyRuleToClass(
   return cur
 }
 
-/** 劫持 Ember.Component.extend，每次创建组件类时匹配规则 */
+/** Hijacks Ember.Component.extend so rules are matched whenever a component class is created */
 function hookComponentExtend(Ember: EmberNamespace) {
   const Component = Ember.Component
   if (!Component || typeof Component.extend !== 'function') {
-    logger.warn('[EmberHook] Ember.Component.extend 不存在，放弃')
+    logger.warn('[EmberHook] Ember.Component.extend does not exist, giving up')
     return
   }
 
   const target = Component as unknown as Record<string | symbol, unknown>
   if (target[WRAPPED_MARK]) {
-    //logger.info('[EmberHook] Component.extend 已被包裹过，跳过')
+    //logger.info('[EmberHook] Component.extend already wrapped, skipping')
     return
   }
 
   const originalExtend = Component.extend.bind(Component)
   Component.extend = function (this: unknown, ...args: unknown[]): EmberComponentClass {
-    // 先调原始 extend 得到基础 klass
+    // First call the original extend to get the base klass
     let klass = originalExtend(...args) as EmberComponentClass
 
-    // 匹配规则
+    // Match rules
     if (rules.length > 0) {
-      // classNames 按需计算——只有当确实有字符串 matcher 规则时才遍历提取
+      // Compute classNames lazily -- only extract when a string matcher rule actually exists
       let classNamesCache: string[] | null = null
       const getClassNames = () => {
         if (classNamesCache === null) classNamesCache = extractClassNames(args)
@@ -200,18 +208,18 @@ function hookComponentExtend(Ember: EmberNamespace) {
         let matched = false
 
         if (typeof m === 'function') {
-          // 函数式 matcher：自定义判断
+          // Function matcher: custom predicate
           try {
             matched = m(args)
           } catch (e) {
-            logger.warn('[EmberHook] matcher 函数抛错 (%s): %o', rule.name, e)
+            logger.warn('[EmberHook] matcher function threw (%s): %o', rule.name, e)
             matched = false
           }
         } else if (m === '*') {
-          // 通配符：匹配所有组件
+          // Wildcard: match all components
           matched = true
         } else {
-          // 字符串：精确匹配 classNames
+          // String: exact match against classNames
           matched = getClassNames().includes(m)
         }
 
@@ -225,39 +233,39 @@ function hookComponentExtend(Ember: EmberNamespace) {
   } as EmberComponentClass['extend']
 
   target[WRAPPED_MARK] = true
-  logger.info('[EmberHook] ✅ Ember.Component.extend 已被劫持（当前规则数: %d）', rules.length)
+  logger.info('[EmberHook] ✅ Ember.Component.extend hijacked (current rule count: %d)', rules.length)
 }
 
-// ========== 公开 API ==========
+// ========== Public API ==========
 
 /**
- * 在 init(context) 阶段调用。必须早于客户端脚本初始化，
- * 所以只能在 Sona 的 init() 里执行，不能在 load() 里。
+ * Call during the init(context) stage. It must run before the client scripts initialize,
+ * so it can only be executed in Sona's init(), not in load().
  */
 export function installEmberHook(context: PenguContext) {
   if (installed) {
-    logger.warn('[EmberHook] installEmberHook 已经被调用过，忽略')
+    logger.warn('[EmberHook] installEmberHook has already been called, ignoring')
     return
   }
   installed = true
 
-  logger.info('[EmberHook] 注册 rcp-fe-ember-libs postInit...')
+  logger.info('[EmberHook] registering rcp-fe-ember-libs postInit...')
 
-  // blocking=true 很关键！
-  //   - false（默认）：只捕获"未来的初始化事件"，Pengu HMR/reload 后注册会错过时机
-  //   - true：若 rcp-fe-ember-libs 已初始化，用缓存 api 立即补跑一次；
-  //           并且目标模块会等回调完成才继续，确保劫持窗口不会被跳过
+  // blocking=true is crucial!
+  //   - false (default): only catches "future init events"; registering after a Pengu HMR/reload misses the window
+  //   - true: if rcp-fe-ember-libs already initialized, immediately re-run once with the cached api;
+  //           and the target module waits for the callback to finish, ensuring the hijack window isn't skipped
   context.rcp.postInit('rcp-fe-ember-libs', (api: unknown) => {
     const emberLibs = api as { getEmber?: (...a: unknown[]) => Promise<EmberNamespace> }
     if (!emberLibs || typeof emberLibs.getEmber !== 'function') {
-      logger.warn('[EmberHook] rcp-fe-ember-libs 里没有 getEmber，放弃')
+      logger.warn('[EmberHook] rcp-fe-ember-libs has no getEmber, giving up')
       return
     }
 
-    // 劫持 getEmber：客户端调用它拿 Ember 时，我们在中间插入 extend 劫持
+    // Hijack getEmber: when the client calls it to get Ember, insert our extend hijack in between
     const target = emberLibs as unknown as Record<string | symbol, unknown>
     if (target[WRAPPED_MARK]) {
-      logger.info('[EmberHook] getEmber 已被劫持过，跳过')
+      logger.info('[EmberHook] getEmber already hijacked, skipping')
       return
     }
 
@@ -268,38 +276,39 @@ export function installEmberHook(context: PenguContext) {
         try {
           hookComponentExtend(Ember)
         } catch (e) {
-          logger.warn('[EmberHook] hookComponentExtend 异常: %o', e)
+          logger.warn('[EmberHook] hookComponentExtend threw: %o', e)
         }
         return Ember
       })
     }
     target[WRAPPED_MARK] = true
 
-    logger.info('[EmberHook] 🎯 已劫持 rcp-fe-ember-libs.getEmber，等客户端首次调用...')
+    logger.info('[EmberHook] 🎯 Hijacked rcp-fe-ember-libs.getEmber, waiting for the client to call it...')
   }, true)
 }
 
 /**
- * 注册一条 Ember 组件规则。
- * 可以在任意时机调用：
- *   - 如果此时 extend 还没跑过，后续触发时自动匹配
- *   - 如果此时 extend 已经跑过（组件已经创建），该条规则对"已存在的类"不生效，
- *     但对"将来再创建的同类组件"依然生效（Ember 会在路由切换时重建组件）
+ * Registers an Ember component rule.
+ * Can be called at any time:
+ *   - If extend hasn't run yet, it will match automatically when it later fires
+ *   - If extend has already run (the component is already created), the rule has no effect
+ *     on "already existing classes", but still applies to "components of the same kind
+ *     created in the future" (Ember rebuilds components on route changes)
  */
 export function registerEmberRule(rule: EmberRule) {
-  // 简单去重
+  // Simple dedup
   const i = rules.findIndex((r) => r.name === rule.name)
   if (i >= 0) {
     rules[i] = rule
-    logger.info('[EmberHook] 更新规则: %s', rule.name)
+    logger.info('[EmberHook] updated rule: %s', rule.name)
   } else {
     rules.push(rule)
     const matcherDesc = typeof rule.matcher === 'function' ? '<function>' : rule.matcher
-    logger.info('[EmberHook] 新增规则: %s (matcher=%s)，当前共 %d 条', rule.name, matcherDesc, rules.length)
+    logger.info('[EmberHook] added rule: %s (matcher=%s), %d total', rule.name, matcherDesc, rules.length)
   }
 }
 
-/** 调试用：当前已注册的规则数 */
+/** For debugging: number of currently registered rules */
 export function getEmberRulesCount() {
   return rules.length
 }

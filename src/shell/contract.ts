@@ -1,53 +1,53 @@
 /**
- * 壳（plugins/sona/index.js）与本体（core.js）之间的契约。
+ * Contract between the shell (plugins/sona/index.js) and the core (core.js).
  *
- * 壳很少更新，本体可以通过热更新替换。只要这里的接口不变，新本体就能在旧壳上运行；
- * 一旦接口发生不兼容变化，必须把 SHELL_API_VERSION +1，旧壳会拒绝下载要求更高版本的本体，
- * 用户需要手动更新插件一次。
+ * The shell rarely updates, while the core can be replaced via hot update. As long as the interface here stays unchanged, a new core can run on an old shell;
+ * if the interface changes incompatibly, SHELL_API_VERSION must be incremented by 1. Old shells will refuse to download cores requiring a higher version,
+ * and users will need to update the plugin manually once.
  */
 
-/** 当前壳的接口版本。只在壳与本体的接口出现不兼容变化时递增。 */
+/** Current shell interface version. Increment only on incompatible changes to the shell-core interface. */
 export const SHELL_API_VERSION = 1
 
-/** 本体 IIFE 构建时挂出的全局变量名，壳执行代码后从这里取导出对象。 */
+/** Global variable name exposed by the core IIFE build; the shell reads the exports from here after executing the code. */
 export const CORE_GLOBAL_NAME = 'SonaCore'
 
-/** 热更新开关在 DataStore 中的键（与 store.ts 的 `sona:` 前缀一致）。 */
+/** DataStore key for the hot update switch (matches the `sona:` prefix in store.ts). */
 export const DYNAMIC_UPDATE_STORE_KEY = 'sona:dynamicCoreUpdate'
 
 /**
- * 新版本要求更高的壳接口、无法热更新时，壳把该版本号写到这个 DataStore 键；
- * 本体的更新检查据此决定是否仍提示用户手动下载。
+ * When a new version requires a higher shell API and cannot hot-update, the shell writes that version to this DataStore key;
+ * the core's update check uses it to decide whether to still prompt the user to download manually.
  */
 export const MANUAL_UPDATE_REQUIRED_STORE_KEY = 'sona-shell:manual-update-required'
 
 export type CoreSource = 'bundled' | 'remote'
 
-/** 壳传给本体 init 的运行环境。 */
+/** Runtime environment passed by the shell to the core's init. */
 export interface ShellEnv {
   apiVersion: number
-  /** 壳模块自身的 import.meta.url，本体据此解析插件目录。 */
+  /** The shell module's own import.meta.url; the core uses it to resolve the plugin directory. */
   metaUrl: string
-  /** 正在运行的本体版本。 */
+  /** Version of the currently running core. */
   coreVersion: string
-  /** 本体来源：随插件一起安装的内置版本，或热更新下载的版本。 */
+  /** Core source: the bundled version installed with the plugin, or the hot-update downloaded version. */
   coreSource: CoreSource
-  /** 随插件一起安装的内置本体版本。 */
+  /** Bundled core version installed with the plugin. */
   bundledVersion: string
 }
 
-/** 本体导出的入口。 */
+/** Entry points exported by the core. */
 export interface SonaCoreModule {
   init(context: unknown, env?: ShellEnv): void
   load(): void
 }
 
-/** jsDelivr 上 main 分支的发布清单，由构建生成并随版本提交。 */
+/** Release manifest on the main branch of jsDelivr, generated at build time and committed with each version. */
 export interface CoreManifest {
   version: string
-  /** 运行该本体所需的最低壳接口版本。 */
+  /** Minimum shell API version required to run this core. */
   minShellApi: number
-  /** core.js 内容的 SHA-256（十六进制）。 */
+  /** SHA-256 (hex) of the core.js contents. */
   sha256: string
   size: number
 }

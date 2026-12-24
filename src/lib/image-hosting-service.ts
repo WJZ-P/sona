@@ -15,7 +15,7 @@ const IMAGE_HOST_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/
 const CORS_PROXY_URL = decodeImageHostConfig('aHR0cHM6Ly9jb3JzcHJveHkuaW8v')
 
 /**
- * 图床服务的登录凭据。日志和返回结果严禁包含该值。
+ * Login credentials for the image hosting service. Logs and return values must never include this value.
  */
 const IMAGE_HOST_AUTH_COOKIE = decodeImageHostConfig('X01IWVVVSUQ9NWY3NjNlMTYtMjA2Ny00NDhhLTliMzQtN2Q5NmVmMjQ0MmE5OyBNSUhPWU9fTE9HSU5fUExBVEZPUk1fTElGRUNZQ0xFX0lEPTkyYjRjODhlOTA7IERFVklDRUZQX1NFRURfSUQ9ODlhNGM3MjRlYzhmZGNlNzsgREVWSUNFRlBfU0VFRF9USU1FPTE3NzczNDY1NjM4NjU7IERFVklDRUZQPTM4ZDgxN2RiYTA1Zjc7IGNvb2tpZV90b2tlbl92Mj12Ml9iZ253NG80WmRCSS0zZEJCM2h4YTNIQ3BfZF9uS0FRSy1iYjd1ZmEtX1FVbkZjUE1pRFdSTHdBcnNEdFU0RU83S0VwbFNrWktTMk5WdW9lNjhLbTN4b2huQ2pQSnJLNDFIQkllVkRMd0gzTDZxTkxHcTU5QzZjVG90WW9iek1ZTU5jNUR5cEN2bk9hR2xaX25QdmZELkNBRT07IGFjY291bnRfbWlkX3YyPTBwYzNtNHJraTJfbWh5OyBhY2NvdW50X2lkX3YyPTI4MjcwNjA5NDsgbHRva2VuX3YyPXYyX09ZUUpvYzlLUkNpQkUzNEdTaW01aDNndEdFZ29rU1FHQy13aU01RjJXRUt4YTV1Z0RHeUU4cWhoUGpjRzlibHZtU0ZENU5yd3hoNkhWcGZnNkQwWmxRNTd3UmRnZE1QRlRsRThVM3NvOEdJM3lGN2JfcjRkUDhxcm8tRmN3eGFKSlZ3dDJwMzZtNHJhenlaYlM1MnEuQ0FFPTsgbHRtaWRfdjI9MHBjM200cmtpMl9taHk7IGx0dWlkX3YyPTI4MjcwNjA5NDsgY29va2llX3Rva2VuPTkycG90NTN5UEh3V3RnemdRb0JMWllNem1kbGo4NGFpOElsbzV3OU87IGFjY291bnRfaWQ9MjgyNzA2MDk0OyBsdG9rZW49WnBrWkM2bmxTVzdLdEhaZVI0ZURHUlZBN002NFhoY29GYURUUFBTRzsgbHR1aWQ9MjgyNzA2MDk0OyBhbGl5dW5nZl90Yz0zNDBmZTYxZmUyMGJhN2RmYjhiNzY0Mzk2NDUxYTU3MDU1NTg5NjMxMTU0NmVhMzNjM2E3ZGI0ZDc2ZWRhODBm')
 
@@ -69,8 +69,8 @@ function getHeaderAcceptance(request: Request): Record<string, boolean> {
 }
 
 /**
- * 浏览器禁止脚本直接设置 Cookie / Origin / Referer / User-Agent。
- * corsproxy.io 的 reqHeaders 参数会在代理服务器请求目标地址前覆盖这些请求头。
+ * Browsers forbid scripts from setting Cookie / Origin / Referer / User-Agent directly.
+ * corsproxy.io's reqHeaders parameter overrides these headers before the proxy server requests the target URL.
  */
 function buildCorsProxyUrl(targetUrl: string, requestHeaders: Record<string, string> = {}): string {
   const proxyUrl = new URL(CORS_PROXY_URL)
@@ -93,7 +93,7 @@ function wordToLittleEndianHex(word: number): string {
   return output
 }
 
-/** 浏览器 WebCrypto 不提供 MD5，这里为图床上传协议计算文件摘要。 */
+/** Browser WebCrypto does not provide MD5, so compute the file digest here for the image hosting upload protocol. */
 export function computeMd5(data: ArrayBuffer): string {
   const input = new Uint8Array(data)
   const paddedLength = Math.ceil((input.length + 9) / 64) * 64
@@ -220,7 +220,7 @@ async function getUploadParams(md5: string, extension: string, enableDebug: bool
   })
   const browserHeaderAcceptance = getHeaderAcceptance(request)
 
-  debugLog(enableDebug, 'Step 1/2 请求上传凭证', {
+  debugLog(enableDebug, 'Step 1/2 Requesting upload credentials', {
     endpoint: GET_UPLOAD_PARAMS_URL,
     proxy: CORS_PROXY_URL,
     md5,
@@ -237,13 +237,13 @@ async function getUploadParams(md5: string, extension: string, enableDebug: bool
 
   if (!response.ok || !body || typeof body === 'string' || body.retcode !== 0) {
     const message = body && typeof body !== 'string' ? body.message : body
-    throw new Error(`图床上传凭证请求失败: ${response.status} ${response.statusText}${message ? ` → ${message}` : ''}`)
+    throw new Error(`Image hosting upload credential request failed: ${response.status} ${response.statusText}${message ? ` → ${message}` : ''}`)
   }
 
   const oss = body.data?.oss
   const key = body.data?.file_name
   if (!key || !oss?.policy || !oss.signature || !oss.accessid) {
-    throw new Error('图床上传凭证响应缺少 file_name / policy / signature / accessid')
+    throw new Error('Image hosting upload credential response is missing file_name / policy / signature / accessid')
   }
 
   const params: ObjectStorageParams = {
@@ -253,7 +253,7 @@ async function getUploadParams(md5: string, extension: string, enableDebug: bool
     signature: oss.signature,
     accessId: oss.accessid,
   }
-  debugLog(enableDebug, 'Step 1/2 上传凭证获取成功', {
+  debugLog(enableDebug, 'Step 1/2 Upload credentials obtained', {
     status: response.status,
     host: params.host,
     key: params.key,
@@ -279,8 +279,8 @@ async function uploadImage(
   sourceFileName: string,
   enableDebug: boolean,
 ): Promise<ImageHostingUploadDebugResult> {
-  if (image.size <= 0) throw new Error('图片内容为空')
-  if (image.size > MAX_IMAGE_SIZE) throw new Error(`图片超过 50MB：${image.size} bytes`)
+  if (image.size <= 0) throw new Error('Image content is empty')
+  if (image.size > MAX_IMAGE_SIZE) throw new Error(`Image exceeds 50MB: ${image.size} bytes`)
 
   const startedAt = performance.now()
   const buffer = await image.arrayBuffer()
@@ -288,7 +288,7 @@ async function uploadImage(
   const contentType = getContentType(extension, image.type)
   const md5 = computeMd5(buffer)
   const uploadFileName = `image-${crypto.randomUUID().replace(/-/g, '')}.${extension}`
-  debugLog(enableDebug, '已读取本地图片', {
+  debugLog(enableDebug, 'Local image read', {
     size: image.size,
     contentType,
     extension,
@@ -306,7 +306,7 @@ async function uploadImage(
   formData.set('x-oss-content-type', contentType)
   formData.set('file', image, uploadFileName)
 
-  debugLog(enableDebug, 'Step 2/2 开始上传对象存储', {
+  debugLog(enableDebug, 'Step 2/2 Starting object storage upload', {
     host: paramsResult.params.host,
     key: paramsResult.params.key,
     uploadFileName,
@@ -324,7 +324,7 @@ async function uploadImage(
     body: formData,
   })
   const uploadBrowserHeaderAcceptance = getHeaderAcceptance(uploadRequest)
-  debugLog(enableDebug, 'Step 2/2 请求将通过 CORS 代理发送', {
+  debugLog(enableDebug, 'Step 2/2 Request will be sent through the CORS proxy', {
     proxy: CORS_PROXY_URL,
     browserHeaderAcceptance: uploadBrowserHeaderAcceptance,
   })
@@ -332,7 +332,7 @@ async function uploadImage(
 
   if (!uploadResponse.ok) {
     const body = await uploadResponse.text().catch(() => '')
-    throw new Error(`图床对象存储上传失败: ${uploadResponse.status} ${uploadResponse.statusText}${body ? ` → ${body.slice(0, 1000)}` : ''}`)
+    throw new Error(`Image hosting object storage upload failed: ${uploadResponse.status} ${uploadResponse.statusText}${body ? ` → ${body.slice(0, 1000)}` : ''}`)
   }
 
   const url = makePublicImageUrl(paramsResult.params.key)
@@ -350,7 +350,7 @@ async function uploadImage(
     uploadStatus: uploadResponse.status,
     elapsedMs: Math.round(performance.now() - startedAt),
   }
-  debugLog(enableDebug, '上传完成', { ...result })
+  debugLog(enableDebug, 'Upload complete', { ...result })
   return result
 }
 

@@ -1,8 +1,8 @@
 /**
- * 更新完成提示
+ * Update-complete notice
  *
- * 本体版本比上次运行的版本新时（热更新或手动更新），首次启动自动弹窗告诉用户已更新，
- * 并列出这期间每个版本的 CHANGELOG。
+ * When the core version is newer than the last-run version (hot update or manual update), automatically show
+ * a popup on first start to tell the user it was updated, listing the CHANGELOG for each version since then.
  */
 declare const __PLUGIN_VERSION__: string
 
@@ -14,24 +14,25 @@ import { getShellEnv } from '@/lib/shell-env'
 import { compareVersion, getChangelogBetween } from '@/lib/changelog'
 import { UpdateNotesModal } from '@/components/ui/UpdateNotesModal'
 
-/** 等面板与客户端首屏渲染完再弹，避免和客户端启动动画抢焦点。 */
+/** Wait for the panel and client first paint before showing, so it does not fight the client startup animation for focus. */
 const SHOW_DELAY_MS = 2_000
-/** 跳过很多版本时只展示最近的几个，避免弹窗过长。 */
+/** When many versions were skipped, show only the most recent few to keep the popup from getting too long. */
 const MAX_VERSIONS = 6
 const MODAL_CLOSE_ANIMATION_MS = 240
 
 const CONTAINER_ID = 'sona-update-notes-root'
-/** 跨本体实例的全局标记：热更新回退等情况下可能有两份本体代码，弹窗只允许出现一次。 */
+/** Global flag shared across core instances: hot-update rollback can leave two copies of core code, and the popup may appear only once. */
 const SHOWN_FLAG = '__SONA_UPDATE_NOTES_SHOWN__'
 
 let container: HTMLDivElement | null = null
 let root: Root | null = null
 
 /**
- * 推断上一次运行的版本。
+ * Infer the previously running version.
  *
- * lastSeenVersion 是 1.13.1 才引入的；从更早版本热更新上来时还没有这个记录，
- * 此时用随插件安装的内置版本作为起点（热更新一定是从它开始的）。
+ * lastSeenVersion was introduced in 1.13.1; when hot-updating from an older version there is no such
+ * record yet, so use the bundled version installed with the plugin as the starting point (hot updates
+ * always start from it).
  */
 function resolvePreviousVersion(currentVersion: string): string | null {
   const lastSeen = store.get('lastSeenVersion')
@@ -54,7 +55,7 @@ export function maybeShowUpdateNotes() {
   const entries = getChangelogBetween(previousVersion, currentVersion).slice(0, MAX_VERSIONS)
   const autoUpdated = getShellEnv()?.coreSource === 'remote'
   logger.info(
-    `[UpdateNotes] v${previousVersion} → v${currentVersion}（${autoUpdated ? '热更新' : '手动更新'}），共 ${entries.length} 个版本的更新说明`,
+    `[UpdateNotes] v${previousVersion} → v${currentVersion} (${autoUpdated ? 'hot update' : 'manual update'}), release notes for ${entries.length} version(s)`,
   )
 
   window.setTimeout(() => show({ previousVersion, currentVersion, autoUpdated, entries }), SHOW_DELAY_MS)

@@ -14,13 +14,13 @@ const AUTO_BAN_WAIT_LOG_INTERVAL = 20
 
 async function notifyAutoBanSuccess(championId: number) {
   const champInfo = getChampionById(championId)
-  const champName = champInfo?.name || `英雄#${championId}`
+  const champName = champInfo?.name || `Champion #${championId}`
   const msg = translate('champSelect.autoBan.message', { championName: champName })
 
   try {
     await lcu.sendChampSelectMessage(msg, 'celebration')
   } catch {
-    // 聊天室未就绪时静默忽略。
+    // Silently ignore when the chat room isn't ready yet.
   }
 }
 
@@ -58,63 +58,68 @@ function collectUnavailableBanIds(session: ChampSelectSession): Set<number> {
   return unavailable
 }
 
-/** 上一次目标解析失败的原因，变化时才打印，避免轮询刷屏。 */
+/** Reason the previous target resolution failed; only log it when it changes to avoid polluting logs on every poll. */
 let lastUnresolvedReason = ''
 
 /**
- * 按配置顺序挑出第一个可 Ban 的英雄。
+ * Pick the first bannable champion in the configured order.
  *
- * 判定规则与 League Akari 的 getExpectedBans 一致：只看服务端的可 Ban 列表
- * （bannable-champion-ids）以及会话里的事实（已被 Ban、被队友预选）。
- * 不再使用 disabled-champion-ids：它是客户端给英雄格子置灰用的，跟随本地选择状态变化，
- * Ban 阶段刚开始时会把可 Ban 的英雄也算进去，导致要玩家先点一个英雄刷新状态后才会 Ban。
+ * The rules match League Akari's getExpectedBans: only look at the server's bannable list
+ * (bannable-champion-ids) and the facts in the session (already banned, pre-picked by a teammate).
+ * We no longer use disabled-champion-ids: the client uses it to gray out champion slots, so it
+ * changes with local selection state, and at the start of the ban phase it also includes
+ * bannable champions, forcing the player to click a champion to refresh the state before a ban
+ * can happen.
  */
 async function resolveTargetChampionId(session: ChampSelectSession, banAction: ChampSelectAction): Promise<number | null> {
   const championIds = getConfiguredChampionIds()
   if (championIds.length === 0) return null
 
   const rawBannableIds = await getOptionalIdSet(() => lcu.getBannableChampionIds())
-  // Ban 阶段刚开始时这个接口偶尔会短暂返回空数组；空集合不应把全部候选都误判为不可 Ban，
-  // 提交时仍由 action API 做最终校验。
+  // This endpoint occasionally returns an empty array briefly at the start of the ban phase;
+  // an empty set shouldn't make us treat every candidate as unbannable. The action API still
+  // does the final validation on submit.
   const bannableIds = rawBannableIds && rawBannableIds.size > 0 ? rawBannableIds : null
   const unavailableIds = collectUnavailableBanIds(session)
 
   const reasons: string[] = []
   const target = championIds.find((id) => {
-    // 自己这个 Ban action 当前悬停的英雄不应阻止自己 Ban 它。
+    // The champion currently hovered by our own ban action shouldn't stop us from banning it.
     if (id === banAction.championId && !unavailableIds.has(id)) return true
     if (unavailableIds.has(id)) {
-      reasons.push(`${id}:已被 Ban 或被队友预选`)
+      reasons.push(`${id}:already banned or pre-picked by a teammate`)
       return false
     }
     if (bannableIds && !bannableIds.has(id)) {
-      reasons.push(`${id}:不在可 Ban 列表(共 ${bannableIds.size} 个)`)
+      reasons.push(`${id}:not in the bannable list (${bannableIds.size} total)`)
       return false
     }
     return true
   }) ?? null
 
-  const reason = target ? '' : reasons.join('，') || '没有候选英雄'
+  const reason = target ? '' : reasons.join(', ') || 'no candidate champions'
   if (reason && reason !== lastUnresolvedReason) {
-    // 直接拼进字符串：客户端日志文件只记录格式串，不记录 %s 参数。
-    logger.warn(`[AutoBan] 暂无可 Ban 目标：${reason}`)
+    // Build it straight into the string: the client log file only records the format string, not %s arguments.
+    logger.warn(`[AutoBan] No bannable target available: ${reason}`)
   }
   lastUnresolvedReason = reason
   return target
 }
 
 /**
- * 判断是否已轮到本地 Ban action
+ * Determine whether it is the local ban action's turn
  *
- * 判定规则与客户端 rcp-fe-lol-champ-select 的 sessionActions 保持一致：BAN_PICK 阶段里，
- * session.actions 中第一组还有未完成动作的 action set 就是当前动作组。客户端自身完全不读
- * isInProgress，界面已提示该 Ban 时这个字段不保证已经是 true，所以不能把它当作唯一依据，
- * 否则要等玩家点击英雄产生新的动作状态后才会开始 Ban。
+ * The rules match the client's rcp-fe-lol-champ-select sessionActions: in the BAN_PICK phase,
+ * the first action set in session.actions that still has incomplete actions is the current
+ * action group. The client itself doesn't read isInProgress at all, so this field isn't
+ * guaranteed to be true when the UI already shows this ban; we can't rely on it alone, or we'd
+ * only start banning after the player clicks a champion and creates a new action state.
  */
 function isLocalBanTurn(session: ChampSelectSession, action: ChampSelectAction): boolean {
-  // 排位等队列在 Ban 之前有「预选意向」(PLANNING) 阶段：服务端此时的当前动作组已经是
-  // Ban 组，但提交 Ban 会被拒绝（UPDATE_ACTION_FAILURE）。自定义征召没有这个阶段，
-  // 所以以前只有匹配/排位会出问题。
+  // Queues like Ranked have a "pick intent" (PLANNING) phase before bans: the server's current
+  // action group is already the ban group at this point, but submitting a ban gets rejected
+  // (UPDATE_ACTION_FAILURE). Custom draft has no such phase, so previously only Normal/Ranked
+  // had this problem.
   if (session.timer.phase === 'PLANNING') return false
   if (action.isInProgress) return true
   if (session.timer.phase !== 'BAN_PICK') return false
@@ -142,7 +147,7 @@ async function confirmBanCompleted(actionId: number, championId: number): Promis
         || session.bans.theirTeamBans.includes(championId)
       if (appearsInBanList || (action?.completed && action.championId === championId)) return true
     } catch {
-      // 会话刚结束或客户端短暂切换时保留 API 成功结果，不把回读失败当作 Ban 失败。
+      // The session just ended or the client briefly switched; keep the API success result and don't treat a read-back failure as a ban failure.
     }
   }
 
@@ -166,31 +171,31 @@ async function submitBanAction(action: ChampSelectAction, championId: number): P
     if (patchRes.ok) {
       const confirmed = await confirmBanCompleted(action.id, championId)
       if (confirmed !== false) return true
-      logger.warn('[AutoBan] 单步 PATCH 返回成功但会话未确认完成，切换两步式兜底')
+      logger.warn('[AutoBan] Single-step PATCH returned success but the session did not confirm completion, falling back to two-step')
     } else {
-      logger.warn('[AutoBan] 单步 PATCH 失败 (status=%d)，切换两步式兜底', patchRes.status)
+      logger.warn('[AutoBan] Single-step PATCH failed (status=%d), falling back to two-step', patchRes.status)
     }
   } catch (error) {
-    logger.warn('[AutoBan] 单步 PATCH 请求异常，切换两步式兜底:', error)
+    logger.warn('[AutoBan] Single-step PATCH request threw, falling back to two-step:', error)
   }
 
   try {
     await lcu.lockChampion(championId, action.id)
     const confirmed = await confirmBanCompleted(action.id, championId)
     if (confirmed === false) {
-      logger.warn('[AutoBan] 两步式提交完成，但会话仍未确认 Ban 结果')
+      logger.warn('[AutoBan] Two-step commit completed, but the session still did not confirm the ban result')
       return false
     }
     return true
   } catch (error) {
-    logger.warn('[AutoBan] 两步式提交失败:', error)
+    logger.warn('[AutoBan] Two-step commit failed:', error)
     return false
   }
 }
 
 let autoBanRunToken = 0
 let autoBanRunPromise: Promise<void> | null = null
-/** 已经处理完（Ban 完成 / 本模式无需 Ban）的对局，避免每次选人事件都重新启动一轮检测。 */
+/** Games already handled (ban complete / mode needs no ban), so we don't restart a detection round on every champ select event. */
 let settledGameId = 0
 
 function markSettled(session: ChampSelectSession) {
@@ -199,14 +204,14 @@ function markSettled(session: ChampSelectSession) {
 
 async function tryAutoBanChampion(runToken: number, reason: string) {
   if (getConfiguredChampionIds().length === 0) {
-    logger.warn('[AutoBan] 未设置目标英雄队列')
+    logger.warn('[AutoBan] No target champion queue configured')
     return
   }
 
-  logger.info('[AutoBan] 开始监听本局 Ban action：%s', reason)
+  logger.info('[AutoBan] Watching ban actions this game: %s', reason)
   lastUnresolvedReason = ''
 
-  // 选人事件负责及时唤醒，轮询负责兜住丢失的 WS 更新。
+  // Champ select events wake us up promptly; polling covers lost WS updates.
   for (let attempt = 0; attempt < AUTO_BAN_MAX_ATTEMPTS; attempt++) {
     if (runToken !== autoBanRunToken || !store.get('autoBanChampion')) return
 
@@ -225,29 +230,30 @@ async function tryAutoBanChampion(runToken: number, reason: string) {
 
       if (!myBanAction) {
         if (myBanActions.some((action) => action.completed)) {
-          logger.info('[AutoBan] 本局 Ban action 已完成，无需重复处理')
+          logger.info('[AutoBan] Ban action already completed this game, nothing to process')
           markSettled(session)
           return
         }
 
         const queue = getQueue(session.queueId)
         if (queue?.gameTypeConfig.maxAllowableBans === 0 || session.benchEnabled) {
-          logger.info('[AutoBan] 当前模式无需禁用英雄，跳过')
+          logger.info('[AutoBan] Current mode does not allow bans, skipping')
           markSettled(session)
           return
         }
 
         if (session.timer.phase === 'FINALIZATION' || session.timer.phase === 'GAME_STARTING') {
-          logger.info('[AutoBan] 选人已进入 %s，未发现本地 Ban action，停止等待', session.timer.phase)
+          logger.info('[AutoBan] Champ select already at %s and no local ban action found, stopping wait', session.timer.phase)
           markSettled(session)
           return
         }
 
-        // 刚进入选人时，首批 session 更新可能只有 pick/reveal action，Ban action
-        // 会稍后才补进来。这里不能提前结束，否则只能依赖玩家点击英雄产生下一次更新。
+        // Right after entering champ select, the first session updates may only contain pick/reveal
+        // actions; ban actions are added later. We can't stop early here, or we'd have to rely on
+        // the player clicking a champion to trigger the next update.
         if (attempt === 0 || attempt % AUTO_BAN_WAIT_LOG_INTERVAL === 0) {
           logger.debug(
-            '[AutoBan] 等待本地 Ban action：attempt=%d phase=%s actions=%d numBans=%d',
+            '[AutoBan] Waiting for local ban action: attempt=%d phase=%s actions=%d numBans=%d',
             attempt + 1,
             session.timer.phase,
             allActions.length,
@@ -265,39 +271,39 @@ async function tryAutoBanChampion(runToken: number, reason: string) {
 
       const championId = await resolveTargetChampionId(session, myBanAction)
       if (!championId) {
-        // 可 Ban 列表在阶段切换瞬间也可能尚未初始化，继续轮询；原因已在 resolveTargetChampionId 中打印。
+        // The bannable list may also not be initialized yet at phase transitions; keep polling. The reason was already logged in resolveTargetChampionId.
         await sleep(AUTO_BAN_POLL_INTERVAL_MS)
         continue
       }
 
       logger.info(
-        `[AutoBan] 轮到禁用英雄，目标英雄 ID: ${championId} (actionId: ${myBanAction.id}, isInProgress: ${myBanAction.isInProgress}, phase: ${session.timer.phase})`,
+        `[AutoBan] Ban turn started, target champion ID: ${championId} (actionId: ${myBanAction.id}, isInProgress: ${myBanAction.isInProgress}, phase: ${session.timer.phase})`,
       )
 
       if (await submitBanAction(myBanAction, championId)) {
-        logger.info('[AutoBan] 自动 Ban 成功 ✓')
+        logger.info('[AutoBan] Auto ban succeeded ✓')
         void notifyAutoBanSuccess(championId)
         markSettled(session)
         return
       } else {
-        logger.warn('[AutoBan] 本次提交未完成，将等待下一次会话更新重试')
+        logger.warn('[AutoBan] Submission did not complete this time, waiting for the next session update to retry')
       }
 
       await sleep(AUTO_BAN_POLL_INTERVAL_MS)
     } catch (error) {
       const phase = await lcu.getGameflowPhase().catch(() => null)
       if (phase !== 'ChampSelect') {
-        logger.info('[AutoBan] 已离开英雄选择，停止本局自动 Ban')
+        logger.info('[AutoBan] Left champion select, stopping auto ban for this game')
         return
       }
       if (attempt === 0 || attempt % 10 === 0) {
-        logger.warn('[AutoBan] 会话读取暂时失败，继续重试:', error)
+        logger.warn('[AutoBan] Failed to read session, retrying:', error)
       }
       await sleep(AUTO_BAN_POLL_INTERVAL_MS)
     }
   }
 
-  logger.warn('[AutoBan] 等待超时 (5分钟)，未能自动 Ban')
+  logger.warn('[AutoBan] Wait timed out (5 minutes), auto ban failed')
 }
 
 let autoBanChampionUnsub: (() => void) | null = null
@@ -325,7 +331,7 @@ function probeCurrentAutoBanPhase(reason: string) {
     .then((phase) => {
       if (phase === 'ChampSelect') startAutoBanRun(reason)
     })
-    .catch((error) => logger.debug('[AutoBan] 当前阶段探测暂未就绪:', error))
+    .catch((error) => logger.debug('[AutoBan] Current phase probe not ready yet:', error))
 }
 
 export function updateAutoBanChampion(enabled: boolean) {

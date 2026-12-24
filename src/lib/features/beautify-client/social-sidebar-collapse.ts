@@ -1,11 +1,11 @@
 /**
- * 好友列表可收起
+ * Collapsible friends list
  *
- * 在右侧好友列表（section.rcp-fe-viewport-sidebar）左边缘外侧挂一个把手：
- * - 展开时：按住把手向右拖，好友列表跟手移出，松手超过阈值就收起，否则弹回；直接点击也会收起。
- * - 收起时：整块侧边栏平移出窗口，把手正好停在窗口右边缘；往左拖或点击即可展开。
+ * Attaches a handle outside the left edge of the right-side friends list (section.rcp-fe-viewport-sidebar):
+ * - Expanded: drag the handle right to slide the friends list out with the pointer; releasing past the threshold collapses it, otherwise it snaps back; a plain click also collapses it.
+ * - Collapsed: the whole sidebar is translated off-screen and the handle sits at the window's right edge; drag left or click to expand.
  *
- * 只用 transform 平移整块侧边栏，不改宽度，避免客户端内部布局错乱。
+ * Only transform is used to slide the whole sidebar, never width, to avoid breaking the client's internal layout.
  */
 import { injector } from '@/lib/InjectorManager'
 import { store } from '@/lib/store'
@@ -19,11 +19,11 @@ const POSITION_ATTR = 'data-sona-sidebar-original-position'
 const STYLE_ID = 'sona-sidebar-collapse-style'
 const HANDLE_CLASS = 'sona-sidebar-handle'
 
-/** 把手宽度：挂在侧边栏左边缘外侧，收起后正好露在窗口右边缘。 */
+/** Handle width: sits outside the sidebar's left edge and stays visible at the window's right edge when collapsed. */
 const HANDLE_WIDTH_PX = 16
-/** 拖动超过侧边栏宽度的这个比例，松手后切换收起 / 展开。 */
+/** Dragging past this fraction of the sidebar width toggles collapse / expand on release. */
 const TOGGLE_THRESHOLD_RATIO = 0.25
-/** 移动距离小于这个值视为点击而非拖动。 */
+/** Movement below this distance counts as a click rather than a drag. */
 const DRAG_START_PX = 4
 
 let enabled = false
@@ -31,7 +31,7 @@ let registered = false
 
 const STYLE_TEXT = `
   ${SIDEBAR_SELECTOR}[${COLLAPSIBLE_ATTR}] {
-    /* 把手挂在侧边栏左边缘外侧，不能被侧边栏自身裁掉 */
+    /* The handle sits outside the sidebar's left edge and must not be clipped by the sidebar itself */
     overflow: visible !important;
     transition: transform 0.25s ease;
   }
@@ -137,7 +137,7 @@ function createHandle(sidebar: HTMLElement): HTMLDivElement {
     handle.setPointerCapture(event.pointerId)
 
     const onMove = (moveEvent: PointerEvent) => {
-      // 展开时只能往右拖（收起），收起时只能往左拖（展开）。
+      // When expanded, only drag right (collapse); when collapsed, only drag left (expand).
       delta = startCollapsed
         ? Math.min(Math.max(moveEvent.clientX - startX, -width), 0)
         : Math.min(Math.max(moveEvent.clientX - startX, 0), width)
@@ -146,7 +146,7 @@ function createHandle(sidebar: HTMLElement): HTMLDivElement {
       dragging = true
       sidebar.setAttribute(DRAGGING_ATTR, '')
       const offset = (startCollapsed ? width : 0) + delta
-      // 收起状态的 CSS transform 带 !important，拖动期间要用同样的优先级覆盖。
+      // The collapsed CSS transform uses !important, so override it with the same priority while dragging.
       sidebar.style.setProperty('transform', `translateX(${offset}px)`, 'important')
     }
 
@@ -155,11 +155,11 @@ function createHandle(sidebar: HTMLElement): HTMLDivElement {
       handle.removeEventListener('pointerup', onUp)
       handle.removeEventListener('pointercancel', onUp)
 
-      // 先恢复过渡动画、再清掉跟手的位移，侧边栏会从当前位置平滑滑到最终状态。
+      // Restore the transition first, then clear the dragged offset so the sidebar glides smoothly from its current position to the final state.
       sidebar.removeAttribute(DRAGGING_ATTR)
       sidebar.style.removeProperty('transform')
 
-      // 点击直接切换；拖动则超过阈值才切换，否则弹回原状态。
+      // A click toggles directly; a drag only toggles past the threshold, otherwise it snaps back.
       const shouldToggle = !dragging || Math.abs(delta) >= width * TOGGLE_THRESHOLD_RATIO
       setCollapsed(shouldToggle ? !startCollapsed : startCollapsed)
     }
@@ -182,7 +182,7 @@ function tryApplySidebarCollapse(): boolean {
 
   if (!sidebar.hasAttribute(COLLAPSIBLE_ATTR)) {
     sidebar.setAttribute(COLLAPSIBLE_ATTR, '')
-    // 把手绝对定位在侧边栏左边缘外侧，侧边栏需要是定位上下文。
+    // The handle is absolutely positioned outside the sidebar's left edge, so the sidebar must be a positioning context.
     if (window.getComputedStyle(sidebar).position === 'static') {
       sidebar.setAttribute(POSITION_ATTR, sidebar.style.position)
       sidebar.style.position = 'relative'

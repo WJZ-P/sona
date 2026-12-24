@@ -1,8 +1,8 @@
 /* Sona Plugin - Global Styles */
 
 /* 
- * 不使用全屏覆盖，避免在 League Client CEF 环境中阻挡事件。
- * #sona-root 仅作为一个不影响布局的挂载点。
+ * No full-screen overlay, to avoid blocking events in the League Client CEF environment.
+ * #sona-root is only a mount point that does not affect layout.
  */
 #sona-root {
   position: fixed;

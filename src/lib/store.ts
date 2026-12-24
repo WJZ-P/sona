@@ -1,179 +1,179 @@
 /**
- * Sona 插件配置管理
+ * Sona plugin configuration manager
  *
- * 基于 Pengu Loader 的 DataStore API 实现持久化存储。
- * 所有配置项集中管理，带类型安全和默认值。
+ * Persistent storage built on Pengu Loader's DataStore API.
+ * All configuration options are managed in one place, with type safety and defaults.
  *
- * 使用方式：
+ * Usage:
  * ```ts
  * import { store } from '@/lib/store'
  *
- * // 读取
+ * // Read
  * const value = store.get('autoAcceptMatch')
  *
- * // 写入（自动持久化）
+ * // Write (auto-persisted)
  * store.set('autoAcceptMatch', true)
  *
- * // 监听变化
+ * // Listen for changes
  * store.onChange('autoAcceptMatch', (value) => { ... })
  * ```
  */
 
 import { DEFAULT_NAME_EFFECT, type NameEffectConfig } from '@/lib/features/beautify-client/name-effect-config'
 
-// ==================== 配置项定义 ====================
+// ==================== Config definitions ====================
 
-/** 所有配置项及其类型 */
+/** All config options and their types */
 export interface SonaConfig {
-  /** 自动接受对局 */
+  /** Auto-accept matches */
   autoAcceptMatch: boolean
-  /** 允许接受对局后再拒绝（解禁 ReadyCheck 的接受/拒绝按钮，使其始终可点） */
+  /** Allow declining after accepting (unlocks the ReadyCheck accept/decline buttons so they stay clickable) */
   allowDeclineAfterAccept: boolean
-  /** 自动接受对局的随机延迟：最小值（毫秒），0 或非法值视为无延迟 */
+  /** Random delay before auto-accepting: minimum (ms); 0 or invalid means no delay */
   autoAcceptDelayMin: number
-  /** 自动接受对局的随机延迟：最大值（毫秒），上限 15000；非法则秒接 */
+  /** Random delay before auto-accepting: maximum (ms), capped at 15000; invalid means accept instantly */
   autoAcceptDelayMax: number
-  /** 开发者模式 */
+  /** Developer Mode */
   developerMode: boolean
-  /** 解锁自定义签名 */
+  /** Unlock custom status message */
   unlockStatus: boolean
-  /** 解锁在线状态切换（接管客户端状态按钮，支持"隐身/手机在线"等） */
+  /** Unlock availability switching (takes over the client's status button, supports "Invisible/Mobile online", etc.) */
   unlockAvailability: boolean
-  /** 大乱斗无CD换英雄 */
+  /** ARAM bench swap with no cooldown */
   benchNoCooldown: boolean
-  /** 侧边栏收缩状态 */
+  /** Sidebar collapsed state */
   sidebarCollapsed: boolean
-  /** 在线状态 */
+  /** Availability */
   availability: string
-  /** 自定义签名（按 puuid 独立存储，切换账号互不影响） */
+  /** Custom status message (stored per puuid, so switching accounts does not interfere) */
   statusMessage: Record<string, string>
-  /** 面板快捷键 */
+  /** Panel hotkey */
   hotkey: string
-  /** 隐藏 Play 按钮旁的 Sona 入口图标 */
+  /** Hide the Sona entry icon next to the Play button */
   hideSonaIcon: boolean
-  /** 界面语言：auto=跟随客户端 html lang */
+  /** UI language: auto=follow the client's html lang */
   locale: 'auto' | 'zh-CN' | 'en-US'
-  /** 已跳过提醒的 Sona 版本号 */
+  /** Sona version whose update prompt was skipped */
   skippedUpdateVersion: string | null
-  /** 热更新：后台下载新版本本体，下次启动生效（由壳读取，见 src/shell） */
+  /** Hot update: download the new core in the background, effective on next start (read by the shell, see src/shell) */
   dynamicCoreUpdate: boolean
-  /** 上次运行的本体版本，用于版本升级后弹出更新说明 */
+  /** Last-run core version, used to show update notes after a version upgrade */
   lastSeenVersion: string | null
-  /** 窗口视觉特效 */
+  /** Window visual effects */
   windowEffect: string
-  /** 英雄选择玩家头像交互（点击队友头像展示历史数据） */
+  /** Champion select player avatar interaction (click a teammate's avatar to show historical stats) */
   champSelectAssist: boolean
-  /** 英雄 T 级角标（左侧队友头像） */
+  /** Champion tier badge (left-side teammate avatars) */
   champSelectTierBadge: boolean
-  /** 英雄列表 T 级角标（英雄选择列表、英雄卡片和备选席左上角） */
+  /** Champion list tier badge (top-left of champ select list, champion cards, and bench) */
   champSelectGridTierBadge: boolean
-  /** OP.GG 配装推荐（接管选好英雄后的技能预览面板点击） */
+  /** OP.GG build recommendations (takes over clicks on the ability preview panel after picking a champion) */
   opggBuildRecommendation: boolean
   /**
-   * 自动配置符文 & 召唤师技能：按"英雄 + 模式"保存并恢复
+   * Auto-configure runes & summoner spells: save and restore by "champion + mode"
    *
-   * 注：key 名是历史遗留（原先符文与配装共用一个开关），自动配装已拆到
-   * `smartItemSetBuild`；沿用旧 key 是为了不打断老用户已经在用的符文功能。
+   * Note: the key name is a legacy holdover (runes and items used to share one switch); auto item sets were
+   * split into `smartItemSetBuild`; the old key is kept so existing users' rune feature is not disrupted.
    */
   smartBuildRecommendation: boolean
-  /** 自动配装：锁定英雄后按 OP.GG 推荐写入装备集 */
+  /** Auto item sets: after locking in a champion, write an item set from OP.GG recommendations */
   smartItemSetBuild: boolean
-  /** 智能符文：按英雄与模式保存的用户符文页 */
+  /** Smart runes: user rune pages saved by champion and mode */
   smartRunePages: Record<string, {
     primaryStyleId: number
     subStyleId: number
     selectedPerkIds: number[]
     updatedAt: number
   }>
-  /** 智能召唤师技能：按英雄与模式保存的技能组合 */
+  /** Smart summoner spells: spell combinations saved by champion and mode */
   smartSummonerSpells: Record<string, {
     spell1Id: number
     spell2Id: number
     updatedAt: number
   }>
-  /** 游戏设置备份：按 puuid 保存多个命名备份 */
+  /** Game settings backups: multiple named backups per puuid */
   gameSettingsBackups: Record<string, Record<string, {
     general?: unknown
     input?: unknown
     timestamp: number
   }>>
-  /** OP.GG 配装推荐段位过滤 */
+  /** OP.GG build recommendation rank filter */
   opggBuildRecommendationTier: string
-  /** 分析友方战力（进入选人自动查战绩并发送到聊天框） */
+  /** Analyze team rating (automatically fetch match history on entering champ select and send it to chat) */
   analyzeTeamPower: boolean
-  /** 分析友方战力消息类型: chat=队友可见, celebration=仅自己可见 */
+  /** Team rating analysis message type: chat=visible to teammates, celebration=visible only to self */
   analyzeTeamPowerMsgType: string
-  /** 战绩查询局数（20/50/100），默认50 */
+  /** Number of matches to fetch (20/50/100), default 50 */
   analyzeTeamPowerFetchCount: number
-  /** 英雄选择增强查询局数（20/50/100），默认50 */
+  /** Champ select enhancement fetch count (20/50/100), default 50 */
   champSelectAssistFetchCount: number
-  /** 全局战力分析查询局数（20/50/100），默认50 */
+  /** Global rating analysis fetch count (20/50/100), default 50 */
   gameAnalysisFetchCount: number
-  /** 选人阶段红蓝方提示（进入英雄选择时在聊天框提示当前阵营） */
+  /** Blue/red side indicator during champ select (shows current side in chat on entering champion select) */
   sideIndicator: boolean
-  /** 红蓝方提示消息类型: chat=队友可见, celebration=仅自己可见 */
+  /** Blue/red side indicator message type: chat=visible to teammates, celebration=visible only to self */
   sideIndicatorMsgType: string
-  /** 全局粒子美化效果 */
+  /** Global particle visual effects */
   globalParticle: boolean
-  /** 壁纸模式：隐藏主页活动中心，并清空右侧栏背景 */
+  /** Wallpaper mode: hide the home activity center and clear the right sidebar background */
   beautifyWallpaperMode: boolean
-  /** 壁纸模式：模式选择 / 大厅场景背景切换器的毛玻璃模糊强度（px） */
+  /** Wallpaper mode: frosted glass blur strength for the mode select / lobby scene background switcher (px) */
   beautifyWallpaperSceneBlur: number
-  /** 壁纸模式：模式选择 / 大厅场景背景切换器的毛玻璃底色不透明度（0-100） */
+  /** Wallpaper mode: frosted glass base color opacity for the mode select / lobby scene background switcher (0-100) */
   beautifyWallpaperSceneOpacity: number
-  /** 主页背景图片：assets 目录下的相对路径 */
+  /** Home background image: relative path under the assets directory */
   beautifyHomepageBackgroundAssetPath: string | null
-  /** 主页壁纸资源：从美化资源区复制引用的 assets 相对路径列表 */
+  /** Home wallpaper assets: list of assets relative paths copied/referenced from the beautify asset area */
   beautifyHomepageBackgroundAssetPaths: string[]
-  /** 主页壁纸随机启动：每次启动客户端随机应用一张壁纸 */
+  /** Random home wallpaper on startup: apply a random wallpaper each time the client starts */
   beautifyHomepageBackgroundRandom: boolean
-  /** 上一次随机应用的主页壁纸资源路径，用于避免连续重复 */
+  /** Last randomly applied home wallpaper asset path, used to avoid consecutive repeats */
   beautifyHomepageBackgroundLastRandomAssetPath: string | null
-  /** 主页壁纸取景参数：key 为 assets 相对路径 */
+  /** Home wallpaper framing parameters: key is the assets relative path */
   beautifyHomepageBackgroundAdjustments: Record<string, {
     scale: number
     offsetX: number
     offsetY: number
   }>
-  /** 主页壁纸毛玻璃模糊强度（px） */
+  /** Home wallpaper frosted glass blur strength (px) */
   beautifyHomepageBackgroundBlur: number
-  /** 主页壁纸底色不透明度（0-100） */
+  /** Home wallpaper base color opacity (0-100) */
   beautifyHomepageBackgroundOpacity: number
-  /** 美化毛玻璃模糊强度（px） */
+  /** Beautify frosted glass blur strength (px) */
   beautifyGlassBlur: number
-  /** 美化毛玻璃背景不透明度（0-100） */
+  /** Beautify frosted glass background opacity (0-100) */
   beautifyGlassOpacity: number
-  /** 顶部导航栏毛玻璃模糊强度（px） */
+  /** Top navbar frosted glass blur strength (px) */
   beautifyNavbarBlur: number
-  /** 好友列表左侧拖动条：向右拖动收起好友列表 */
+  /** Friend list left drag bar: drag right to collapse the friend list */
   socialSidebarCollapsible: boolean
-  /** 好友列表当前是否已收起（记住上次的状态） */
+  /** Whether the friend list is currently collapsed (remembers last state) */
   socialSidebarCollapsed: boolean
-  /** 隐藏顶部导航栏图标分隔线与底部边框 */
+  /** Hide the top navbar icon divider lines and bottom border */
   beautifyNavbarHideLines: boolean
-  /** 召唤师名字特效 */
+  /** Summoner name effect */
   beautifySummonerNameEffect: NameEffectConfig
-  /** 美化资源：用户手动录入的 assets 相对路径列表 */
+  /** Beautify assets: list of manually entered assets relative paths */
   beautifyAssetPaths: string[]
-  /** 自定义头像资源：从美化资源区复制引用的 assets 相对路径列表 */
+  /** Custom avatar assets: list of assets relative paths copied/referenced from the beautify asset area */
   customAvatarAssetPaths: string[]
-  /** 好友可见自定义头像缓存：key 为 PUUID，value 为远端图片直链 */
+  /** Friend-visible custom avatar cache: key is PUUID, value is the remote image direct URL */
   customAvatarRemoteCache: Record<string, string>
-  /** 好友智能分组（开黑好友用同样颜色的border-right展示） */
+  /** Smart friend grouping (premade friends shown with the same border-right color) */
   friendSmartGroup: boolean
-  /** 增强游戏中好友状态（显示模式、英雄和实时对局时长） */
+  /** Enhanced in-game friend status (show mode, champion, and live match duration) */
   enhancedFriendGameStatus: boolean
-  /** 组队界面增强（点击成员头像查看战绩，并显示近期表现） */
+  /** Lobby enhancement (click a member's avatar to view match history and recent performance) */
   lobbyEnhancement: boolean
-  /** 组队界面增强查询局数（20/50/100），默认50 */
+  /** Lobby enhancement fetch count (20/50/100), default 50 */
   lobbyEnhancementFetchCount: number
-  /** 自定义生涯背景 */
+  /** Custom Profile background */
   customProfileBg: boolean
-  /** 无视他人生涯隐私（XHR 响应改写，需重启生效） */
+  /** Ignore others' Profile privacy (XHR response rewrite, requires restart to take effect) */
   ignoreProfilePrivacy: boolean
-  /** 自定义挑战旗帜 */
+  /** Custom challenge banner */
   customBanner: boolean
-  /** 自定义挑战旗帜选择（仅本地显示） */
+  /** Custom challenge banner selection (local display only) */
   customBannerSelection: {
     id: string
     name: string
@@ -181,59 +181,59 @@ export interface SonaConfig {
     bannerType: string
     bannerRank: string
   } | null
-  /** 隐藏客户端云顶之弈入口 */
+  /** Hide the client's Teamfight Tactics entry */
   hideTFT: boolean
-  /** 隐藏客户端经典模式入口 */
+  /** Hide the client's Classic mode entry */
   hideClassicMode: boolean
-  /** 玩家对战模式过滤勾选条（开关） */
+  /** PvP mode filter check strip (toggle) */
   gameModeFilter: boolean
-  /** 隐藏的玩家对战游戏模式（key 为 data-game-mode 值，true 表示隐藏） */
+  /** Hidden PvP game modes (key is the data-game-mode value, true means hidden) */
   hiddenGameModes: Record<string, boolean>
-  /** 隐藏主页右侧导航栏文字（仅保留图标） */
+  /** Hide right navbar text on the home page (keep icons only) */
   hideRightNavText: boolean
-  /** 关闭右下角赛事直播弹窗（iframe#tv-official-pop，检测到即移除） */
+  /** Close the bottom-right esports live popup (iframe#tv-official-pop, removed when detected) */
   hideEsportsPopup: boolean
-  /** 对局结束自动点赞 */
+  /** Auto-honor after a match */
   autoHonor: boolean
-  /** 段位伪装开关 */
+  /** Rank disguise toggle */
   rankDisguise: boolean
-  /** 伪装队列 */
+  /** Disguised queue */
   rankQueue: string
-  /** 伪装段位 */
+  /** Disguised tier */
   rankTier: string
-  /** 段位伪装子段位 */
+  /** Rank disguise division */
   rankDivision: string
-  /** 秒抢英雄开关 */
+  /** Auto-lock champion toggle */
   autoLockChampion: boolean
-  /** 秒抢目标英雄优先级队列 */
+  /** Auto-lock target champion priority queue */
   autoLockChampionIds: number[]
-  /** 秒抢时是否直接锁定（false 则只选择不锁定） */
+  /** Whether to lock instantly when auto-locking (false selects without locking) */
   autoLockInstant: boolean
-  /** 自动禁用英雄开关 */
+  /** Auto-ban champion toggle */
   autoBanChampion: boolean
-  /** 自动禁用目标英雄优先级队列 */
+  /** Auto-ban target champion priority queue */
   autoBanChampionIds: number[]
-  /** 平衡性调整 buff 提示（游玩特定模式时悬停头像显示数值调整） */
+  /** Balance buff tooltip (hover avatar in certain modes to show stat adjustments) */
   balanceBuffTooltip: boolean
-  /** 国服解锁炫彩分页（生涯藏品页显示"炫彩"tab，需重启客户端） */
+  /** Unlock the chroma tab on the CN server (shows the "Chromas" tab on the Profile Collection page, requires client restart) */
   unlockChromas: boolean
-  /** 选人阶段退出按钮（非自定义对局的英雄选择里补上"退出对局"按钮） */
+  /** Champ select quit button (adds a "Leave match" button to champion select in non-custom matches) */
   champSelectQuitButton: boolean
-  /** 进入游戏后自动弹窗显示全局战力分析 */
+  /** Auto-popup the global rating analysis after entering a game */
   gameAnalysisPopup: boolean
-  /** 对局结束后自动返回房间 */
+  /** Auto-return to lobby after a match ends */
   autoReturnToLobby: boolean
-  /** 自动返回模式: queue=自动排队, lobby=仅返回房间 */
+  /** Auto-return mode: queue=auto queue, lobby=return to lobby only */
   autoReturnMode: string
-  /** 快速大厅模式：点击 Play 直接进入设置好的目标队列大厅 */
+  /** Quick lobby mode: clicking Play goes straight into the configured target queue lobby */
   quickLobbyMode: boolean
-  /** 快速大厅模式的目标队列 ID */
+  /** Target queue ID for quick lobby mode */
   quickLobbyQueueId: number
 }
 
 
 
-/** 配置项默认值 */
+/** Default values for config options */
 const DEFAULT_CONFIG: SonaConfig = {
   autoAcceptMatch: false,
   allowDeclineAfterAccept: true,
@@ -248,7 +248,7 @@ const DEFAULT_CONFIG: SonaConfig = {
   statusMessage: {},
   hotkey: 'F1',
   hideSonaIcon: false,
-  locale: 'auto',
+  locale: 'en-US',
   skippedUpdateVersion: null,
   dynamicCoreUpdate: true,
   lastSeenVersion: null,
@@ -330,46 +330,46 @@ const DEFAULT_CONFIG: SonaConfig = {
 
 
 
-// ==================== Store 实现 ====================
+// ==================== Store implementation ====================
 
-/** DataStore 键前缀，避免与其他插件冲突 */
+/** DataStore key prefix, to avoid conflicts with other plugins */
 const KEY_PREFIX = 'sona:'
 
 type ConfigKey = keyof SonaConfig
 
-/** 配置落盘的合并周期 */
+/** Coalescing interval for persisting config to disk */
 const WRITE_DELAY_MS = 200
 type ChangeListener<K extends ConfigKey = ConfigKey> = (value: SonaConfig[K], key: K) => void
 
 class SonaStore {
   private listeners = new Map<ConfigKey, Set<ChangeListener>>()
   private cache: SonaConfig
-  /** 等待写盘的配置：同一个键在一个写盘周期内只保留最新值 */
+  /** Config waiting to be written: only the latest value per key is kept within a write cycle */
   private pendingWrites = new Map<ConfigKey, unknown>()
   private flushTimer: number | null = null
 
   constructor() {
-    // 启动时把所有配置加载到内存缓存中
+    // Load all config into the in-memory cache on startup
     const loaded = { ...DEFAULT_CONFIG }
     for (const key of Object.keys(DEFAULT_CONFIG) as ConfigKey[]) {
       (loaded as Record<string, unknown>)[key] = this.readFromDisk(key)
     }
     this.cache = loaded
 
-    // 页面卸载（重载 / 关闭客户端）前把还没落盘的配置写掉
+    // Write any pending config before page unload (reload / closing the client)
     window.addEventListener('pagehide', () => this.flush())
     window.addEventListener('beforeunload', () => this.flush())
   }
 
   /**
-   * 获取配置值
+   * Get a config value
    */
   get<K extends ConfigKey>(key: K): SonaConfig[K] {
     return this.cache[key]
   }
 
   /**
-   * 设置配置值（自动持久化 + 触发监听）
+   * Set a config value (auto-persist + notify listeners)
    */
   set<K extends ConfigKey>(key: K, value: SonaConfig[K]) {
     const old = this.cache[key]
@@ -378,7 +378,7 @@ class SonaStore {
     this.cache[key] = value
     this.scheduleWrite(key, value)
 
-    // 触发变化监听
+    // Notify change listeners
     const keyListeners = this.listeners.get(key)
     if (keyListeners) {
       keyListeners.forEach((fn) => {
@@ -392,7 +392,7 @@ class SonaStore {
   }
 
   /**
-   * 切换布尔值配置
+   * Toggle a boolean config value
    */
   toggle<K extends ConfigKey>(key: K): SonaConfig[K] {
     const current = this.get(key)
@@ -403,8 +403,8 @@ class SonaStore {
   }
 
   /**
-   * 监听配置变化
-   * @returns 取消监听的函数
+   * Listen for config changes
+   * @returns A function that unsubscribes the listener
    */
   onChange<K extends ConfigKey>(key: K, fn: ChangeListener<K>): () => void {
     let keyListeners = this.listeners.get(key)
@@ -420,7 +420,7 @@ class SonaStore {
   }
 
   /**
-   * 重置所有配置为默认值
+   * Reset all config to defaults
    */
   resetAll() {
     for (const key of Object.keys(DEFAULT_CONFIG) as ConfigKey[]) {
@@ -429,14 +429,14 @@ class SonaStore {
   }
 
   /**
-   * 重置单个配置为默认值
+   * Reset a single config option to its default
    */
   reset<K extends ConfigKey>(key: K) {
     this.set(key, DEFAULT_CONFIG[key])
   }
 
   /**
-   * 获取所有配置的快照
+   * Get a snapshot of all config values
    */
   getAll(): SonaConfig {
     const result = { ...DEFAULT_CONFIG }
@@ -446,7 +446,7 @@ class SonaStore {
     return result
   }
 
-  /** 立即把等待中的配置写入磁盘 */
+  /** Immediately write pending config to disk */
   flush() {
     if (this.flushTimer != null) {
       window.clearTimeout(this.flushTimer)
@@ -458,14 +458,15 @@ class SonaStore {
     this.pendingWrites.clear()
   }
 
-  // ---- 内部方法 ----
+  // ---- Internal methods ----
 
   /**
-   * 合并写盘。
+   * Coalesce disk writes.
    *
-   * DataStore 每次 set 都会同步重写整个文件；热更新把本体代码（约 1MB）也存在里面之后，
-   * 一次写入要占用主线程约 10ms。拖动滑块会每秒触发几十次 set，直接写盘会明显卡顿。
-   * 内存缓存和变化监听仍然立即生效，只有落盘被合并成每个周期一次。
+   * Each DataStore.set synchronously rewrites the whole file; once hot update stores the core code (~1MB)
+   * there too, a single write takes about 10ms on the main thread. Dragging a slider triggers dozens of sets
+   * per second, so writing directly would cause noticeable lag. The in-memory cache and change listeners still
+   * take effect immediately; only disk writes are coalesced to once per cycle.
    */
   private scheduleWrite(key: ConfigKey, value: unknown) {
     this.pendingWrites.set(key, value)
@@ -483,7 +484,7 @@ class SonaStore {
   }
 }
 
-// ==================== 单例导出 ====================
+// ==================== Singleton export ====================
 
-/** Sona 配置管理器单例 */
+/** Sona config manager singleton */
 export const store = new SonaStore()

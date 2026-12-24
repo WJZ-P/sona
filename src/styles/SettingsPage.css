@@ -32,14 +32,14 @@
   text-shadow: 0 0 8px rgba(200, 170, 110, 0.2);
 }
 
-/* ---- 调试页按钮行 ---- */
+/* ---- Debug page button row ---- */
 .sona-debug-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-/* ---- 调试输出区 ---- */
+/* ---- Debug output area ---- */
 .sona-debug-output {
   margin-top: 20px;
   padding: 16px;
@@ -851,7 +851,7 @@
   display: block;
 }
 
-/* ---- 英雄联想下拉 ---- */
+/* ---- Champion autocomplete dropdown ---- */
 .sona-champ-suggest {
   position: absolute;
   top: calc(100% + 4px);
@@ -905,7 +905,7 @@
   color: #a09b8c;
 }
 
-/* ---- 英雄优先级队列 ---- */
+/* ---- Champion priority queue ---- */
 .sona-champ-priority-list {
   display: flex;
   flex-wrap: wrap;
@@ -978,7 +978,7 @@
   color: #f0e6d2;
 }
 
-/* ---- 设置备份列表 ---- */
+/* ---- Settings backup list ---- */
 .sona-backup-item {
   display: flex;
   align-items: center;

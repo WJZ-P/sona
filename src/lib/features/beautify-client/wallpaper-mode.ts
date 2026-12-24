@@ -4,9 +4,9 @@ import type { BeautifyGlassConfig } from '@/lib/features/beautify-client/social-
 const ACTIVITY_CENTER_SELECTOR = 'section#activity-center'
 const ACTIVITY_SCREEN_SELECTOR = 'div.screen-root[data-screen-name="rcp-fe-lol-activity-center"]'
 const SIDEBAR_SELECTOR = 'section.rcp-fe-viewport-sidebar'
-/** 模式选择 / 大厅场景的背景切换器，内部 img 会盖住我们的壁纸，需要清空其 src */
+/** Background switcher for mode select / lobby scenes; its inner img covers our wallpaper, so clear its src */
 const BG_SWITCHER_SELECTOR = '.bg-current.uikit-background-switcher'
-/** 需要清空内部 img src 的所有背景切换器（含生涯背景切换器） */
+/** All background switchers whose inner img src should be cleared (including the profile background switcher) */
 const IMG_CLEAR_SELECTORS = [
   BG_SWITCHER_SELECTOR,
   '.style-profile-background-image.uikit-background-switcher',
@@ -14,10 +14,12 @@ const IMG_CLEAR_SELECTORS = [
 const WALLPAPER_STYLE_ID = 'sona-wallpaper-mode-style'
 
 /**
- * 壁纸模式会清空客户端背景切换器的 img src；关闭时必须恢复这些原始地址。
+ * Wallpaper mode clears the client background switcher's img src; these original URLs must be
+ * restored when it's disabled.
  *
- * 使用元素引用保存而不是写入 data 属性，避免把客户端资源地址留在 DOM 上。
- * 如果客户端在壁纸模式期间切换了场景，下一次清空前会用最新的非空 src 更新记录。
+ * Saved by element reference rather than writing to a data attribute, to avoid leaving client
+ * resource URLs in the DOM. If the client switches scenes while wallpaper mode is active, the
+ * record is updated with the latest non-empty src before the next clear.
  */
 const originalBackgroundImageSources = new Map<HTMLImageElement, string>()
 
@@ -25,7 +27,7 @@ let glassConfig: BeautifyGlassConfig = {
   blur: 14,
   opacity: 28,
 }
-/** 模式选择 / 大厅场景背景切换器的毛玻璃参数 */
+/** Frosted glass params for the mode select / lobby scene background switcher */
 let sceneConfig: BeautifyGlassConfig = {
   blur: 0,
   opacity: 0,
@@ -71,11 +73,11 @@ function ensureWallpaperModeStyle() {
   `
 }
 
-/** 清空背景切换器内部 img 的 src，避免大厅场景背景盖住自定义壁纸 */
+/** Clear inner img src of background switchers so lobby scene backgrounds don't cover the custom wallpaper */
 function clearBackgroundSwitcherImages() {
   document.querySelectorAll<HTMLElement>(IMG_CLEAR_SELECTORS).forEach((switcher) => {
     switcher.querySelectorAll('img').forEach((img) => {
-      // 客户端可能反复写回 src，仅在非空时清空以避免无意义的 DOM 抖动
+      // The client may write src back repeatedly; only clear when non-empty to avoid pointless DOM churn
       const src = img.getAttribute('src')
       if (!src) return
 
@@ -85,10 +87,10 @@ function clearBackgroundSwitcherImages() {
   })
 }
 
-/** 恢复仍由壁纸模式保持为空的原生背景图。 */
+/** Restore native background images still kept empty by wallpaper mode. */
 function restoreBackgroundSwitcherImages() {
   originalBackgroundImageSources.forEach((src, img) => {
-    // 节点已被客户端销毁时无需恢复；非空则说明客户端已自行写入了更新的背景。
+    // No need to restore if the node was destroyed by the client; non-empty means the client already wrote a newer background.
     if (!img.isConnected || img.getAttribute('src') !== '') return
     img.setAttribute('src', src)
   })

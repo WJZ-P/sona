@@ -1,10 +1,10 @@
 /**
- * OP.GG 配装推荐基础框架
+ * OP.GG build recommendation core framework
  *
- * 目标：
- * - 只在 ChampSelect 阶段启用
- * - 接管选好英雄后出现的 `.champion-select-ability-previews-show` 点击事件
- * - 根据英雄 / 队列 / 版本上下文拉取 OP.GG 推荐数据
+ * Goals:
+ * - Only active during ChampSelect
+ * - Take over the click event on `.champion-select-ability-previews-show` that appears once a champion is picked
+ * - Fetch OP.GG recommendation data based on champion / queue / version context
  */
 
 import { logger } from '@/index'
@@ -41,7 +41,7 @@ const DEFAULT_OPGG_TIER: OpggTier = 'master_plus'
 const SONA_ITEM_SET_TITLE_PREFIX = '[Sona]'
 const HEALTH_POTION_ID = 2003
 const ITEM_SET_ASSOCIATED_MAPS = [11, 12, 30]
-// 符文页通过每秒轮询读取（WS 事件经常不推送，轮询更稳定）。
+// Rune pages are read via a 1-second poll (WS events often don't fire, polling is more reliable).
 const RUNE_PAGE_POLL_INTERVAL_MS = 1000
 const RUNE_APPLY_SUPPRESS_MS = 1500
 const SPELL_APPLY_SUPPRESS_MS = 1500
@@ -65,7 +65,7 @@ const SELECTABLE_OPGG_TIERS: OpggTier[] = [
   'bronze',
   'iron',
 ]
-// 匹配/排位识别不到分路时，按「上中打野下路辅助」顺序全部写入
+// When the role can't be identified in Normal/Ranked, write all roles in the order "top, mid, jungle, bot, support"
 const RANKED_ALL_POSITIONS: OpggPosition[] = ['top', 'mid', 'jungle', 'adc', 'support']
 const FALLBACK_OPGG_POSITION: OpggPosition = 'mid'
 
@@ -228,7 +228,7 @@ function ensureCommonPositionMap(tier: OpggTier): Promise<Map<number, OpggPositi
       if (mostCommon) positionsByChampion.set(champion.id, mostCommon.position)
     }
 
-    logger.info('[OPGG] 英雄常见分路表已缓存 → tier=%s, champions=%d', tier, positionsByChampion.size)
+    logger.info('[OPGG] Champion common position table cached → tier=%s, champions=%d', tier, positionsByChampion.size)
     return positionsByChampion
   }).catch((err) => {
     commonPositionMapCache.delete(tier)
@@ -246,7 +246,7 @@ async function resolveMostCommonPosition(championId: number, tier = getSelectedO
     const positionsByChampion = await ensureCommonPositionMap(tier)
     return positionsByChampion.get(championId) ?? null
   } catch (err) {
-    logger.warn('[OPGG] 获取英雄常见分路失败:', err)
+    logger.warn('[OPGG] Failed to fetch common champion positions:', err)
     return null
   }
 }
@@ -268,14 +268,14 @@ async function resolveInitialRecommendationPosition(options: {
   if (resolveOpggMode(probeContext) !== 'ranked') return 'none'
 
   if (isRankedQueue(options.queueId) && options.assignedPosition !== 'none') {
-    logger.info('[OPGG] 推荐分路使用排位分配位置 → %s', options.assignedPosition)
+    logger.info('[OPGG] Using ranked assigned position for recommended role → %s', options.assignedPosition)
     return options.assignedPosition
   }
 
   const mostCommonPosition = await resolveMostCommonPosition(options.championId)
   if (mostCommonPosition) {
     logger.info(
-      '[OPGG] 推荐分路使用英雄最常见位置 → championId=%d, position=%s, queueId=%d',
+      '[OPGG] Using champion most common position for recommended role → championId=%d, position=%s, queueId=%d',
       options.championId,
       mostCommonPosition,
       options.queueId,
@@ -284,7 +284,7 @@ async function resolveInitialRecommendationPosition(options: {
   }
 
   if (options.assignedPosition !== 'none') return options.assignedPosition
-  logger.warn('[OPGG] 无法识别推荐分路，回退到中路 → championId=%d', options.championId)
+  logger.warn('[OPGG] Unable to determine recommended role, falling back to mid → championId=%d', options.championId)
   return FALLBACK_OPGG_POSITION
 }
 
@@ -309,7 +309,7 @@ function isKiwiMode(context: RecommendationContext): boolean {
   return context.gameMode.toLowerCase() === 'kiwi'
 }
 
-/** 匹配/排位（opgg ranked）且识别不到分路时，需要展开五路分别写入 */
+/** In Normal/Ranked (opgg ranked) when the role can't be identified, expand into all five roles and write each separately */
 function shouldExpandAllPositions(context: RecommendationContext): boolean {
   return resolveOpggMode(context) === 'ranked' && context.position === 'none'
 }
@@ -419,7 +419,7 @@ function notifySmartRuneSaved(context: RecommendationContext, runeKey: string, s
   const championName = getChampionName(context.championId)
   const modeLabel = getContextModeLabel(context)
   lcu.sendChampSelectMessage(translate('opgg.chat.runesSaved', { championName, modeLabel }), 'celebration').catch((err) => {
-    logger.warn('[OPGG] 智能符文保存聊天提示发送失败:', err)
+    logger.warn('[OPGG] Failed to send smart rune saved chat notice:', err)
   })
 }
 
@@ -442,8 +442,8 @@ function rememberSmartSpellSnapshot(spellKey: string, spells: SmartSpellSnapshot
 }
 
 /**
- * 首次游玩某个“英雄 + 模式”时保存最终符文。
- * 已存在有效记录时保持原有的“检测到用户变化才更新”策略，避免覆盖自动恢复内容。
+ * Save the final runes on the first time playing a given "champion + mode".
+ * If a valid record already exists, keep the original "update only on user change" policy to avoid overwriting auto-restored content.
  */
 function persistMissingSmartRuneSnapshot(
   context: RecommendationContext,
@@ -473,12 +473,12 @@ function persistMissingSmartRuneSnapshot(
   store.set('smartRunePages', pages)
   smartLoadoutFirstSavedRuneKeys.add(runeKey)
   lastAppliedRuneKey = runeKey
-  logger.info('[OPGG] 已保存首次智能符文最终快照 → key=%s, reason=%s, signature=%s', runeKey, reason, signature)
+  logger.info('[OPGG] Saved first smart rune final snapshot → key=%s, reason=%s, signature=%s', runeKey, reason, signature)
   notifySmartRuneSaved(context, runeKey, signature)
   return true
 }
 
-/** 首次游玩某个“英雄 + 模式”时保存最终召唤师技能。 */
+/** Save the final summoner spells on the first time playing a given "champion + mode". */
 function persistMissingSmartSpellSnapshot(
   context: RecommendationContext,
   spells: SmartSpellSnapshot,
@@ -505,11 +505,11 @@ function persistMissingSmartSpellSnapshot(
   store.set('smartSummonerSpells', allSpells)
   smartLoadoutFirstSavedSpellKeys.add(spellKey)
   lastAppliedSpellKey = spellKey
-  logger.info('[OPGG] 已保存首次召唤师技能最终快照 → key=%s, reason=%s, spells=%s', spellKey, reason, signature)
+  logger.info('[OPGG] Saved first summoner spells final snapshot → key=%s, reason=%s, spells=%s', spellKey, reason, signature)
   return true
 }
 
-/** 阶段切换时使用已观察到的最终快照同步兜底，避免 ChampSelect 接口先被销毁。 */
+/** On phase change, persist the last observed snapshot as a sync fallback in case the ChampSelect endpoint is torn down first. */
 function persistObservedSmartLoadoutSnapshot(context: RecommendationContext, reason: string): void {
   const runeKey = getSmartRuneKey(context)
   const spellKey = getSmartSpellKey(context)
@@ -524,13 +524,13 @@ function persistObservedSmartLoadoutSnapshot(context: RecommendationContext, rea
   }
 
   if (runeSaved || spellsSaved) {
-    logger.info('[OPGG] 智能配置最终快照已落盘 → reason=%s, rune=%s, spells=%s', reason, runeSaved, spellsSaved)
+    logger.info('[OPGG] Smart loadout final snapshot persisted → reason=%s, rune=%s, spells=%s', reason, runeSaved, spellsSaved)
   }
 }
 
 /**
- * FINALIZATION / GAME_STARTING 时主动读取最后一份有效配置。
- * 只补齐缺失记录；已有记录继续由日常变化监听负责更新。
+ * On FINALIZATION / GAME_STARTING, actively read the last valid loadout.
+ * Only fills in missing records; existing records continue to be updated by the regular change watcher.
  */
 async function persistFinalSmartLoadoutSnapshot(
   session: ChampSelectSession,
@@ -597,10 +597,10 @@ async function persistFinalSmartLoadoutSnapshot(
     }
 
     if (runeSaved || spellsSaved) {
-      logger.info('[OPGG] 智能配置首次最终快照已保存 → reason=%s, rune=%s, spells=%s', reason, runeSaved, spellsSaved)
+      logger.info('[OPGG] Smart loadout first final snapshot saved → reason=%s, rune=%s, spells=%s', reason, runeSaved, spellsSaved)
     }
   } catch (err) {
-    logger.warn('[OPGG] 智能配置最终快照保存失败 → reason=%s:', reason, err)
+    logger.warn('[OPGG] Failed to save smart loadout final snapshot → reason=%s:', reason, err)
   } finally {
     smartLoadoutFinalSaveInFlightKeys.delete(finalSaveKey)
   }
@@ -625,20 +625,20 @@ function ensureRecommendationPrefetch(context: RecommendationContext): Recommend
     .then((data) => {
       entry.data = data
       entry.updatedAt = Date.now()
-      logger.info('[OPGG] 配装推荐缓存完成 → %s', key)
+      logger.info('[OPGG] Build recommendation cache complete → %s', key)
       return data
     })
     .catch((err) => {
       entry.error = err instanceof Error ? err.message : String(err)
       entry.data = null
       entry.updatedAt = Date.now()
-      logger.warn('[OPGG] 配装推荐预拉取失败:', err)
+      logger.warn('[OPGG] Build recommendation prefetch failed:', err)
       return null
     })
 
   recommendationCache.set(key, entry)
   trimRecommendationCache()
-  logger.info('[OPGG] 开始后台预拉取配装推荐 → %s', key)
+  logger.info('[OPGG] Starting background build recommendation prefetch → %s', key)
   return entry
 }
 
@@ -677,7 +677,7 @@ function flattenItemBuilds(builds: OpggItemBuild[]): number[] {
   return normalizeItemIds(builds.flatMap((build) => build.ids))
 }
 
-/** 按装备总价从高到低排序（价格相同保持原有顺序） */
+/** Sort items by total price descending (keep original order for equal prices) */
 function sortItemIdsByPriceDesc(itemIds: number[]): number[] {
   return itemIds
     .map((id, index) => ({ id, index, price: getItemPrice(id) }))
@@ -720,32 +720,32 @@ function buildItemSetBlocks(recommendation: BuildRecommendation): ItemSetBlock[]
   const lastItems = sortItemBuildsByWinRate(recommendation.lastItems)
 
   starterItems.slice(0, 3).forEach((build, index) => {
-    appendItemSetBlock(blocks, `${index + 1}. 出门装`, build.ids)
+    appendItemSetBlock(blocks, `${index + 1}. Starter Items`, build.ids)
   })
 
-  appendItemSetBlock(blocks, `${blocks.length + 1}. 鞋子`, flattenItemBuilds(boots))
+  appendItemSetBlock(blocks, `${blocks.length + 1}. Boots`, flattenItemBuilds(boots))
 
   if (prismItems.length > 0) {
-    appendItemSetBlock(blocks, `${blocks.length + 1}. 棱彩装备`, flattenItemBuilds(prismItems))
+    appendItemSetBlock(blocks, `${blocks.length + 1}. Prismatic Items`, flattenItemBuilds(prismItems))
   }
 
   coreItems.slice(0, 5).forEach((build, index) => {
-    appendItemSetBlock(blocks, `${blocks.length + 1}. 核心装 ${index + 1}`, build.ids)
+    appendItemSetBlock(blocks, `${blocks.length + 1}. Core Items ${index + 1}`, build.ids)
   })
 
-  appendItemSetBlock(blocks, `${blocks.length + 1}. 后续装备`, sortItemIdsByPriceDesc(flattenItemBuilds(lastItems)))
+  appendItemSetBlock(blocks, `${blocks.length + 1}. Last Items`, sortItemIdsByPriceDesc(flattenItemBuilds(lastItems)))
 
   return blocks
 }
 
 function getManagedItemSetUid(context: RecommendationContext): string {
-  // 带上模式 + 分路，使不同分路 / 模式各自拥有独立的 item set，互不覆盖
+  // Include mode + role so each role / mode gets its own item set without overwriting others
   return `sona-${context.championId}-${resolveOpggMode(context)}-${context.position}`
 }
 
 function getChampionName(championId: number): string {
   const champion = getChampionById(championId)
-  if (!champion) return `英雄 ${championId}`
+  if (!champion) return `Champion ${championId}`
 
   return [champion.title, champion.name].filter(Boolean).join(' ')
 }
@@ -753,15 +753,15 @@ function getChampionName(championId: number): string {
 function getPositionLabel(position: OpggPosition): string {
   switch (position) {
     case 'top':
-      return '上路'
+      return 'Top'
     case 'jungle':
-      return '打野'
+      return 'Jungle'
     case 'mid':
-      return '中路'
+      return 'Mid'
     case 'adc':
-      return '下路'
+      return 'Bot'
     case 'support':
-      return '辅助'
+      return 'Support'
     default:
       return ''
   }
@@ -804,8 +804,8 @@ function createManagedItemSet(context: RecommendationContext, recommendation: Bu
 }
 
 function isSameManagedItemSetContext(itemSet: ItemSet, nextItemSet: ItemSet): boolean {
-  // 仅在 uid 或标题完全一致时替换；不同分路 / 模式的 Sona 配装得以并存，
-  // 不再因"同英雄"被整体清掉。
+  // Replace only when uid or title matches exactly; Sona builds for different roles / modes can coexist
+  // instead of being wiped wholesale just for sharing the same champion.
   return itemSet.uid === nextItemSet.uid || itemSet.title === nextItemSet.title
 }
 
@@ -836,10 +836,10 @@ function areItemSetBlocksEqual(left: ItemSetBlock[], right: ItemSetBlock[]): boo
 }
 
 /**
- * 比较会影响推荐内容的字段。
+ * Compare the fields that affect recommendation content.
  *
- * LCU / 游戏端会把 map、sortrank 以及 block 上的显示条件等字段标准化，
- * 因此不能直接 JSON.stringify 整个对象，否则同一份配装会被误判成有变化。
+ * LCU / the game client normalize fields such as map, sortrank, and display conditions on blocks,
+ * so we can't just JSON.stringify the whole object or the same build would be misidentified as changed.
  */
 function isManagedItemSetContentEqual(itemSet: ItemSet, nextItemSet: ItemSet): boolean {
   return itemSet.title === nextItemSet.title
@@ -857,11 +857,11 @@ interface ItemSetUpsertPlan {
 }
 
 /**
- * 幂等合并 Sona 装备集。
+ * Idempotently merge Sona item sets.
  *
- * `/lol-item-sets/.../sets` 是整包 PUT。即使内容完全相同，游戏端也会再次向
- * Game/Config/Champions 写出新的 RIOT_ItemSet_N.json，且不会覆盖旧编号文件。
- * 所以只有首次创建、推荐内容变化或需要清理 LCU 内重复项时才允许 PUT。
+ * `/lol-item-sets/.../sets` is a full-package PUT. Even with identical content, the game client will write
+ * a new RIOT_ItemSet_N.json to Game/Config/Champions without overwriting old numbered files.
+ * So PUT is only allowed on first creation, when recommendation content changes, or when LCU duplicates need cleanup.
  */
 function planManagedItemSetUpsert(existingItemSets: ItemSet[], nextItemSets: ItemSet[]): ItemSetUpsertPlan {
   const mergedItemSets: ItemSet[] = []
@@ -879,7 +879,7 @@ function planManagedItemSetUpsert(existingItemSets: ItemSet[], nextItemSets: Ite
       continue
     }
 
-    // 同一 uid / 标题在 LCU 数据中出现多次时，只保留一份。
+    // Keep only one copy when the same uid / title appears multiple times in LCU data.
     if (matchedNextIndexes.has(nextIndex)) {
       changed = true
       removedDuplicates += 1
@@ -889,7 +889,7 @@ function planManagedItemSetUpsert(existingItemSets: ItemSet[], nextItemSets: Ite
     matchedNextIndexes.add(nextIndex)
     const nextItemSet = nextItemSets[nextIndex]
     if (isManagedItemSetContentEqual(existingItemSet, nextItemSet)) {
-      // 保留 LCU 返回的对象，避免 map / sortrank 等标准化字段造成无意义改写。
+      // Keep the object returned by LCU to avoid pointless rewrites from normalized fields like map / sortrank.
       mergedItemSets.push(existingItemSet)
     } else {
       mergedItemSets.push(nextItemSet)
@@ -919,31 +919,31 @@ function isCurrentRecommendationContext(context: RecommendationContext): boolean
 
 function saveCurrentSmartRunePage(page: RunePage): void {
   if (!store.get('smartBuildRecommendation')) {
-    logger.info('[OPGG] 跳过符文保存：符文/召唤师技能自动配置未开启')
+    logger.info('[OPGG] Skipping rune save: rune/summoner spell auto-config is off')
     return
   }
   if (currentContext.championId <= 0 || !currentChampionLocked) {
-    logger.info('[OPGG] 跳过符文保存：英雄未锁定 → championId=%d, locked=%s', currentContext.championId, currentChampionLocked)
+    logger.info('[OPGG] Skipping rune save: champion not locked → championId=%d, locked=%s', currentContext.championId, currentChampionLocked)
     return
   }
   if (page.current === false && page.isActive === false) {
-    logger.info('[OPGG] 跳过符文保存：非当前生效符文页 → name=%s, current=%s, isActive=%s', page.name, page.current, page.isActive)
+    logger.info('[OPGG] Skipping rune save: not the active rune page → name=%s, current=%s, isActive=%s', page.name, page.current, page.isActive)
     return
   }
   if (!isValidRunePage(page)) {
-    logger.info('[OPGG] 跳过符文保存：符文页无效 → primaryStyleId=%d, subStyleId=%d, perks=%d', page.primaryStyleId, page.subStyleId, page.selectedPerkIds?.length ?? 0)
+    logger.info('[OPGG] Skipping rune save: invalid rune page → primaryStyleId=%d, subStyleId=%d, perks=%d', page.primaryStyleId, page.subStyleId, page.selectedPerkIds?.length ?? 0)
     return
   }
 
   const runeKey = getSmartRuneKey(currentContext)
   if (!runeKey) {
-    logger.info('[OPGG] 跳过符文保存：无法生成 runeKey → championId=%d, gameMode=%s', currentContext.championId, currentContext.gameMode || 'unknown')
+    logger.info('[OPGG] Skipping rune save: could not build runeKey → championId=%d, gameMode=%s', currentContext.championId, currentContext.gameMode || 'unknown')
     return
   }
 
   const signature = getRunePageSignature(page)
   if (signature === lastAutoAppliedRuneSignature && Date.now() < suppressRuneSaveUntil) {
-    logger.info('[OPGG] 跳过符文保存：与 Sona 自动恢复的符文相同 → key=%s, signature=%s', runeKey, signature)
+    logger.info('[OPGG] Skipping rune save: identical to runes auto-restored by Sona → key=%s, signature=%s', runeKey, signature)
     return
   }
 
@@ -958,7 +958,7 @@ function saveCurrentSmartRunePage(page: RunePage): void {
   }
   store.set('smartRunePages', pages)
   smartLoadoutFirstSavedRuneKeys.delete(runeKey)
-  logger.info('[OPGG] 已保存智能符文 → key=%s, page=%s, signature=%s', runeKey, getSmartRunePageName(currentContext), signature)
+  logger.info('[OPGG] Smart runes saved → key=%s, page=%s, signature=%s', runeKey, getSmartRunePageName(currentContext), signature)
   if (previousSignature !== signature) {
     notifySmartRuneSaved(currentContext, runeKey, signature)
   }
@@ -995,7 +995,7 @@ function saveCurrentSmartSummonerSpells(player: ChampSelectSession['myTeam'][num
   }
   store.set('smartSummonerSpells', allSpells)
   smartLoadoutFirstSavedSpellKeys.delete(spellKey)
-  logger.info('[OPGG] 已保存智能召唤师技能 → key=%s, spells=%s', spellKey, signature)
+  logger.info('[OPGG] Smart summoner spells saved → key=%s, spells=%s', spellKey, signature)
 }
 
 function getActiveRunePage(pages: RunePage[]): RunePage | null {
@@ -1017,20 +1017,20 @@ async function pollCurrentRunePage(): Promise<void> {
     const signature = getRunePageSignature(active)
     rememberSmartRuneSnapshot(runeKey, active)
 
-    // 首次观察到该英雄/模式的符文页时，仅记录基线，不触发保存。
-    // 否则锁定瞬间（Sona 自动恢复完成之前）轮询会把“恢复前的旧符文页”
-    // 误判为变化并覆盖掉用户已保存的智能符文。
+    // On first seeing this champion/mode's rune page, just record a baseline without saving.
+    // Otherwise, at the moment of locking (before Sona's auto-restore finishes) the poll would
+    // misidentify the "pre-restore old rune page" as a change and overwrite the user's saved smart runes.
     if (runeKey !== lastPolledRuneKey) {
       lastPolledRuneKey = runeKey
       lastPolledRuneSignature = signature
       return
     }
 
-    // 符文页未变化：直接跳过，不做任何保存。
+    // Rune page unchanged: skip entirely, no save.
     if (signature === lastPolledRuneSignature) return
 
     logger.info(
-      '[OPGG] 轮询检测到符文页变化 → name=%s, id=%s, current=%s, isActive=%s, signature=%s',
+      '[OPGG] Poll detected rune page change → name=%s, id=%s, current=%s, isActive=%s, signature=%s',
       active.name,
       active.id,
       active.current,
@@ -1040,7 +1040,7 @@ async function pollCurrentRunePage(): Promise<void> {
     lastPolledRuneSignature = signature
     saveCurrentSmartRunePage(active)
   } catch (err) {
-    logger.debug('[OPGG] 轮询符文页失败:', err)
+    logger.debug('[OPGG] Rune page poll failed:', err)
   }
 }
 
@@ -1052,7 +1052,7 @@ function startRunePagePolling(): void {
   runePagePollTimer = window.setInterval(() => {
     void pollCurrentRunePage()
   }, RUNE_PAGE_POLL_INTERVAL_MS)
-  logger.info('[OPGG] 已启动符文页轮询（每 %dms 读取一次）', RUNE_PAGE_POLL_INTERVAL_MS)
+  logger.info('[OPGG] Rune page polling started (reads every %dms)', RUNE_PAGE_POLL_INTERVAL_MS)
 }
 
 function stopRunePagePolling(): void {
@@ -1067,7 +1067,7 @@ function stopRunePagePolling(): void {
 async function upsertRecommendedItemSet(context: RecommendationContext, recommendation: BuildRecommendation): Promise<void> {
   const nextItemSet = createManagedItemSet(context, recommendation)
   if (!nextItemSet) {
-    logger.warn('[OPGG] 装备集生成失败：没有可写入的装备 block')
+    logger.warn('[OPGG] Failed to generate item set: no writable item blocks')
     return
   }
 
@@ -1077,7 +1077,7 @@ async function upsertRecommendedItemSet(context: RecommendationContext, recommen
   const plan = planManagedItemSetUpsert(existingItemSets, [nextItemSet])
 
   if (!plan.changed) {
-    logger.info('[OPGG] 自动装备集内容未变化，跳过写入：%s', nextItemSet.title)
+    logger.info('[OPGG] Auto item set unchanged, skipping write: %s', nextItemSet.title)
     return
   }
 
@@ -1088,18 +1088,18 @@ async function upsertRecommendedItemSet(context: RecommendationContext, recommen
   })
 
   logger.info(
-    '[OPGG] 自动装备集已同步：%s，blocks=%d，清理重复项=%d',
+    '[OPGG] Auto item set synced: %s, blocks=%d, duplicates removed=%d',
     nextItemSet.title,
     nextItemSet.blocks.length,
     plan.removedDuplicates,
   )
   const championName = getChampionName(context.championId)
   lcu.sendChampSelectMessage(translate('opgg.chat.buildReady', { championName }), 'celebration').catch((err) => {
-    logger.warn('[OPGG] 自动装备集聊天提示发送失败:', err)
+    logger.warn('[OPGG] Failed to send auto item set chat notice:', err)
   })
 }
 
-/** 批量写入多条分路的 Sona 装备集（读一次、过滤一次、一次写回，避免多次读写竞态） */
+/** Batch-write Sona item sets for multiple roles (read once, filter once, write back once, avoiding read/write races) */
 async function upsertRecommendedItemSets(
   items: Array<{ context: RecommendationContext; recommendation: BuildRecommendation }>,
 ): Promise<void> {
@@ -1108,7 +1108,7 @@ async function upsertRecommendedItemSets(
     .filter((itemSet): itemSet is ItemSet => itemSet != null)
 
   if (nextItemSets.length === 0) {
-    logger.warn('[OPGG] 多分路装备集生成失败：没有可写入的装备 block')
+    logger.warn('[OPGG] Failed to generate multi-role item sets: no writable item blocks')
     return
   }
 
@@ -1118,7 +1118,7 @@ async function upsertRecommendedItemSets(
   const plan = planManagedItemSetUpsert(existingItemSets, nextItemSets)
 
   if (!plan.changed) {
-    logger.info('[OPGG] 多分路自动装备集内容未变化，跳过写入：%s', nextItemSets.map((itemSet) => itemSet.title).join(' | '))
+    logger.info('[OPGG] Multi-role auto item sets unchanged, skipping write: %s', nextItemSets.map((itemSet) => itemSet.title).join(' | '))
     return
   }
 
@@ -1129,7 +1129,7 @@ async function upsertRecommendedItemSets(
   })
 
   logger.info(
-    '[OPGG] 多分路自动装备集已同步：%d 个，清理重复项=%d → %s',
+    '[OPGG] Multi-role auto item sets synced: %d total, duplicates removed=%d → %s',
     nextItemSets.length,
     plan.removedDuplicates,
     nextItemSets.map((itemSet) => itemSet.title).join(' | '),
@@ -1137,11 +1137,11 @@ async function upsertRecommendedItemSets(
 
   const championName = getChampionName(items[0].context.championId)
   lcu.sendChampSelectMessage(translate('opgg.chat.buildReady', { championName }), 'celebration').catch((err) => {
-    logger.warn('[OPGG] 多分路自动装备集聊天提示发送失败:', err)
+    logger.warn('[OPGG] Failed to send multi-role auto item set chat notice:', err)
   })
 }
 
-/** 匹配/排位识别不到分路时：并发拉取上中打野下路辅助五路，分别写入各自的装备集 */
+/** When the role can't be identified in Normal/Ranked: fetch top, mid, jungle, bot, support concurrently and write each as its own item set */
 function syncRankedAllPositionsItemSets(baseContext: RecommendationContext): void {
   const syncKey = `sona-${baseContext.championId}-ranked-all`
   if (lastAppliedItemSetKey === syncKey || itemSetSyncInFlightKeys.has(syncKey)) return
@@ -1172,7 +1172,7 @@ function syncRankedAllPositionsItemSets(baseContext: RecommendationContext): voi
       lastAppliedItemSetKey = syncKey
     })
     .catch((err) => {
-      logger.warn('[OPGG] 多分路自动装备集同步失败:', err)
+      logger.warn('[OPGG] Multi-role auto item set sync failed:', err)
     })
     .finally(() => {
       itemSetSyncInFlightKeys.delete(syncKey)
@@ -1183,7 +1183,7 @@ function syncRecommendedItemSetWhenReady(entry: RecommendationCacheEntry): void 
   if (!store.get('smartItemSetBuild')) return
   if (!currentChampionLocked) return
 
-  // 匹配/排位且识别不到分路时，展开五路分别写入，避免只剩中路一条
+  // In Normal/Ranked with no identified role, expand all five roles instead of only leaving a mid entry
   if (shouldExpandAllPositions(entry.context)) {
     syncRankedAllPositionsItemSets(entry.context)
     return
@@ -1203,7 +1203,7 @@ function syncRecommendedItemSetWhenReady(entry: RecommendationCacheEntry): void 
       lastAppliedItemSetKey = syncKey
     })
     .catch((err) => {
-      logger.warn('[OPGG] 自动装备集同步失败:', err)
+      logger.warn('[OPGG] Auto item set sync failed:', err)
     })
     .finally(() => {
       itemSetSyncInFlightKeys.delete(syncKey)
@@ -1233,7 +1233,7 @@ async function applySavedSmartRunePage(context: RecommendationContext): Promise<
       selectedPerkIds: [...saved.selectedPerkIds],
     })
     lastAppliedRuneKey = runeKey
-    logger.info('[OPGG] 已自动应用智能符文 → key=%s, page=%s, signature=%s', runeKey, pageName, lastAutoAppliedRuneSignature)
+    logger.info('[OPGG] Smart runes auto-applied → key=%s, page=%s, signature=%s', runeKey, pageName, lastAutoAppliedRuneSignature)
     return true
   } finally {
     runeApplyInFlightKeys.delete(runeKey)
@@ -1262,7 +1262,7 @@ async function applySavedSmartSummonerSpells(context: RecommendationContext): Pr
     lastAppliedSpellKey = spellKey
     lastObservedSpellKey = spellKey
     lastObservedSpellSignature = getSummonerSpellSignature(saved)
-    logger.info('[OPGG] 已自动恢复召唤师技能 → key=%s, spells=%s', spellKey, lastObservedSpellSignature)
+    logger.info('[OPGG] Summoner spells auto-restored → key=%s, spells=%s', spellKey, lastObservedSpellSignature)
     return true
   } finally {
     spellApplyInFlightKeys.delete(spellKey)
@@ -1272,11 +1272,11 @@ async function applySavedSmartSummonerSpells(context: RecommendationContext): Pr
 async function applySavedSmartLoadout(context: RecommendationContext): Promise<void> {
   const [runeRestored, spellsRestored] = await Promise.all([
     applySavedSmartRunePage(context).catch((err) => {
-      logger.warn('[OPGG] 智能符文自动恢复失败:', err)
+      logger.warn('[OPGG] Smart rune auto-restore failed:', err)
       return false
     }),
     applySavedSmartSummonerSpells(context).catch((err) => {
-      logger.warn('[OPGG] 智能召唤师技能自动恢复失败:', err)
+      logger.warn('[OPGG] Smart summoner spell auto-restore failed:', err)
       return false
     }),
   ])
@@ -1290,7 +1290,7 @@ async function applySavedSmartLoadout(context: RecommendationContext): Promise<v
     : runeRestored ? translate('opgg.restored.runes') : translate('opgg.restored.spells')
 
   lcu.sendChampSelectMessage(translate('opgg.chat.restored', { championName, modeLabel, restoredText }), 'celebration').catch((err) => {
-    logger.warn('[OPGG] 智能配置聊天提示发送失败:', err)
+    logger.warn('[OPGG] Failed to send smart loadout chat notice:', err)
   })
 }
 
@@ -1310,7 +1310,7 @@ function syncSavedSmartLoadoutWhenReady(context: RecommendationContext): void {
     if (!snapshot) return
 
     applySavedSmartLoadout(snapshot).catch((err) => {
-      logger.warn('[OPGG] 智能配置自动恢复失败:', err)
+      logger.warn('[OPGG] Smart loadout auto-restore failed:', err)
     })
   }, SMART_LOADOUT_RESTORE_DEBOUNCE_MS)
 }
@@ -1351,7 +1351,7 @@ function scheduleRefreshWhenChampionLocked(delay = 250) {
       scheduleRefreshWhenChampionLocked(500)
     } else {
       stopChampionLockPolling()
-      logger.warn('[OPGG] 等待本地英雄锁定超时，未触发智能配置')
+      logger.warn('[OPGG] Timed out waiting for local champion lock, smart loadout not triggered')
     }
   }, delay)
 }
@@ -1420,7 +1420,7 @@ async function refreshContext(session?: ChampSelectSession) {
       unmount(false)
     }
   } catch (err) {
-    logger.warn('[OPGG] 刷新选人上下文失败:', err)
+    logger.warn('[OPGG] Failed to refresh champ select context:', err)
   }
 }
 
@@ -1482,12 +1482,12 @@ async function loadAramggKiwiRecommendation(
       tier,
       position,
     }).catch((err) => {
-      logger.warn('[OPGG] KIWI 基础配装请求失败，将只使用 ARAM.GG 数据:', err)
+      logger.warn('[OPGG] KIWI base build request failed, using ARAM.GG data only:', err)
       return null
     }),
     aramggApi.getChampionRecommendation(context.championId),
     aramggApi.getMayhemAugmentsZhCn().catch((err) => {
-      logger.warn('[ARAMGG] 海克斯稀有度请求失败，将尝试使用客户端资源兜底:', err)
+      logger.warn('[ARAMGG] Hextech rarity request failed, trying client assets as fallback:', err)
       return {} as AramggMayhemAugments
     }),
   ])
@@ -1497,12 +1497,12 @@ async function loadAramggKiwiRecommendation(
   const aramggCoreItems = mapAramggCoreItemBuilds(aramgg.coreItemBuilds)
   const aramggLastItems = mapAramggItems(aramgg.items)
 
-  // ARAM.GG 偶尔会在页面结构升级后暂时解析不到装备数据。海克斯模式仍然
-  // 需要优先使用它的专属数据，但每个空分段都必须退回 OP.GG，避免生成的
-  // 本地配装只剩鞋子。出门装则始终由 OP.GG 提供，因为 ARAM.GG 没有该分段。
+  // ARAM.GG occasionally fails to parse item data after a page structure update. Hextech mode still
+  // prefers its dedicated data, but each empty section must fall back to OP.GG so the generated
+  // local build doesn't end up with only boots. Starter items always come from OP.GG since ARAM.GG lacks that section.
   if (aramggCoreItems.length === 0 || aramggLastItems.length === 0) {
     logger.warn(
-      '[BuildRecommendation] ARAM.GG 装备分段为空，回退 OP.GG：champion=%d core=%d last=%d',
+      '[BuildRecommendation] ARAM.GG item sections empty, falling back to OP.GG: champion=%d core=%d last=%d',
       context.championId,
       aramggCoreItems.length,
       aramggLastItems.length,
@@ -1531,8 +1531,8 @@ async function loadAramggKiwiRecommendation(
 function getAramggSummaryLines(data: AramggChampionRecommendation): string[] {
   const stats = data.championStats
   return [
-    `总体胜率 ${formatRate(toOptionalNumber(stats?.win_rate))}`,
-    `登场 ${formatRate(toOptionalNumber(stats?.pick_rate))}`,
+    `Overall Win Rate ${formatRate(toOptionalNumber(stats?.win_rate))}`,
+    `Pick Rate ${formatRate(toOptionalNumber(stats?.pick_rate))}`,
     `Tier ${stats?.tier || '-'}`,
   ]
 }
@@ -1687,7 +1687,7 @@ function getRecommendationMeta(champion: OpggChampion): BuildRecommendation['met
   return {
     rank,
     previousRank,
-    // 排名数字越小越强：从 #80 到 #60 记为上升 20。
+    // Lower rank number is stronger: moving from #80 to #60 counts as a gain of 20.
     rankDelta: rank != null && previousRank != null ? previousRank - rank : null,
     totalRank,
     matchCount: champion.meta.match_count ?? null,
@@ -1707,26 +1707,26 @@ async function getChampionWithVersionFallback(options: {
     return await opggApi.getChampion({ ...options, region: 'global' })
   } catch (err) {
     if (!options.version) throw err
-    logger.warn('[OPGG] 版本 %s 请求失败，回退到 OP.GG 最新版本:', options.version, err)
+    logger.warn('[OPGG] Request for version %s failed, falling back to OP.GG latest version:', options.version, err)
     return opggApi.getChampion({ ...options, region: 'global', version: undefined })
   }
 }
 
 function getModeLabel(mode: OpggMode, context: RecommendationContext): string {
   const queueName = context.queueId > 0 ? getQueueName(context.queueId) : ''
-  if (isKiwiMode(context)) return queueName || '海克斯大乱斗'
+  if (isKiwiMode(context)) return queueName || 'Hextech ARAM'
   if (queueName) return queueName
   switch (mode) {
     case 'aram':
-      return '极地大乱斗'
+      return 'ARAM'
     case 'arena':
-      return '斗魂竞技场'
+      return 'Arena'
     case 'urf':
-      return '无限火力'
+      return 'URF'
     case 'nexus_blitz':
-      return '极限闪击'
+      return 'Nexus Blitz'
     default:
-      return '召唤师峡谷'
+      return "Summoner's Rift"
   }
 }
 
@@ -1734,16 +1734,16 @@ function getSummaryLines(champion: OpggChampion): string[] {
   if (isArenaChampion(champion)) {
     const stats = champion.data.summary.average_stats
     return [
-      `排名 #${stats.rank || '-'}`,
+      `Rank #${stats.rank || '-'}`,
       `Tier ${stats.tier || '-'}`,
-      `登场 ${(stats.pick_rate * 100).toFixed(1)}%`,
+      `Pick Rate ${(stats.pick_rate * 100).toFixed(1)}%`,
     ]
   }
 
   const stats = champion.data.summary.average_stats
   return [
-    `总体胜率 ${(stats.win_rate * 100).toFixed(1)}%`,
-    `登场 ${(stats.pick_rate * 100).toFixed(1)}%`,
+    `Overall Win Rate ${(stats.win_rate * 100).toFixed(1)}%`,
+    `Pick Rate ${(stats.pick_rate * 100).toFixed(1)}%`,
     `Tier ${stats.tier || '-'}`,
   ]
 }
@@ -1893,7 +1893,7 @@ async function resolveInGameRecommendationContext(): Promise<RecommendationConte
   const championId = selection?.championId || player?.championId || currentContext.championId
 
   if (!championId) {
-    throw new Error('无法识别当前英雄')
+    throw new Error('Unable to identify the current champion')
   }
 
   const queueId = session.gameData?.queue?.id ?? currentContext.queueId
@@ -2107,7 +2107,7 @@ function renderRecommendationPanel(
 function tryHijackAbilityPreviewPanel(): boolean {
   const targets = document.querySelectorAll(`${TARGET_SELECTOR}:not([${HIJACK_ATTR}])`)
   if (targets.length === 0) {
-    logger.info('[OPGG] 未找到技能预览面板元素')
+    logger.info('[OPGG] Ability preview panel element not found')
     return false
   }
 
@@ -2127,13 +2127,13 @@ function tryHijackAbilityPreviewPanel(): boolean {
     }
 
     target.setAttribute(HIJACK_ATTR, 'true')
-    target.innerText = '配装推荐'
+    target.innerText = 'Build Recommendation'
     target.style.cursor = 'pointer'
     target.addEventListener('click', handler, true)
     boundElements.push({ el: target, handler, originalText })
   })
 
-  logger.info('[OPGG] 已接管技能预览面板点击 → %d 个元素', targets.length)
+  logger.info('[OPGG] Took over ability preview panel clicks → %d elements', targets.length)
   return true
 }
 
@@ -2145,16 +2145,16 @@ function tryInjectInGameBuildButton(): boolean {
 
   const btn = document.createElement('lol-uikit-flat-button')
   btn.setAttribute(IN_GAME_BUILD_BUTTON_ATTR, 'true')
-  btn.textContent = '配装推荐'
-  // 布局（display / 间距）统一在 inject.css 里处理，两个按钮的注入先后不固定
+  btn.textContent = 'Build Recommendation'
+  // Layout (display / spacing) is handled in inject.css; the two buttons may be injected in either order
 
   btn.addEventListener('click', (event) => {
     event.stopPropagation()
     event.preventDefault()
     showOpggBuildRecommendationModal().catch((err) => {
-      logger.warn('[OPGG] 游戏内配装推荐弹窗打开失败:', err)
+      logger.warn('[OPGG] Failed to open in-game build recommendation modal:', err)
       if (typeof Toast !== 'undefined') {
-        Toast.error('配装推荐打开失败，请稍后再试')
+        Toast.error('Failed to open build recommendations. Please try again later.')
       }
     })
   })
@@ -2166,7 +2166,7 @@ function tryInjectInGameBuildButton(): boolean {
     container.appendChild(btn)
   }
 
-  logger.info('[OPGG] 游戏内配装推荐按钮已注入 ✓')
+  logger.info('[OPGG] In-game build recommendation button injected ✓')
   return true
 }
 
@@ -2191,7 +2191,7 @@ function mount() {
   if (!injectRegistered) {
     injector.register(tryHijackAbilityPreviewPanel)
     injectRegistered = true
-    logger.info('[OPGG] 已检测到本地英雄，开始接管技能预览入口')
+    logger.info('[OPGG] Local champion detected, taking over ability preview entry')
   }
 }
 
@@ -2262,7 +2262,7 @@ function startOpggListeners() {
 
     if (phase === 'ChampSelect') {
       unregisterInGameBuildButton()
-      logger.info('[OPGG] 进入 ChampSelect，等待本地英雄锁定')
+      logger.info('[OPGG] Entered ChampSelect, waiting for local champion lock')
       startRunePagePolling()
       scheduleRefreshWhenChampionLocked()
     } else if (phase === 'InProgress') {
@@ -2294,7 +2294,7 @@ function startOpggListeners() {
     }
   }).catch(() => { /* ignore */ })
 
-  logger.info('[OPGG] 配装推荐接管已启用 ✓')
+  logger.info('[OPGG] Build recommendation takeover enabled ✓')
 }
 
 export function updateOpggBuildRecommendation(enabled: boolean) {
@@ -2319,6 +2319,6 @@ export function updateOpggBuildRecommendation(enabled: boolean) {
       champSelectUnsub = null
     }
     unmount()
-    logger.info('[OPGG] 配装推荐接管已禁用')
+    logger.info('[OPGG] Build recommendation takeover disabled')
   }
 }

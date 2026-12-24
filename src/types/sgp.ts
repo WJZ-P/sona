@@ -1,14 +1,14 @@
 /**
- * SGP (Service Gateway Proxy) 类型声明
+ * SGP (Service Gateway Proxy) type declarations
  *
- * SGP 是 Riot 的外部战绩/召唤师/排位查询 API，
- * 相比 LCU 内部接口，SGP 支持跨区查询、按队列 tag 过滤、突破 100 场上限等。
+ * SGP is Riot's external match history / summoner / ranked query API.
+ * Compared with LCU internal endpoints, SGP supports cross-region queries, filtering by queue tag, exceeding the 100-game limit, and more.
  *
- * 类型定义参考自 LeagueAkari 项目 (https://github.com/LeagueAkari/LeagueAkari)
- * 的 src/shared/data-sources/sgp/types.ts，根据实际返回数据补充了部分字段。
+ * Type definitions are based on the LeagueAkari project (https://github.com/LeagueAkari/LeagueAkari)
+ * at src/shared/data-sources/sgp/types.ts, with some fields added based on actual responses.
  */
 
-// ==================== 战绩列表 ====================
+// ==================== Match history list ====================
 
 export interface SgpMatchHistoryLol {
   games: SgpGameSummaryLol[]
@@ -37,7 +37,7 @@ export interface SgpGameSummaryJsonLol {
   gameEndTimestamp: number
   gameId: number
   gameMode: string
-  /** 模式变体，如 ARAM 的 "mapskin_ha_bilgewater" */
+  /** Mode mutators, e.g. ARAM's "mapskin_ha_bilgewater" */
   gameModeMutators: string[]
   gameName: string
   gameStartTimestamp: number
@@ -52,7 +52,7 @@ export interface SgpGameSummaryJsonLol {
   tournamentCode: string
 }
 
-// ==================== 队伍 ====================
+// ==================== Teams ====================
 
 export interface SgpTeam {
   bans: SgpBan[]
@@ -81,14 +81,14 @@ export interface SgpObjectiveStat {
   kills: number
 }
 
-// ==================== 参与者 ====================
+// ==================== Participants ====================
 
 export interface SgpParticipantLol {
-  /** 行为标记（如英雄是否在战斗中） */
+  /** Behavior flag (e.g. whether the champion is in combat) */
   PlayerBehavior: {
     PlayerBehavior_IsHeroInCombat: number
   }
-  /** 评分字段 0-11，游戏内置计分板数据 */
+  /** Score fields 0-11, from the in-game built-in scoreboard */
   PlayerScore0: number
   PlayerScore1: number
   PlayerScore2: number
@@ -160,7 +160,7 @@ export interface SgpParticipantLol {
   magicDamageDealt: number
   magicDamageDealtToChampions: number
   magicDamageTaken: number
-  /** 任务进度数据，键名不固定，随活动/版本变化 */
+  /** Mission progress data; keys are not fixed and vary by event/patch */
   missions: Record<string, number>
   needVisionPings: number
   neutralMinionsKilled: number
@@ -239,7 +239,7 @@ export interface SgpParticipantLol {
   win: boolean
 }
 
-// ==================== 符文 ====================
+// ==================== Runes ====================
 
 export interface SgpPerks {
   statPerks: SgpStatPerks
@@ -265,12 +265,12 @@ export interface SgpStatPerks {
   offense: number
 }
 
-// ==================== 挑战数据 ====================
+// ==================== Challenges data ====================
 
 /**
- * challenges 字段包含大量游戏内挑战/成就统计。
- * 键名随版本和活动变化，因此用 Record 表示核心数值字段，
- * 同时列出已知的常用字段以便 IDE 提示。
+ * The challenges field contains a large number of in-game challenge/achievement stats.
+ * Keys vary by patch and event, so a Record represents the core numeric fields,
+ * while known common fields are listed for IDE hints.
  */
 export interface SgpChallenges extends Record<string, number | number[]> {
   abilityUses: number
@@ -304,33 +304,33 @@ export interface SgpChallenges extends Record<string, number | number[]> {
 // ==================== Entitlements Token ====================
 
 export interface SgpEntitlementsToken {
-  /** JWT access token，用于 Authorization: Bearer {accessToken} 请求 SGP 战绩接口 */
+  /** JWT access token, used as Authorization: Bearer {accessToken} for SGP match history endpoints */
   accessToken: string
-  /** Entitlements JWT（格式不同，部分 SGP 接口可能需要） */
+  /** Entitlements JWT (different format; some SGP endpoints may need it) */
   token: string
-  /** 权限列表（通常为空数组） */
+  /** Entitlements list (usually an empty array) */
   entitlements: unknown[]
   /**
-   * 签发者 URL，如 `http://hn1-k8s-bcs-internal.lol.qq.com:28088`
-   * 可从中解析当前区服（hn1 = 艾欧尼亚、hn10 = 黑色玫瑰 等）
+   * Issuer URL, e.g. `http://hn1-k8s-bcs-internal.lol.qq.com:28088`
+   * Can be used to parse the current region (hn1 = Ionia, hn10 = Black Rose, etc.)
    */
   issuer: string
-  /** 玩家 PUUID */
+  /** Player PUUID */
   subject: string
 }
 
-// ==================== SGP 服务器配置 ====================
+// ==================== SGP server configuration ====================
 
 /**
- * SGP 服务器地址映射
+ * SGP server address map
  *
- * 数据来源：LeagueAkari 项目 (https://github.com/LeagueAkari/LeagueAkari)
- * 文件路径：resources/builtin-config/sgp/league-servers.json
+ * Source: LeagueAkari project (https://github.com/LeagueAkari/LeagueAkari)
+ * File path: resources/builtin-config/sgp/league-servers.json
  *
- * 国服所有大区共享同一个 JWT Token，可跨区查询战绩（tencentServerMatchHistoryInteroperability）
+ * All CN server regions share the same JWT token and can query match history across regions (tencentServerMatchHistoryInteroperability)
  */
 export const SGP_SERVERS: Record<string, { matchHistory: string | null; common: string | null }> = {
-  // ===== 国服 (Tencent) =====
+  // ===== CN server (Tencent) =====
   TENCENT_HN1:   { matchHistory: 'https://hn1-k8s-sgp.lol.qq.com:21019',   common: 'https://hn1-k8s-sgp.lol.qq.com:21019' },
   TENCENT_HN10:  { matchHistory: 'https://hn10-k8s-sgp.lol.qq.com:21019',  common: 'https://hn10-k8s-sgp.lol.qq.com:21019' },
   TENCENT_TJ100: { matchHistory: 'https://tj100-sgp.lol.qq.com:21019',     common: 'https://tj100-sgp.lol.qq.com:21019' },
@@ -342,7 +342,7 @@ export const SGP_SERVERS: Record<string, { matchHistory: string | null; common: 
   TENCENT_PBE:   { matchHistory: 'https://pbe-sgp.lol.qq.com:21019',       common: 'https://pbe-sgp.lol.qq.com:21019' },
   TENCENT_PREPBE:{ matchHistory: 'https://prepbe-sgp.lol.qq.com:21019',    common: 'https://prepbe-sgp.lol.qq.com:21019' },
 
-  // ===== 外服 =====
+  // ===== Non-CN servers =====
   TW2:  { matchHistory: 'https://apse1-red.pp.sgp.pvp.net',  common: 'https://tw2-red.lol.sgp.pvp.net' },
   SG2:  { matchHistory: 'https://apse1-red.pp.sgp.pvp.net',  common: 'https://sg2-red.lol.sgp.pvp.net' },
   PH2:  { matchHistory: 'https://apse1-red.pp.sgp.pvp.net',  common: 'https://ph2-red.lol.sgp.pvp.net' },
@@ -361,14 +361,14 @@ export const SGP_SERVERS: Record<string, { matchHistory: string | null; common: 
   RU:   { matchHistory: 'https://euc1-red.pp.sgp.pvp.net',   common: 'https://ru-red.lol.sgp.pvp.net' },
   PBE:  { matchHistory: 'https://usw2-red.pp.sgp.pvp.net',   common: 'https://pbe-red.lol.sgp.pvp.net' },
 
-  // issuer fallback 有时只能解析到 regional PP 集群，保留 match-history 能力即可。
+  // The issuer fallback sometimes only resolves to a regional PP cluster; keeping match-history capability is enough.
   EUC1:  { matchHistory: 'https://euc1-red.pp.sgp.pvp.net',   common: null },
   USW2:  { matchHistory: 'https://usw2-red.pp.sgp.pvp.net',   common: null },
   APSE1: { matchHistory: 'https://apse1-red.pp.sgp.pvp.net',  common: null },
   APNE1: { matchHistory: 'https://apne1-red.pp.sgp.pvp.net',  common: null },
 }
 
-/** 国服大区互通列表 —— 同一个 JWT Token 可查询以下所有大区的战绩 */
+/** CN server region interoperability list — the same JWT token can query match history on all of these regions */
 export const TENCENT_MATCH_HISTORY_INTEROP = [
   'TENCENT_HN1',
   'TENCENT_HN10',
@@ -382,27 +382,27 @@ export const TENCENT_MATCH_HISTORY_INTEROP = [
   'TENCENT_PREPBE',
 ] as const
 
-// ==================== SGP Tag 过滤 ====================
+// ==================== SGP tag filtering ====================
 
 /**
- * 将 queueId 转换为 SGP tag
+ * Convert a queueId to an SGP tag
  *
- * 直接拼 `q_` 前缀，不做白名单校验。
+ * Simply prefixes `q_`, with no allowlist validation.
  */
 export function queueIdToTag(queueId: number): string {
   return queueId > 0 ? `q_${queueId}` : ''
 }
 
-/** 国服大区中文名映射 */
+/** CN server region display names */
 export const TENCENT_SERVER_NAMES: Record<string, string> = {
-  TENCENT_HN1: '艾欧尼亚',
-  TENCENT_HN10: '黑色玫瑰',
-  TENCENT_TJ100: '联盟四区',
-  TENCENT_TJ101: '联盟五区',
-  TENCENT_NJ100: '联盟一区',
-  TENCENT_GZ100: '联盟二区',
-  TENCENT_CQ100: '联盟三区',
-  TENCENT_BGP2: '峡谷之巅',
-  TENCENT_PBE: 'PBE (腾讯)',
-  TENCENT_PREPBE: 'PREPBE (腾讯)',
+  TENCENT_HN1: 'Ionia',
+  TENCENT_HN10: 'Black Rose',
+  TENCENT_TJ100: 'Alliance 4',
+  TENCENT_TJ101: 'Alliance 5',
+  TENCENT_NJ100: 'Alliance 1',
+  TENCENT_GZ100: 'Alliance 2',
+  TENCENT_CQ100: 'Alliance 3',
+  TENCENT_BGP2: 'Peak of the Rift',
+  TENCENT_PBE: 'PBE (Tencent)',
+  TENCENT_PREPBE: 'PREPBE (Tencent)',
 }

@@ -2,23 +2,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { createPortal } from 'react-dom'
 import '@/styles/Modal.css'
 
-/** 退场动画 0.2s，略留余量后强制卸载，避免 animationend 不触发时卡死 */
+/** Exit animation is 0.2s; force unmount a little later to avoid getting stuck if animationend never fires */
 const CLOSE_ANIMATION_FALLBACK_MS = 400
 
 const OVERLAY_CLASS = 'sona-modal-overlay'
 
-/** 当前由 React 管理的弹窗遮罩节点 */
+/** Modal overlay nodes currently managed by React */
 const liveOverlays = new Set<HTMLElement>()
 
 /**
- * 客户端宿主 DOM 重建后的自愈
+ * Self-healing after the client host rebuilds the DOM
  *
- * 客户端启动阶段（例如游戏进行中重开客户端）宿主会把 body 内容整体重建一遍，效果等同
- * innerHTML 重新赋值：原节点被摘下，原位置换成一份外观相同、但没有任何事件监听、状态
- * 冻结的 HTML 副本。弹窗看得见却点不动，React 卸载时还会因为原节点已不在 body 里抛出
- * removeChild NotFoundError，副本就永远留在屏幕上。
+ * During client startup (e.g. restarting the client mid-game), the host rebuilds the body contents as a whole,
+ * equivalent to reassigning innerHTML: the original node is detached and replaced in place by an identical-
+ * looking HTML copy with no event listeners and frozen state. The modal is visible but unclickable, and when
+ * React unmounts it throws removeChild NotFoundError because the original node is no longer in body, so the
+ * copy stays on screen forever.
  *
- * 这里删掉所有不受 React 管理的遮罩副本，再把真正的遮罩节点放回 body。
+ * Here we remove every overlay copy not managed by React, then put the real overlay nodes back into body.
  */
 function recoverModalOverlays() {
   const host = document.body
@@ -38,24 +39,24 @@ function recoverModalOverlays() {
     restored++
   })
 
-  // 直接拼进字符串：客户端日志文件只记录格式串，不记录 %s 参数
-  console.warn(`[Sona][Modal] 检测到客户端重建页面：恢复弹窗 ${restored} 个，清理失效副本 ${removed} 个`)
+  // Interpolate directly into the string: the client log file records only the format string, not %s args
+  console.warn(`[Sona][Modal] Client page rebuild detected: restored ${restored} modal(s), cleaned up ${removed} stale copy(ies)`)
 }
 
 export interface ModalProps {
-  /** 是否显示 */
+  /** Whether to show */
   open: boolean
-  /** 关闭回调 */
+  /** Close callback */
   onClose: () => void
-  /** 内容 */
+  /** Content */
   children: ReactNode
-  /** 宽度，默认 680px */
+  /** Width, default 680px */
   width?: number | string
-  /** 高度，默认 520px */
+  /** Height, default 520px */
   height?: number | string
-  /** 点击遮罩是否关闭，默认 true */
+  /** Whether clicking the overlay closes the modal, default true */
   maskClosable?: boolean
-  /** 是否显示关闭按钮，默认 true */
+  /** Whether to show the close button, default true */
   closable?: boolean
 }
 
@@ -77,7 +78,7 @@ export function Modal({
   const [mounted, setMounted] = useState(false)
   const [closing, setClosing] = useState(false)
 
-  // 控制挂载/卸载：open 为 true 时立即挂载，关闭时等动画结束再卸载
+  // Control mount/unmount: mount immediately when open is true; on close, wait for the animation to finish
   useEffect(() => {
     if (open) {
       setMounted(true)
@@ -87,7 +88,7 @@ export function Modal({
     }
   }, [open])
 
-  // 监听退出动画结束后真正卸载
+  // Actually unmount after the exit animation ends
   useEffect(() => {
     if (!closing) return
     const overlay = overlayRef.current
@@ -103,8 +104,8 @@ export function Modal({
       if (e.target === overlay) finish()
     }
     overlay.addEventListener('animationend', onEnd)
-    // 兜底：动画没播（被客户端样式覆盖、reduced-motion、标签页不可见等）时
-    // animationend 永远不会来，弹窗会一直停在屏幕上关不掉
+    // Fallback: if the animation does not play (overridden by client styles, reduced-motion, hidden tab, etc.),
+    // animationend will never arrive and the modal would stay on screen and never close
     const fallbackTimer = window.setTimeout(finish, CLOSE_ANIMATION_FALLBACK_MS)
     return () => {
       overlay.removeEventListener('animationend', onEnd)
@@ -112,7 +113,7 @@ export function Modal({
     }
   }, [closing])
 
-  /** 统一的关闭入口：同一次点击可能从多条路径进来，用时间窗去重 */
+  /** Unified close entry point: a single click may come through multiple paths, so dedupe with a time window */
   const requestClose = useCallback(() => {
     const now = Date.now()
     if (now - lastCloseAtRef.current < 300) return
@@ -120,11 +121,11 @@ export function Modal({
     onClose()
   }, [onClose])
 
-  // 关闭按钮：除 React 的 onClick 外，再挂一层原生捕获监听
+  // Close button: in addition to React's onClick, attach a native capture listener
   //
-  // 客户端（尤其是"游戏中"界面）会在自己的层上处理点击，合成事件链路一旦被打断，
-  // 只绑 onClick 的关闭按钮就会完全点不动。pointerdown 比 click 更早、更难被吞掉，
-  // 两条路任意一条通就能关掉。
+  // The client (especially the in-game screen) handles clicks on its own layer; if the synthetic event chain
+  // is interrupted, a close button bound only to onClick becomes completely unclickable. pointerdown fires
+  // earlier than click and is harder to swallow, so either path succeeding is enough to close.
   useEffect(() => {
     const btn = closeBtnRef.current
     if (!btn) return
@@ -142,12 +143,13 @@ export function Modal({
     }
   }, [requestClose, mounted, closable])
 
-  // 点击被客户端图层拦截时的兜底转发
+  // Fallback forwarding when clicks are intercepted by a client layer
   //
-  // 客户端在启动、切换界面或游戏中时，可能有透明图层盖在弹窗上面：弹窗看得见，
-  // 但点击全部落在那一层，「关闭」「知道了」等按钮都点不动。window 的捕获阶段是所有点击的
-  // 第一站，不受遮挡影响：如果点击位置在弹窗内、事件目标却不在弹窗里，就找出该位置下属于
-  // 弹窗的按钮并替它触发点击，同时记录拦截者便于排查。
+  // During client startup, screen transitions, or in-game, a transparent layer may cover the modal: the modal is
+  // visible, but all clicks land on that layer and buttons like "Close" or "Got it" do not respond. The window
+  // capture phase is the first stop for every click and is unaffected by covering layers: if the click position
+  // is inside the modal but the event target is not, find the modal button at that position and trigger a click
+  // on its behalf, while logging the blocker for troubleshooting.
   useEffect(() => {
     if (!mounted || closing) return
 
@@ -155,7 +157,7 @@ export function Modal({
       const overlay = overlayRef.current
       const dialog = dialogRef.current
       if (!overlay || !dialog || !(e.target instanceof Node)) return
-      // 正常情况：点击确实落在弹窗里，交给原有的事件处理
+      // Normal case: the click really landed inside the modal; let the existing handlers deal with it
       if (overlay.contains(e.target)) return
 
       const rect = dialog.getBoundingClientRect()
@@ -169,16 +171,16 @@ export function Modal({
       const button = document.elementsFromPoint(e.clientX, e.clientY)
         .find((el) => dialog.contains(el))
         ?.closest<HTMLElement>('button, [role="button"]')
-      // 直接拼进字符串：客户端日志文件只记录格式串，不记录 %s 参数
-      console.warn(`[Sona][Modal] 点击被客户端图层拦截：${blocker}${button ? '，已转发给弹窗按钮' : ''}`)
+      // Interpolate directly into the string: the client log file records only the format string, not %s args
+      console.warn(`[Sona][Modal] Click intercepted by client layer: ${blocker}${button ? ', forwarded to modal button' : ''}`)
 
       if (!button || !dialog.contains(button)) return
       e.preventDefault()
       e.stopPropagation()
 
-      // 这次按下随后产生的 click 仍会发给拦截的图层，吞掉它，避免误触客户端里被盖住的元素。
-      // 不能用 once：下面的 button.click() 会先派发一次落在弹窗内的合成 click，
-      // once 会让监听器在那次就被移除，真正的 click 就拦不住了。
+      // The click that follows this press still goes to the intercepting layer; swallow it to avoid triggering
+      // covered client elements by accident. Do not use once: the button.click() below dispatches a synthetic
+      // click inside the modal first, and once would remove the listener then, letting the real click through.
       const swallowClick = (clickEvent: Event) => {
         if (clickEvent.target instanceof Node && overlay.contains(clickEvent.target)) return
         clickEvent.preventDefault()
@@ -199,10 +201,11 @@ export function Modal({
     return () => window.removeEventListener('pointerdown', handlePointerDown, true)
   }, [mounted, closing, requestClose])
 
-  // 宿主 DOM 重建时把弹窗放回去，见 recoverModalOverlays
+  // Put the modal back when the host DOM is rebuilt; see recoverModalOverlays
   //
-  // 用 layout effect 登记：遮罩一进 DOM 就在册，其他弹窗的自愈逻辑不会把它误当成副本删掉。
-  // 只观察 html / body 的直接子节点，开销很小；body 整个被替换时 html 那一层也能收到变动。
+  // Register in a layout effect: the overlay is registered as soon as it enters the DOM, so other modals'
+  // self-healing logic will not mistake it for a copy and delete it. Only observe direct children of
+  // html/body, which is cheap; when body is replaced entirely, the html level still sees the mutation.
   useLayoutEffect(() => {
     if (!mounted) return
     const overlay = overlayRef.current
@@ -221,7 +224,7 @@ export function Modal({
     }
   }, [mounted])
 
-  // ESC 关闭
+  // Close on ESC
   useEffect(() => {
     if (!open) return
     const handleKey = (e: KeyboardEvent) => {
@@ -231,7 +234,7 @@ export function Modal({
     return () => document.removeEventListener('keydown', handleKey)
   }, [open, requestClose])
 
-  // 🪄 Sona 音乐星光粒子效果
+  // 🪄 Sona musical starlight particles effect
   useEffect(() => {
     if (!mounted || closing) return
     const canvas = canvasRef.current
@@ -318,7 +321,7 @@ export function Modal({
     }
   }, [mounted, closing])
 
-  // 打开时阻止背景滚动
+  // Prevent background scrolling while open
   useEffect(() => {
     if (mounted && !closing) {
       document.body.style.overflow = 'hidden'
@@ -371,12 +374,12 @@ export function Modal({
         style={style}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Canvas 粒子背景 */}
+        {/* Canvas particle background */}
         <canvas
           ref={canvasRef}
           className="sona-modal-particle-canvas"
         />
-        {/* 关闭按钮（悬浮右上角） */}
+        {/* Close button (floating in the top-right corner) */}
         {closable && (
           <button ref={closeBtnRef} className="sona-modal-close" onClick={requestClose} title="Close">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -390,8 +393,8 @@ export function Modal({
         </div>
       </div>
     </div>,
-    // 挂到 body，避免 #sona-root 的低层级 stacking context 被客户端透明层盖住，
-    // 出现弹窗可见但关闭按钮无法接收点击的情况。
+    // Mount on body to avoid #sona-root's low stacking context being covered by client transparent layers,
+    // which would make the modal visible but its close button unable to receive clicks.
     document.body,
   )
 }

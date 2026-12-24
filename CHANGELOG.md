@@ -1,523 +1,523 @@
 # Changelog
 
-所有重要的版本变更都会记录在此文件中。
+All notable changes to this project are documented in this file.
 
-格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ---
 
 ## [1.16.1] - 2026-12-18
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **昵称特效** — 修复主页右上角和组队房间名牌可能漏显示特效的问题，换位时按玩家身份更新，清除旧特效。
-- **年度总结** — 部分战绩缺失时不再中断整份总结。优先用对局创建时间补足缺失的开始时间，跳过无法判断年份或缺少关键数据的对局，继续统计其余战绩。
+- **Nickname effects** — Fixed an issue where effects could fail to appear on the top-right of the home page and on lobby nameplates. Effects now follow player identity when slots are swapped, and stale effects are cleared.
+- **Year in Review** — Missing match data no longer aborts the entire report. When the start time is missing, the match creation time is used as a fallback; matches whose year cannot be determined or that lack key data are skipped while the rest are still tallied.
 
 ---
 
 ## [1.16.0] - 2026-12-17
 
-### ✨ 新增
+### ✨ Added
 
-- **16 种昵称特效** — 在「美化 → 召唤师名字特效」中，除了水流渐变，还可以选择颗粒噪点、故障抖动、幻彩光谱、数字骤雨等效果。
-- **实时预览与配色** — 悬停即可用自己的昵称预览，点击应用。新增 6 组预设配色，可调整渐变角度、速度和各特效的强度，也能一键重置。
+- **16 nickname effects** — Under "Beautify → Summoner Name Effect", in addition to Flow, you can now choose effects such as Grain, Glitch, Spectrum, and Code rain.
+- **Live preview and color schemes** — Hover to preview with your own nickname, click to apply. Added 6 preset color schemes; you can adjust gradient angle, speed, and the intensity of each effect, and reset everything with one click.
 
-### ✨ 改进
+### ✨ Improved
 
-- **兼容旧版昵称配置** — 原有渐变配色和角度会保留。特效参数沿用签名同步，好友端能读取签名时，新版显示完整效果，旧版显示基础渐变。
+- **Backward-compatible nickname config** — Existing gradient colors and angles are preserved. Effect parameters keep using status message sync: when friends can read the status message, the new version shows the full effect and older versions show the basic gradient.
 
 ---
 
 ## [1.15.2] - 2026-12-14
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **弹窗卡在加载中、点关闭没反应** — 游戏进行中打开客户端时，客户端启动阶段会把整个页面重建一遍，刚好弹出的对局分析弹窗会被换成一份「假弹窗」：画面停在「正在分析对局数据…」，点 X 也关不掉。现在弹窗会自动发现这种情况，换回真正的弹窗并清掉假的那份。更新说明弹窗的「知道了」点不动，也是同一个原因，一并修复。
+- **Popups stuck loading and close button unresponsive** — When the client is opened while a game is in progress, the client rebuilds the whole page during startup, which could replace a match analysis popup that had just appeared with a "fake" copy: it stayed on "Analyzing match data…" and clicking X did nothing. Popups now detect this automatically, swap back to the real popup, and remove the fake one. The unresponsive "Got it" button on the update notes popup had the same cause and is fixed as well.
 
 ---
 
 ## [1.15.1] - 2026-12-13
 
-### ✨ 改进
+### ✨ Improved
 
-- **对局分析显示胜点** — 进游戏后弹出的对局分析面板，段位后面会显示具体胜点，例如「超凡大师 356胜点 单双」，大师、宗师、王者不用再回主页查分数了。为了放下胜点，队列名改为短写（单双 / 灵活），段位一栏也加宽了一点。
-- **年度总结生成更快** — 战绩较多时改为同时拉取多页，全年总结首次生成的等待时间明显缩短。
-- **更轻、更顺滑** — 面板里的 Sona 图标换成更小的图片格式，插件体积减少约 230KB；连续调整设置时，写入本地配置的操作会合并成一次，减少卡顿。
+- **Match analysis shows LP** — The match analysis panel that pops up in game now shows exact LP after the tier, e.g. "Master 356 LP Solo/Duo", so Master, Grandmaster, and Challenger players no longer need to check their score on the home page. To fit the LP, queue names are shortened (Solo/Duo / Flex) and the tier column is slightly wider.
+- **Faster Year in Review** — With many matches, multiple pages are now fetched at the same time, noticeably reducing the wait for the first full-year report.
+- **Lighter and smoother** — The Sona icon in the panel now uses a smaller image format, reducing the plugin size by about 230 KB; rapid settings adjustments are now coalesced into a single local config write to reduce stutter.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **对局分析段位显示** — 单双和灵活组排同段位时，之前会显示较低的那个小段（例如显示钻石 IV 而不是钻石 I）；红方玩家段位文字过长时，开头会被直接切掉，现在改为末尾显示省略号。
+- **Match analysis tier display** — When Solo/Duo and Flex were in the same tier, the lower division was shown (e.g. Diamond IV instead of Diamond I); for red-side players, overly long tier text was cut off at the beginning, and is now truncated with an ellipsis at the end.
 
 ---
 
 ## [1.15.0] - 2026-12-09
 
-### ✨ 新增
+### ✨ Added
 
-- **2026 年度总结** — 「2026海斗总结」升级为「2026年度总结」，页面顶部可以在三种口径之间切换：
-  - **全年总结**：今年所有匹配对局，附「模式分布」，看看你在每个模式各打了多少局、胜率多少；
-  - **峡谷总结**：召唤师峡谷的排位、匹配和快速模式（不含人机），附「位置分布」、分均补刀、场均视野，以及「最多补刀」「最高视野」两个高光；
-  - **海斗总结**：和之前一样，附海斗战力与海克斯强化。
-  - 年度人设按口径换了说法，峡谷新增「视野大师」；每一局按所在模式的标准判定，全年总结混合多种模式也不会判歪。
-  - 全年和峡谷共用一次战绩拉取，看完一个再切另一个几乎瞬间出结果；加载中切换口径会自动中止上一个请求。全年战绩较多时，首次生成可能需要几十秒。
+- **2026 Year in Review** — "2026 Hextech ARAM Recap" has been upgraded to "2026 Year in Review", with three scopes you can switch between at the top of the page:
+  - **Full Year**: all Normal matches this year, with a "Mode Breakdown" showing how many games you played and your win rate in each mode;
+  - **Rift Recap**: Summoner's Rift Ranked, Normal, and Swiftplay (excluding Co-op vs. AI), with "Role Breakdown", CS/min, average vision score, plus two highlights: "Most CS" and "Highest Vision";
+  - **Hextech ARAM Recap**: the same as before, with Hextech ARAM rating and Hextech augments.
+  - The yearly persona wording now varies by scope, and the Rift scope adds "Vision Master"; each match is judged by the standard of its own mode, so a Full Year report mixing several modes is judged accurately.
+  - Full Year and Rift share a single match fetch, so switching from one to the other after viewing is almost instant; switching scopes while loading automatically cancels the previous request. With many matches, the first Full Year generation may take a few dozen seconds.
 
-### ✨ 改进
+### ✨ Improved
 
-- **年度总结体验** — 切换栏吸顶，报告滚到中段也能直接切换；「重新生成」中途失败时不再丢失其他口径已生成的报告；高光卡数量不整齐时的排版更均匀。
+- **Year in Review experience** — The scope switcher is sticky, so you can switch even when scrolled to the middle of the report; if "Regenerate" fails midway, reports already generated for other scopes are no longer lost; layout is more even when highlight cards don't fill complete rows.
 
 ---
 
 ## [1.14.1] - 2026-12-08
 
-> 💡 建议**手动更新一次**（下载安装包替换 `sona` 文件夹）。不更新也能正常使用、继续收到热更新，只是新版本可能会晚最多半天才推送到你这里。
+> 💡 We recommend **updating manually once** (download the installer and replace the `sona` folder). You can keep using it without updating and will still receive hot updates, but new versions may take up to half a day longer to reach you.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **热更新偶尔要等半天才收到新版本** — 之前从 jsDelivr 上 main 分支的版本清单判断有没有新版本，而 jsDelivr 会把「main 分支指向哪个提交」缓存最多约 12 小时，两次发版间隔较短时会一直拿到旧版本。现在先通过 GitHub 查询最新发布的版本号，再读取该版本对应的清单，发版后下次启动客户端就能收到；GitHub 访问不了时自动退回原来的方式。这部分逻辑在插件的「壳」里，需要手动更新一次才会生效。
+- **Hot updates occasionally took half a day to arrive** — Previously, new versions were detected from the main-branch manifest on jsDelivr, and jsDelivr caches "which commit main points to" for up to about 12 hours, so when two releases came close together you kept getting the old version. Now the latest released version number is queried from GitHub first, then the manifest for that version is read, so the next client launch after a release picks it up; if GitHub is unreachable, it falls back to the previous method automatically. This logic lives in the plugin "shell", so it only takes effect after a manual update.
 
 ---
 
 ## [1.14.0] - 2026-12-07
 
-### ✨ 新增
+### ✨ Added
 
-- **2026 海斗总结** — 面板侧边栏新增「2026海斗总结」，点一下按钮就能翻阅你今年全部的海克斯大乱斗战绩，生成一份年度报告：
-  - **年度人设**：根据你的数据挑出最突出的一项，比如「人形自走炮」「深渊钉子户」「深渊首席奶妈」「海斗劳模」「深渊守夜人」；
-  - **全年账单**：总局数、总时长、胜率、平均海斗战力，以及击杀、伤害、承伤、治疗、金币总量；
-  - **月度足迹**：每个月打了多少局、赢了多少局、月均海斗战力；
-  - **本命英雄与最爱海克斯强化**：最常用的英雄和强化，以及胜率之王、幸运强化；
-  - **高光时刻**：最高伤害、最多击杀、最高治疗、最多承伤、最长对局、最高海斗战力；
-  - **趣味数据**：最晚的深夜局、最肝的一天、最长连胜 / 连败、五杀，以及开黑搭子。
-  - 数据只在本地汇总；战绩多时需要翻阅几十页，可能要等十几秒。
+- **2026 Hextech ARAM Recap** — The panel sidebar now has "2026 Hextech ARAM Recap": one click browses all your Hextech ARAM matches this year and generates an annual report:
+  - **Yearly persona**: picks the most standout trait from your data, such as "Walking Artillery", "Abyss Squatter", "Chief Abyss Medic", "Mayhem Employee of the Year", "Night Watch of the Abyss";
+  - **Annual bill**: total games, total time, win rate, average Hextech ARAM rating, plus total kills, damage, damage taken, healing, and gold;
+  - **Monthly footprint**: games played and won each month, plus monthly average Hextech ARAM rating;
+  - **Signature champion and favorite Hextech augment**: your most-played champion and augment, plus the win-rate king and lucky augment;
+  - **Highlight moments**: highest damage, most kills, highest healing, most damage taken, longest match, highest Hextech ARAM rating;
+  - **Fun stats**: latest late-night game, most hardcore day, longest win / loss streak, pentakills, and your premade partner.
+  - Data is aggregated locally only; with many matches it may need to page through dozens of pages and take a dozen or so seconds.
 
-### ✨ 改进
+### ✨ Improved
 
-- **更新提示弹窗重新设计** — 高度随内容变化，内容少时就是一个紧凑的确认框；四周留出边距，「知道了」放到内容正下方居中，滚动条也换成了与整体一致的暗金色。
+- **Redesigned update notes popup** — Height now adapts to content, so it's a compact dialog when there's little to show; margins are added on all sides, "Got it" sits centered directly below the content, and the scrollbar now matches the overall dark-gold style.
 
 ---
 
 ## [1.13.3] - 2026-12-07
 
-### ✨ 改进
+### ✨ Improved
 
-- **「主播模式」更名为「匿名模式」** — 对局分析中隐藏身份的玩家，标签从「主播模式」改为更准确的「匿名模式」（英文 Anonymous Mode）。
+- **"Streamer Mode" renamed to "Anonymous Mode"** — For players whose identity is hidden in match analysis, the label now reads the more accurate "Anonymous Mode" instead of "Streamer Mode".
 
 ---
 
 ## [1.13.2] - 2026-12-03
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **弹窗看得见却点不动** — 客户端在启动、切换界面或游戏中时，可能有一层透明图层盖在 Sona 弹窗上面，点击全部落到那一层，导致更新提示的「知道了」和右上角 X 都没反应（对局分析等弹窗也可能受影响）。现在弹窗会在点击最先经过的地方检查：点击位置在弹窗按钮上却被别的图层拦截时，直接替它触发按钮，并吞掉随后那次误触客户端的点击；同时把弹窗层级提到最高。
-- **更新提示可能重复弹出** — 加了全局守卫，同一次启动最多只弹一次。
+- **Popups visible but unclickable** — When the client is starting up, switching views, or in game, a transparent layer can sit on top of Sona popups and swallow all clicks, making "Got it" and the top-right X on update notes unresponsive (match analysis and other popups could be affected too). Popups now check at the very first point a click passes through: if the click lands on a popup button but is intercepted by another layer, they trigger the button on the user's behalf and swallow the subsequent stray click to the client; the popup z-index is also raised to the top.
+- **Update notes could pop up repeatedly** — Added a global guard so they appear at most once per launch.
 
 ---
 
 ## [1.13.1] - 2026-12-03
 
-### ✨ 新增
+### ✨ Added
 
-- **更新完成提示** — 热更新（或手动安装新版本）后首次启动，会自动弹窗告诉你已经更新到哪个版本，并列出这期间每个版本的更新内容，不用再去 Release 页面翻。
+- **Update complete notice** — On the first launch after a hot update (or manual install of a new version), a popup automatically tells you which version you've updated to and lists the changes from each version in between, so you no longer have to dig through the Release page.
 
 ---
 
 ## [1.13.0] - 2026-12-03
 
-### ✨ 新增
+### ✨ Added
 
-- **好友列表可收起** — 好友列表左侧新增一个把手：点击或向右拖动即可把好友列表整块滑出窗口，露出更多壁纸；收起后把手停在窗口右边缘，点击或向左拖动即可展开。拖动时好友列表跟手移动，松手超过宽度的 25% 才切换，否则弹回。只平移不改宽度，不会打乱客户端内部布局；收起状态会记住，重启后保持。
-  - ⚠️ 这个功能**默认关闭**，需要打开 Sona 面板（默认快捷键 F1），在 **美化 → 客户端美化 → 好友列表可收起** 中手动开启。
+- **Collapsible friends list** — A handle is added to the left of the friends list: click it or drag right to slide the whole friends list out of the window and reveal more wallpaper; once collapsed, the handle sits at the right edge of the window, and clicking or dragging left expands it again. The list follows the pointer while dragging; releasing past 25% of its width commits the toggle, otherwise it snaps back. It only translates without resizing, so the client's internal layout isn't disrupted; the collapsed state is remembered across restarts.
+  - ⚠️ This feature is **off by default**; open the Sona panel (default hotkey F1) and enable it manually under **Beautify → Client Beautify → Collapsible Friends List**.
 
 ---
 
 ## [1.12.1] - 2026-11-27
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **自动 Ban 仍要手动点英雄才触发** — Ban 阶段开始后 Sona 已经判断出轮到自己，但挑选目标时额外参考了客户端的 `disabled-champion-ids`。这个列表是客户端给英雄格子置灰用的，会跟随本地选择状态变化，Ban 阶段刚开始时会把本可 Ban 的英雄也算进去，直到玩家点一下英雄刷新状态。现在与 League Akari 的判定规则一致，只参考服务端的可 Ban 列表以及「已被 Ban / 被队友预选」。
-- **自动 Ban 日志看不到具体数值** — 客户端日志文件只记录格式串，不记录参数；关键日志改为直接写入英雄 ID 与阶段，暂时无可 Ban 目标时也会写明每个候选英雄被排除的原因。
+- **Auto ban still required manually clicking a champion to trigger** — Sona already recognized its turn when the ban phase began, but also consulted the client's `disabled-champion-ids` when picking a target. That list is what the client uses to gray out champion tiles and changes with local selection state, so at the start of the ban phase it included champions that were actually bannable until the player clicked a champion to refresh it. It now matches League Akari's rules, considering only the server's bannable list plus "already banned / pre-picked by a teammate".
+- **Auto ban logs didn't show concrete values** — The client log file records only format strings, not arguments; key logs now write champion IDs and phases directly, and when there is temporarily no bannable target, the reason each candidate was excluded is also logged.
 
 ---
 
 ## [1.12.0] - 2026-11-22
 
-> ⚠️ 这是第一个支持热更新的版本，需要手动安装一次；之后的新版本会自动在后台下载。
+> ⚠️ This is the first version with hot update support and requires a one-time manual install; later versions will download automatically in the background.
 
-### ✨ 新增
+### ✨ Added
 
-- **插件热更新** — 启动客户端 3 秒后在后台检查新版本：版本没变什么都不做，只拉一个约 100 字节的版本清单；有新版本才下载（约 480KB），校验 SHA-256 后保存，按 Ctrl+Enter 重启客户端即可生效，不用再手动下载安装包。
-  - 插件拆成「壳」（`index.js`）与「本体」（`core.js`）：壳负责在启动时同步执行已下载的新本体，否则执行随插件安装的内置本体；启动不依赖网络，断网也照常可用。
-  - 新版本启动出错，或连续两次没能完成启动时，会自动拉黑该版本并回退到内置版本。
-  - 设置页新增「自动热更新」开关（默认开启），并显示当前运行的版本与来源；开启时不再弹「去下载新版」的提示。
-  - 样式已内嵌进本体，安装包里不再有 `index.css`。
-- **英雄平衡数据在线更新** — 每次启动客户端时从 jsDelivr 拉取最新的模式平衡数据，拉不到时使用内置数据；Wiki 数据更新后不用等发版就能看到最新数值。
+- **Plugin hot update** — Checks for a new version in the background 3 seconds after the client starts: if the version is unchanged, nothing is done and only a ~100-byte version manifest is fetched; if there is a new version, it is downloaded (~480 KB), verified with SHA-256, and saved. Press Ctrl+Enter to restart the client and apply it — no more manually downloading installers.
+  - The plugin is split into a "shell" (`index.js`) and "core" (`core.js`): the shell synchronously runs the downloaded new core at startup, or otherwise the bundled core shipped with the plugin; startup doesn't depend on the network, so it works offline as usual.
+  - If the new version errors on startup, or fails to finish starting twice in a row, it is automatically blocklisted and falls back to the bundled version.
+  - The settings page adds an "Auto hot update" toggle (on by default) and shows the currently running version and its source; when enabled, the "Download new version" prompt no longer appears.
+  - Styles are now bundled into the core, and `index.css` is no longer included in the installer.
+- **Online champion balance data updates** — Fetches the latest mode balance data from jsDelivr on every client start, falling back to bundled data if unavailable; once the Wiki is updated, the latest values appear without waiting for a release.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **排位自动 Ban 要手动点英雄才触发** — 排位在 Ban 之前有约 12 秒的「预选意向」阶段，此时服务端的当前动作组已经是 Ban 组，但提交 Ban 会被拒绝；失败的提交又把悬停留在目标英雄上，客户端会把自己悬停的英雄算作不可 Ban，于是真正进入 Ban 阶段后一直等待，直到玩家点别的英雄。现在预选阶段不再提交，自己悬停的英雄也不再视为不可 Ban。自定义征召没有预选阶段，所以此前一直正常。
-- **无 Ban 模式反复启动自动 Ban 检测** — 大乱斗、自选等模式每来一次选人事件都会重新检测并打印日志，现在同一局处理完就不再重复。
+- **Ranked auto ban required manually clicking a champion to trigger** — Ranked has a ~12-second "pre-selection intent" phase before bans, during which the server's current action group is already the ban group but ban submissions are rejected; a failed submission left the hover on the target champion, and the client counted its own hovered champion as unbannable, so once the actual ban phase began it waited until the player clicked another champion. Bans are no longer submitted during pre-selection, and your own hovered champion is no longer treated as unbannable. Custom drafts have no pre-selection phase, which is why they always worked before.
+- **Auto ban detection re-ran repeatedly in no-ban modes** — In modes like ARAM and blind pick, every champion-select event re-ran the detection and printed logs; now it isn't repeated once handled for the same match.
 
 ---
 
 ## [1.11.2] - 2026-11-21
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **隐藏首页云顶之弈失效** — 客户端 16.23 起，顶部导航栏云顶之弈入口的 class 从 `menu_item_navbar_tft` 变成了本地化名称 `menu_item_云顶之弈`，导致开关不再生效。现在两种 class 都会匹配，新旧客户端均可隐藏。
+- **Hide TFT on home page stopped working** — Starting with client 16.23, the class of the TFT entry in the top navbar changed from `menu_item_navbar_tft` to the localized name `menu_item_云顶之弈`, so the toggle stopped working. Both classes are now matched, so it can be hidden on old and new clients alike.
 
 ---
 
 ## [1.11.1] - 2026-11-18
 
-### 🔄 自动更新
+### 🔄 Auto Update
 
-- **英雄平衡数据更新** — 从 Fandom LoL Wiki 同步最新模式平衡数值（共 175 个英雄，覆盖 ARAM / URF / 克隆 / 极限闪击 / 斗魂竞技场 / 终极魔咒书）
+- **Champion balance data update** — Synced the latest mode balance values from the Fandom LoL Wiki (175 champions total, covering ARAM / URF / One for All / Nexus Blitz / Arena / Ultimate Spellbook)
 
 ---
 
 ## [1.11.0] - 2026-11-16
 
-### ✨ 新增
+### ✨ Added
 
-- **海斗战力** — 海克斯大乱斗专属的玩家实力分，范围 1000～4000，平均 2500。海克斯强化会让伤害、治疗等绝对数值每局膨胀程度不同，所以每项指标都只与同一局的其他玩家比较：贡献（输出 / 承伤 / 辅助三通道取最强为主，不受英雄定位影响）、参团、生存、KDA、推进合成单局表现，在 10 人中标准化后叠加胜负修正，多局按时间衰减加权，并按场次向平均分收缩，避免少量对局把分数带偏。早投、有挂机队友和过短的对局不计入。
-  - 牛马检测器在海克斯大乱斗中改用海斗战力排名并显示，例如 `1楼: 🏇 上等马|胜率55.0%|KDA3.25|海斗战力2333`；其他模式仍为综合评分。
-  - 选人阶段左侧队友名字上方显示海斗战力，按分数分档着色。
+- **Hextech ARAM rating** — A player skill rating exclusive to Hextech ARAM, ranging from 1000 to 4000 with an average of 2500. Hextech augments inflate absolute numbers like damage and healing differently each game, so every metric is only compared against the other players in the same match: contribution (the strongest of damage / damage taken / utility channels, independent of champion role), participation, survivability, KDA, and pushing are combined into a single-match performance, normalized across all 10 players, adjusted for win/loss, time-decay weighted across matches, and shrunk toward the average based on games played so a few matches can't skew the score. Early surrenders, matches with AFK teammates, and overly short matches are excluded.
+  - In Hextech ARAM, the Deadweight Detector now ranks and displays by Hextech ARAM rating, e.g. `F1: 🏇 High|WR55.0%|KDA3.25|Hex2333`; other modes still use the overall rating.
+  - During champion select, Hextech ARAM rating is shown above teammates' names on the left, colored by rating tier.
 
-### ✨ 改进
+### ✨ Improved
 
-- **英雄 T 级角标独立开关** — T 级角标从「英雄选择阶段增强」中拆出，并按位置分成两个独立开关，均默认关闭：「英雄列表 T 级角标」控制英雄列表、英雄卡片和备选席头像左上角的角标，「队友头像 T 级角标」控制左侧队友头像上的角标。之前依靠「英雄选择阶段增强」显示角标的用户，升级后需要手动打开。
+- **Independent toggles for champion tier badges** — Tier badges are split out of "Champion Select Enhancements" into two independent toggles by location, both off by default: "Champion Grid Tier Badges" controls badges on the champion list, champion cards, and the top-left of bench avatars, while "Teammate Tier Badges" controls badges on teammate avatars on the left. Users who previously relied on "Champion Select Enhancements" to show badges will need to enable them manually after upgrading.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **自动 Ban 要点击英雄后才触发** — 此前只靠 Ban action 的 `isInProgress` 判断是否轮到自己，而客户端自身并不读这个字段。现在改为与客户端相同的规则：`BAN_PICK` 阶段里第一组还有未完成动作的 action set 就是当前动作组，轮到自己时直接开始 Ban。
-- **配装推荐面板关闭按钮被挤出** — 标题栏内容过多时，右上角的关闭按钮会超出面板被裁掉。现在关闭按钮始终保留在最右侧，空间不足时由英雄名让出宽度，字号随之缩小，缩到下限仍放不下才省略。
-- **「领取所选」一直是灰色** — 奖励页把各组奖励平铺展示，看不出哪些奖励同组、每组要选几个；当某组要求选择多个而只勾了一个时，按钮会一直置灰且没有任何提示。现在只要有勾选就能点击，满足数量要求的组正常领取，不满足的会提示「需要选几个、已选几个」。同时修复列表实时刷新后残留旧选择、导致「所选 (N)」计数偏大的问题。
+- **Auto ban only triggered after clicking a champion** — It previously relied solely on the ban action's `isInProgress` to tell whether it was its turn, but the client itself doesn't read that field. It now follows the same rule as the client: in the `BAN_PICK` phase, the first action set with an unfinished action is the current action group, and banning starts directly when it's Sona's turn.
+- **Build recommendation close button pushed out of the panel** — When the title bar had too much content, the top-right close button overflowed and was clipped by the panel. The close button now always stays at the far right; when space is tight, the champion name yields width and shrinks its font size, only truncating when still too long at the minimum size.
+- **"Claim Selected" stayed grayed out** — The rewards page shows all reward groups flattened, so you couldn't tell which rewards belonged together or how many each group required; when a group required multiple picks and only one was checked, the button stayed disabled with no explanation. It is now clickable whenever anything is checked: groups meeting their required count are claimed normally, and groups that don't are shown how many are required and how many are selected. Also fixed stale selections lingering after the list refreshed live, which inflated the "Selected (N)" count.
 
 ---
 
 ## [1.10.0] - 2026-10-17
 
-### ✨ 新增
+### ✨ Added
 
-- **隐藏首页经典模式** — 工具页新增开关，隐藏顶部导航栏的经典模式入口，与「隐藏首页云顶之弈」同一套实现，关闭后立即恢复显示。
-- **奖励一键领取** — 通行证奖励页刷新按钮左侧新增「一键领取」，不用逐个勾选，直接把所有待领取奖励一次领完。
+- **Hide Classic mode on home page** — A new toggle on the Tools page hides the Classic mode entry in the top navbar, using the same implementation as "Hide TFT on Home Page"; turning it off restores it immediately.
+- **Claim all rewards in one click** — A "Claim All" button is added to the left of the refresh button on the pass rewards page, claiming every pending reward at once without checking each one.
 
-### ✨ 改进
+### ✨ Improved
 
-- **符文技能与配装拆分** — 原「智能配装 & 符文 & 召唤师技能」拆成「自动配置符文 & 召唤师技能」和「自动配装」两个独立开关，可以只用符文记忆而不碰装备集。自动配装为全新开关、所有人默认关闭（暂不推荐使用，可能导致配装错乱）；符文开关沿用原有设置，已开启的用户不受影响，新用户默认关闭。
-- **牛马检测器** — 「分析友方战力」更名为「牛马检测器」（英文 Deadweight Detector），功能不变。
+- **Runes/spells and build items split** — The former "Smart Build & Runes & Summoner Spells" is split into two independent toggles: "Auto Runes & Summoner Spells" and "Auto Item Sets". You can use rune memory alone without touching item sets. Auto Item Sets is a brand-new toggle, off by default for everyone (not recommended yet, as it may scramble builds); the runes toggle keeps the existing setting, so users who had it on are unaffected and new users have it off by default.
+- **Deadweight Detector** — "Analyze Team Strength" has been renamed to "Deadweight Detector"; functionality is unchanged.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **对局分析弹窗关不掉** — 用户手动关闭的意图此前没有被记录：游戏中断线重连会走 `InProgress → Reconnect → InProgress`，回到 InProgress 时防重复弹窗的两个守卫都已被清空，弹窗立刻又自动弹了回来。现在按 gameId 记住关闭意图，本局不再自动弹（内嵌「对局分析」按钮仍可手动打开）。同时加固了关闭链路：关闭按钮在 React 事件之外再挂一层原生捕获监听，避免被客户端的点击处理吞掉；弹窗的卸载也不再完全依赖退场动画的 `animationend`，动画没播时有强制卸载兜底。
-- **对局分析一直转圈** — 查询链路此前没有任何超时：客户端刚进入游戏时 LCU 可能被拉游戏的主进程压住，SGP 战绩又是外网请求，任一请求挂住就会让整轮分析永远结束不了，界面停在「正在分析对局数据...」且不报错。现在单个玩家的查询超时后退化为占位数据（不拖累其余九人），整轮分析有总兜底超时，超时会给出提示和「重试」按钮。
-- **隐藏右侧导航文字重启后失效** — 客户端启动时各插件的导航项是异步逐个注册的，每注册一个 Ember 都会把右侧导航整体销毁重建，原实现只在容器上打一次标记就不再处理，导致重建后的文字重新可见（需关闭再开启才恢复）。现在每次 DOM 变动都重新检查文字节点，并配合全局 CSS 让后续新建的节点直接隐藏。
+- **Match analysis popup couldn't be closed** — The user's intent to close it manually wasn't recorded before: disconnecting and reconnecting mid-game goes through `InProgress → Reconnect → InProgress`, and on returning to InProgress both duplicate-popup guards had been cleared, so the popup immediately popped back up. The close intent is now remembered per gameId, so it won't auto-open again for that match (the embedded "Game Analysis" button can still open it manually). The close path is also hardened: the close button attaches a native capture listener in addition to React events so the client's click handling can't swallow it; popup unmount no longer relies entirely on the exit animation's `animationend`, with a forced unmount fallback if the animation never plays.
+- **Match analysis spinning forever** — The query chain previously had no timeouts: when the client first enters a game, LCU may be bogged down by the main process launching the game, and SGP match history is an external request; any request hanging would keep the whole analysis from ever finishing, leaving the UI at "Analyzing match data..." with no error. A single player's query now falls back to placeholder data on timeout (without holding up the other nine), and the overall analysis has a global timeout that shows a message and a "Retry" button.
+- **Hide right navbar text stopped working after restart** — At client startup, each plugin's nav items register asynchronously one by one, and each registration makes Ember destroy and rebuild the entire right navbar; the old implementation only marked the container once and did nothing afterward, so the text became visible again after rebuilds (requiring toggling off and on to restore). Now text nodes are rechecked on every DOM mutation, and global CSS hides newly created nodes directly.
 
 ---
 
 ## [1.9.2] - 2026-10-07
 
-### 🔄 自动更新
+### 🔄 Auto Update
 
-- **英雄平衡数据更新** — 从 Fandom LoL Wiki 同步最新模式平衡数值（共 175 个英雄，覆盖 ARAM / URF / 克隆 / 极限闪击 / 斗魂竞技场 / 终极魔咒书）
+- **Champion balance data update** — Synced the latest mode balance values from the Fandom LoL Wiki (175 champions total, covering ARAM / URF / One for All / Nexus Blitz / Arena / Ultimate Spellbook)
 
 ---
 
 ## [1.9.1] - 2026-09-10
 
-### 🔄 自动更新
+### 🔄 Auto Update
 
-- **英雄平衡数据更新** — 从 Fandom LoL Wiki 同步最新模式平衡数值（共 175 个英雄，覆盖 ARAM / URF / 克隆 / 极限闪击 / 斗魂竞技场 / 终极魔咒书）
+- **Champion balance data update** — Synced the latest mode balance values from the Fandom LoL Wiki (175 champions total, covering ARAM / URF / One for All / Nexus Blitz / Arena / Ultimate Spellbook)
 
 ---
 
 ## [1.9.0] - 2026-08-27
 
-### ✨ 新增
+### ✨ Added
 
-- **一键卸下身份徽章** — 工具页新增快捷按钮，可一次清空头像下方的三个挑战徽章展示位，让身份卡片恢复简洁样式。
-- **隐藏琴女 Icon** — 设置页新增入口图标开关，可隐藏 Play 按钮旁的 Sona 头像；隐藏后仍可通过已配置的面板快捷键呼出。
+- **Remove identity badges in one click** — A new shortcut button on the Tools page clears all three challenge badge slots below the avatar at once, restoring a clean look to the identity card.
+- **Hide Sona icon** — A new entry icon toggle on the Settings page hides the Sona avatar next to the Play button; when hidden, the panel can still be opened with the configured hotkey.
 
-### ✨ 改进
+### ✨ Improved
 
-- **排位补位保护** — 秒选英雄现在会综合选人补位标记、分配原因和排队分路偏好识别补位；确认补位后跳过自动预选与锁定，避免误选原分路英雄。
-- **游戏模式布局优化** — 
-- **资源名称智能导入** — 自定义资源支持省略文件后缀；完整路径加载失败时也会自动尝试常见图片与视频后缀，并为失效的历史资源显示明确提示。
+- **Ranked autofill protection** — Auto Pick now detects autofill by combining the champion select autofill flag, assigned role reason, and queue role preferences; once autofill is confirmed, auto pick and lock are skipped to avoid picking a champion for the wrong role.
+- **Game mode layout optimization** — 
+- **Smart asset name import** — Custom assets can now omit the file extension; if loading the full path fails, common image and video extensions are tried automatically, and stale historical assets show a clear warning.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **自动 Ban 不生效**
-- **海斗数据源适配** — 适配 ARAM.GG 新版 JSON 数据接口，恢复单英雄海克斯推荐、总体胜率与 T 级
-- **智能配置首次保存** — 进入游戏前记录新“英雄 + 模式”的最终符文与召唤师技能，补齐未手动修改时不保存的问题
+- **Auto ban not working**
+- **Hextech ARAM data source adaptation** — Adapted to ARAM.GG's new JSON data API, restoring per-champion Hextech recommendations, overall win rate, and tier
+- **First save of smart config** — Records the final runes and summoner spells for a new "champion + mode" before entering a game, fixing the issue where they weren't saved unless manually modified
 
 ---
 
 ## [1.8.0] - 2026-8-3 
 
-### ✨ 新增
+### ✨ Added
 
-- **配装推荐分路选择** — 配装推荐面板新增上路、打野、中路、下路和辅助分路下拉栏，可随时手动切换当前英雄的推荐方案。
-- **匿名队友名称增强** — 英雄选择阶段会显示“真实名称（客户端匿名代号）”并附带锁图标，换楼后也会同步更新。
+- **Role selector for build recommendations** — The build recommendation panel adds a dropdown for Top, Jungle, Mid, Bot, and Support, so you can manually switch the recommended build for the current champion at any time.
+- **Enhanced anonymous teammate names** — During champion select, teammates are shown as "real name (client anonymous codename)" with a lock icon, and this stays in sync after slot swaps.
 
-### ✨ 改进
+### ✨ Improved
 
-- **配装推荐自动分路** — 排位模式优先使用玩家在当前对局分配的分路；其他召唤师峡谷模式自动选择该英雄最常见的分路，不再固定展示中路配装。
-- **玩家评分系统升级** — 仅分析当前游戏模式对应的历史对局，并增加本地队列二次校验；评分范围调整为 `3.0～16.0`，扩大强弱玩家之间的分差。
-- **好友栏流光昵称** — 好友栏现在会解析好友签名中的 Sona 昵称配置，并按好友 ID、PUUID、召唤师 ID 或显示名称同步各自的渐变色效果。
-- **匿名模式战绩分析** — 还原英雄选择阶段的匿名 PUUID，并使用混淆标识稳定匹配队友，支持查询战绩、战力评分和换楼同步。
-- **匿名玩家身份回填** — 通过真实 PUUID 补全 Riot ID；即使战绩请求失败，战绩弹窗标题也会保留正确名称。
-- **对局分析辨识度** — 调亮最近五局的胜负底色，开黑标记由 `A/B` 调整为 `A队/B队`。
+- **Automatic role for build recommendations** — Ranked uses the role assigned to the player in the current match first; other Summoner's Rift modes automatically pick the champion's most common role instead of always showing Mid builds.
+- **Player rating system upgrade** — Now analyzes only match history for the current game mode, with a secondary local queue check; the rating range is adjusted to `3.0～16.0`, widening the gap between strong and weak players.
+- **Flowing gradient nicknames in friends list** — The friends list now parses Sona nickname config from friends' status messages and syncs each friend's gradient effect by friend ID, PUUID, summoner ID, or display name.
+- **Anonymous mode match analysis** — Restores anonymous PUUIDs from champion select and uses obfuscated identifiers to match teammates reliably, supporting match history lookup, rating, and slot-swap sync.
+- **Anonymous player identity backfill** — Completes Riot IDs via the real PUUID; even if the match history request fails, the match history popup title keeps the correct name.
+- **Match analysis readability** — Brightened the win/loss background colors for the last five games, and changed the premade marker from `A/B` to `Team A/Team B`.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **对局分析弹窗无法关闭** — 修复进入游戏后双方分析面板可能被客户端高层 UI 拦截点击、关闭按钮失效，以及异步请求结束后重复打开的问题。
-- **英雄选择昵称串色** — 修复 Ember 复用玩家名称节点后，非好友错误继承其他 Sona 用户渐变昵称的问题；现在以当前选人 Session 与楼层顺序绑定身份，并及时清理复用节点上的旧样式。
-- **自动 Ban 偶发失效** — 同时监听游戏阶段和选人会话，增加 Ban 结果回读、两步提交兜底、断线重试及配置热更新。
-- **特殊模式配装缺少装备** — 修复 ARAM.GG 页面结构变化后本地配装只剩鞋子或装备图标为空的问题。
+- **Match analysis popup couldn't be closed** — Fixed the both-teams analysis panel being blocked by high-level client UI, the close button not working, and the popup reopening after async requests finished.
+- **Nickname color bleed in champion select** — Fixed non-friends wrongly inheriting other Sona users' gradient nicknames after Ember reused player name nodes; identity is now bound to the current champion-select session and slot order, and old styles on reused nodes are cleaned up promptly.
+- **Auto ban intermittently failing** — Now listens to both game phase and champion-select session, with ban result read-back, two-step submission fallback, reconnect retry, and live config reload.
+- **Missing items in special mode builds** — Fixed local builds showing only boots or empty item icons after ARAM.GG's page structure changed.
 
 ---
 
 ## [1.7.0] - 2026-07-22
 
-### ✨ 新增
+### ✨ Added
 
-- **顶部导航栏美化** — 支持调节导航栏背景模糊强度，并可隐藏图标分隔线与底部边框。
-- **流光召唤师名** — 支持自定义渐变起止色和角度；配置通过兼容旧头像数据的紧凑零宽签名同步，并适配好友、组队房间和英雄选择换位。
+- **Top navbar beautification** — Adjustable navbar background blur strength, plus options to hide icon separators and the bottom border.
+- **Flowing gradient summoner names** — Customizable gradient start/end colors and angle; config syncs through a compact zero-width status message backward-compatible with old avatar data, and works in friends list, lobby, and champion select slot swaps.
 
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **卸下头像框** — 改用当前可用的 LCU 接口恢复默认头像框。
-- **自动装备集重复生成** — 修复选人阶段在推荐内容没有变化时仍反复整包写入 LCU 装备集，导致游戏目录 `Game/Config/Champions` 为同一英雄持续生成大量 `RIOT_ItemSet_N.json` 文件的问题；现在相同内容会跳过写入，并在确有变更时清理 Sona 管理的重复装备集。
-- **关闭壁纸模式后背景残留** — 关闭壁纸模式时会立即卸载 viewport 下的自定义图片或视频背景、移除背景样式并注销 DOM 自愈任务，同时恢复被壁纸模式清空的原生背景；重新开启后仍会使用此前选择的壁纸。
-- 修复了自定义头像同步失败的问题。
+- **Remove avatar frame** — Switched to the currently available LCU endpoint to restore the default avatar frame.
+- **Auto item sets generated repeatedly** — Fixed champion select rewriting the full LCU item set on every run even when recommendations hadn't changed, which caused the game directory `Game/Config/Champions` to accumulate large numbers of `RIOT_ItemSet_N.json` files for the same champion; identical content is now skipped, and duplicate Sona-managed item sets are cleaned up when there are real changes.
+- **Background lingering after disabling wallpaper mode** — Disabling wallpaper mode now immediately unmounts the custom image or video background under the viewport, removes background styles, and unregisters the DOM self-heal task, while restoring the native background that wallpaper mode had cleared; re-enabling still uses the previously selected wallpaper.
+- Fixed custom avatars failing to sync.
 
 ## [1.6.1] - 2026-06-30
 
-### 🐛 bug修复
+### 🐛 Bug Fixes
 
-- 修复卸载头像框失效的问题。
+- Fixed removing the avatar frame not working.
 
 ---
 
 ## [1.6.0] - 2026-06-19
 
-### ✨ 新增
+### ✨ Added
 
-- **选择性领取通行证奖励** — 支持在通行证奖励页面按需勾选并领取奖励，不再只能一键全部领取，方便跳过不需要的奖励项。
+- **Claim pass rewards selectively** — You can now check and claim rewards on demand on the pass rewards page instead of only claiming everything at once, making it easy to skip unwanted rewards.
 
 ---
 
 ## [1.5.1] - 2026-06-10
 
-### 🔄 自动更新
+### 🔄 Auto Update
 
-- **英雄平衡数据更新** — 从 Fandom LoL Wiki 同步最新模式平衡数值
+- **Champion balance data update** — Synced the latest mode balance values from the Fandom LoL Wiki
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **接受反悔失效** — 修复首次冷启动客户端时，允许接受对局后再拒绝功能失效的问题。
-- **离线模式强制保持** — 修复玩家手动切换为“隐身”后，进入游戏时被客户端强制覆盖回在线状态的问题，现在隐身状态将保持到玩家手动切回。
+- **Accept-then-decline broken** — Fixed the accept-match-then-decline feature not working on a cold client start.
+- **Offline status now persists** — Fixed the client forcing players back to online when entering a game after they manually switched to "Invisible"; Invisible now stays until the player manually switches back.
 
 ---
 
 ## [1.5.0] - 2026-06-07
 
-### ✨ 新增
+### ✨ Added
 
-- **关闭赛事直播弹窗** — 默认开启，自动移除客户端右下角的官方赛事直播浮窗。
-- **模式选择 / 大厅场景毛玻璃** — 壁纸模式新增可调的场景毛玻璃模糊与底色，让自定义壁纸在模式选择、大厅等场景透出更柔和。
-- **快速开房** — 点击Play按钮自动进入预先选中的模式中。
+- **Close esports live popups** — On by default; automatically removes the official esports live overlay in the bottom-right of the client.
+- **Frosted glass for mode select / lobby scenes** — Wallpaper mode adds adjustable frosted-glass blur and tint for scenes, making custom wallpapers show through more softly in mode select, lobby, and similar screens.
+- **Quick lobby** — Clicking the Play button automatically enters the preselected mode.
 
-### ✨ 更新
+### ✨ Updated
 
-- **接受反悔升级** — 接受对局后支持反悔拒绝
-- **欧服 SGP 战绩兼容** — 补充 EUN1 / EUNE / EUN 与 regional issuer fallback 映射，改善欧服玩家 SGP 战绩查询失败的问题。
-- **自定义资源路径兼容** — 导入资源时兼容粘贴包含 `sona/assets` 的绝对路径，自动转换为插件可识别的相对路径。
-- **README 双语说明** — 更新中文 README，并新增英文版 README，补充美化、自定义头像、主题色、多语言等近期功能说明。
-- **添加 key 池** — 自定义头像上传新增多个 api key，避免单个 key 被打爆。
+- **Accept-then-decline upgrade** — Declining after accepting a match is now supported
+- **EU SGP match history compatibility** — Added EUN1 / EUNE / EUN and regional issuer fallback mappings, improving SGP match history lookup failures for EU players.
+- **Custom asset path compatibility** — Importing assets now accepts pasted absolute paths containing `sona/assets`, converting them automatically to relative paths the plugin recognizes.
+- **Bilingual README** — Updated the Chinese README and added an English README, documenting recent features such as beautification, custom avatars, accent colors, and localization.
+- **API key pool** — Added multiple API keys for custom avatar uploads so a single key doesn't get rate-limited.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **壁纸模式背景冲突** — 壁纸模式下清空模式选择 / 大厅与生涯背景切换器内的图片，并移除其他可能遮挡的背景图，避免盖住自定义壁纸。
-- **在线状态图标位置** — 修复解锁在线状态切换后，在线状态图标在部分浅色背景下出现黑底或位置偏移的问题。
-- **斗魂自定义头像** — 修复斗魂竞技场卡片不显示自定义头像的bug
-- **自定义头像恢复** — 修复删除全部自定义头像后，部分已 patch 的头像元素没有恢复默认展示的问题，并修复同步失败的问题。
-- **自定义头像离线缓存** — 修复好友离线且签名为空时，自定义头像缓存被误清导致头像回退的问题。
+- **Background conflicts in wallpaper mode** — Wallpaper mode now clears images inside the mode select / lobby and Profile background switchers and removes other backgrounds that could cover the custom wallpaper.
+- **Online status icon position** — Fixed the status icon showing a black background or being offset on some light backgrounds after unlocking the status switcher.
+- **Arena custom avatars** — Fixed custom avatars not showing on Arena cards
+- **Custom avatar restore** — Fixed some patched avatar elements not reverting to the default display after deleting all custom avatars, and fixed sync failures.
+- **Custom avatar offline cache** — Fixed custom avatar cache being wrongly cleared when a friend is offline with an empty status message, causing avatars to revert.
 
 ---
 
 ## [1.4.0] - 2026-05-19
 
-### ✨ 新增
+### ✨ Added
 
-- **客户端美化页面** — 侧边栏新增「美化」分页，用于集中管理客户端视觉美化相关功能。
-- **自定义资源管理** — 美化页新增 assets 目录入口，支持手动录入 `assets` 相对路径并预览图片资源。
-- **自定义头像替换** — 美化页头像区配置图片后，会替换右侧好友列表、组队房间和个人生涯页头像显示。
-- **发布包资源目录** — Release 压缩包会额外包含 `assets` 文件夹和中英双语说明，方便用户放置自定义头像、背景、图标等资源。
-- **游戏内配装推荐入口** — 进入游戏后会在客户端进行中页面提供「配装推荐」按钮，可用弹窗重新查看当前英雄推荐。
-- **自定义头像** — 支持自定义头像，好友可见。
-- **主页壁纸** — 新增自定义壁纸。
-- **多语言支持** — 新增简体中文与英文界面文案，可在设置页手动切换。
+- **Client beautification page** — A new "Beautify" tab in the sidebar centralizes client visual customization features.
+- **Custom asset management** — The Beautify page adds an assets directory entry supporting manual input of relative `assets` paths and image previews.
+- **Custom avatar replacement** — After configuring an image in the avatar section of the Beautify page, it replaces avatars in the right-hand friends list, lobby, and personal Profile page.
+- **Release package asset directory** — Release archives now include an `assets` folder and bilingual Chinese/English instructions, making it easier to add custom avatars, backgrounds, icons, and other assets.
+- **In-game build recommendation entry** — After entering a game, a "Build Recommendations" button is provided on the client's in-progress page to reopen the current champion's recommendations in a popup.
+- **Custom avatars** — Custom avatars are supported and visible to friends.
+- **Home page wallpaper** — Added custom wallpapers.
+- **Localization** — Added Simplified Chinese and English UI text, switchable manually on the Settings page.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **异常对局过滤** — 评分系统和近期表现统计会跳过早期投降局与存在挂机队友的对局，避免异常局污染胜率、KDA 和综合评分。
-- **弹窗外侧点击判断** — 修复按住弹窗外侧后拖入弹窗内松开仍会关闭弹窗的问题。
-- **大乱斗换英雄配置恢复** — 修复大乱斗/海克斯大乱斗锁定后换英雄时，智能符文和召唤师技能不会按新英雄重新恢复的问题。
-- **好友列表自定义头像** — 修复好友列表中自定义头像只在 hovercard 生效、列表卡片未正确替换的问题。
-- **自定义旗帜误应用** — 修复查看其他玩家资料时可能错误显示自己自定义旗帜的问题。
+- **Abnormal match filtering** — The rating system and recent performance stats now skip early-surrender matches and matches with AFK teammates, preventing outliers from skewing win rate, KDA, and overall rating.
+- **Outside-click detection for popups** — Fixed the popup closing when pressing outside it, dragging inside, and releasing.
+- **ARAM champion swap config restore** — Fixed smart runes and summoner spells not restoring for the new champion after swapping champions post-lock in ARAM / Hextech ARAM.
+- **Custom avatars in friends list** — Fixed custom avatars applying only in the hovercard while friends list cards weren't replaced correctly.
+- **Custom banner wrongly applied** — Fixed your own custom banner sometimes appearing when viewing another player's Profile.
 
 ---
 
 ## [1.3.2] - 2026-05-18
 
-### ✨ 新增
+### ✨ Added
 
-- **自定义生涯背景定位记忆** — 再次打开背景选择器时，会自动滚动到当前已应用的背景皮肤，方便从上次位置继续浏览。
+- **Profile background position memory** — Reopening the background picker now scrolls automatically to the currently applied background skin, so you can continue browsing from where you left off.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **智能召唤师技能保存恢复** — 修复海克斯大乱斗等无符文模式下，召唤师技能无法独立保存和恢复的问题。
+- **Smart summoner spell save/restore** — Fixed summoner spells not being saved and restored independently in rune-less modes such as Hextech ARAM.
 
 ---
 
 ## [1.3.1] - 2026-05-17
 
-### ✨ 改进
+### ✨ Improved
 
-- **配装推荐展示数量** — 核心装备、符文搭配和召唤师技能推荐由前 3 组扩展为前 5 组。
+- **More build recommendations shown** — Core items, rune setups, and summoner spell recommendations are expanded from the top 3 to the top 5.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **智能符文页重复创建** — 修复自动恢复符文时未复用已有 `- Sona` 符文页，导致同一类 Sona 符文页重复创建的问题。
-- **Sona 装备集重复创建** — 修复自动写入装备集时同英雄重复创建多页 `[Sona]` 装备集的问题；同英雄仅保留并覆盖一页 Sona 装备集。
+- **Duplicate smart rune pages** — Fixed auto rune restore not reusing an existing `- Sona` rune page, causing duplicate Sona rune pages of the same type.
+- **Duplicate Sona item sets** — Fixed auto-writing item sets creating multiple `[Sona]` item sets for the same champion; now only one Sona item set is kept and overwritten per champion.
 
 ---
 
 ## [1.3.0] - 2026-05-17
 
-### ✨ 新增
+### ✨ Added
 
-- **OP.GG 配装推荐增强** — 新增选人阶段配装、符文、召唤师技能与强化符文推荐。
-- **英雄选择阶段增强** — 增加英雄 T 级角标、头像预选/锁定 T 级提示，并将相关显示统一跟随「英雄选择阶段增强」开关。
-- **自定义挑战旗帜** — 在挑战身份页面新增本地旗帜选择器，可以更换所有旗帜，但仅自己可见。
-- **卸下头像** — 新增一键恢复客户端默认召唤师头像。
-- **更新提醒** — 启动时检测新版本，面板展示更新内容，并在入口按钮和客户端通知中提示。
-- **智能配装、符文与召唤师技能** — 锁定英雄后按英雄和模式自动同步装备集，并可记忆和自动恢复玩家手动保存过的符文与召唤师技能配置。
-- **OP.GG 装备集写入** — 自动生成 Sona 管理的客户端装备集，按胜率排序推荐出门装、鞋子、核心装和后续装备。
-- **秒选 / 自动 Ban 英雄队列** — 秒选与自动 Ban 支持多个候选英雄，按优先级自动跳过不可用英雄并尝试下一位。
-- **增强游戏中好友状态** — 右侧好友列表可显示游戏中好友的模式和实时对局时长。
-- **组队页面优化** — 组队界面点击成员身份区域下半部分即可打开该玩家战绩面板；旗帜展示近期表现。
+- **OP.GG build recommendation enhancements** — Added champion select recommendations for items, runes, summoner spells, and augments.
+- **Champion select enhancements** — Added champion tier badges, T-tier indicators on avatar pre-pick/lock, and unified these displays under the "Champion Select Enhancements" toggle.
+- **Custom challenge banner** — A local banner picker on the Challenges identity page lets you change all banners, visible only to yourself.
+- **Remove avatar** — Added one-click restore to the client's default summoner avatar.
+- **Update reminder** — Checks for new versions on startup, shows update notes in the panel, and notifies via the entry button and client notifications.
+- **Smart builds, runes, and summoner spells** — After locking a champion, automatically syncs item sets by champion and mode, and remembers and restores rune and summoner spell configs the player manually saved.
+- **OP.GG item set writing** — Automatically generates Sona-managed client item sets, recommending starter items, boots, core items, and follow-up items sorted by win rate.
+- **Insta-lock / auto ban champion queue** — Insta-lock and auto ban support multiple candidate champions, automatically skipping unavailable ones and trying the next by priority.
+- **Enhanced in-game friend status** — The right-hand friends list can show the mode and live match duration of friends in game.
+- **Lobby page improvements** — In the lobby, clicking the lower half of a member's identity area opens that player's match history panel; banners show recent performance.
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **选人阶段数据错位** — 修复玩家换位后胜率/KDA 与头像点击战绩仍绑定旧楼层的问题。
-- **开黑好友标记首次不显示** — 修复了这个bug。
-- **设置备份重启后消失** — 修复客户端重启后备份的设置不显示的问题。
-- **自定义生涯背景** — 修复自定义生涯背景没有殿堂级皮肤的bug。
+- **Champion select data misalignment** — Fixed win rate/KDA and avatar-click match history staying bound to the old slot after players swapped.
+- **Premade friend markers not showing the first time** — Fixed this bug.
+- **Settings backups disappearing after restart** — Fixed backed-up settings not showing after a client restart.
+- **Custom Profile background** — Fixed custom Profile backgrounds missing Mythic-tier skins.
 
 ## [1.2.0] - 2026-04-28
 
-### ✨ 改进
+### ✨ Improved
 
-- **自定义签名按账号独立** — 签名数据改为以 puuid 为 key 存储，切换不同账号时各自保留自己的签名，互不影响。puuid 在插件加载时作为 asset 一次性获取，整个生命周期内不会变化
+- **Per-account custom status messages** — Status message data is now stored keyed by puuid, so switching accounts keeps each account's own status message independently. puuid is fetched once as an asset when the plugin loads and doesn't change for the lifetime of the session
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **英雄选择界面左侧队友平衡性提示无法显示** — 修复 `extractChampionIdFromWrapper` 在我方队员区域提取不到 championId 的问题：客户端 DOM 中 `.champion-icon-container` 自身不含 `background-image`，图标实际在子元素 `.portrait-icon` 上；改为在子元素中查找含 `champion-icons` 的 `background-image`
+- **Teammate balance tooltips not showing on the left side of champion select** — Fixed `extractChampionIdFromWrapper` failing to extract championId in the allied team area: in the client DOM, `.champion-icon-container` itself has no `background-image`; the icon is actually on the child `.portrait-icon`. It now looks for the `background-image` containing `champion-icons` in child elements
 
 ---
 
 ## [1.1.2] - 2026-04-26
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **SGP 服务器 ID 解析失败导致战绩查询不可用** — 修复了以下三个问题：
-  - 国服联盟一区~五区（NJ100/GZ100/CQ100/TJ100/TJ101 等）的 issuer 不含 `k8s`，旧正则硬编码 `-k8s-` 导致无法匹配，SGP 查询必然失败
-  - 外服 issuer 子域名与 SGP 服务器 key 不一致（如 `EUW1` → `EUW`、`RU1` → `RU`），缺少映射导致查找失败
-  - issuer 解析失败时无备用方案，新增从 `/lol-chat/v1/me` 的 `platformId` 字段获取服务器 ID 的 fallback 机制
-- **主播模式玩家名字显示为"未知"** — 主播模式下已有真实 puuid 可查到 summonerInfo，现在正常显示名字
-- **平衡性调整弹窗部分英雄 hover 无反应** — 旧实现用 `myTeam` 数组索引对应 DOM 位置，但两者顺序不一定一致；改为 hover 时直接从 DOM 元素提取 championId 实时查数据，彻底消除索引错位问题
+- **SGP server ID parsing failure made match history unavailable** — Fixed the following three issues:
+  - CN server Regions I–V (NJ100/GZ100/CQ100/TJ100/TJ101, etc.) have issuers without `k8s`, so the old regex's hardcoded `-k8s-` never matched and SGP queries always failed
+  - On non-CN servers, the issuer subdomain doesn't match the SGP server key (e.g. `EUW1` → `EUW`, `RU1` → `RU`), so missing mappings caused lookup failures
+  - There was no fallback when issuer parsing failed; added a fallback that gets the server ID from the `platformId` field of `/lol-chat/v1/me`
+- **Streamer mode player names shown as "Unknown"** — In streamer mode, the real puuid is available to look up summonerInfo; names now display correctly
+- **No response when hovering some champions in balance adjustment tooltips** — The old implementation mapped DOM positions using `myTeam` array indices, but the orders didn't always match; it now extracts championId directly from the DOM element on hover and looks up data in real time, completely eliminating index misalignment
 
 ---
 
 ## [1.1.1] - 2026-04-26
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **英雄平衡性调整提示首次启动失效** — 修复了这个问题。
+- **Champion balance adjustment tooltips broken on first launch** — Fixed this issue.
 
 ---
 
 ## [1.1.0] - 2026-04-26
 
-### ✨ 新增
+### ✨ Added
 
-- **国服炫彩分页恢复** — 在生涯藏品页恢复被国服隐藏的「炫彩」子分页，默认开启
-- **英雄平衡性调整提示** — 游玩带平衡性调整的模式（大乱斗、无限火力、克隆大作战、极限闪击、斗魂竞技场）时，鼠标悬停在英雄头像上可以看到该英雄在当前模式下的数值调整（造成伤害、承受伤害、治疗、护盾、攻速、技能急速等）
-- **自动接受的随机延迟** — 开启「自动接受对局」时，可额外配置一段随机延迟区间（毫秒级，上限 15000ms），接受前可以先等一小段随机时间
-- **红蓝方提示** — 进入英雄选择时，在聊天框独立提示本局是蓝方还是红方（从"分析友方战力"中拆分为单独功能）
-- **战力分析 & 红蓝方提示可见性** — 「分析友方战力」和「红蓝方提示」新增可见性选项，可选「仅自己可见」或「全队可见」，默认仅自己可见
-- **隐藏云顶之弈入口** — 隐藏客户端主页的云顶之弈入口，包括顶部导航栏和游戏模式卡片
-- **隐藏右侧导航文字** — 隐藏主页右侧导航栏的文字标签，仅保留图标，界面更简洁
-- **优化战绩查询** — 优化战绩查询接口，快速查询战绩
-- **全局战力分析弹窗** — 进入游戏后自动弹窗展示双方队伍战力分析，包括胜率、KDA、段位、开黑分组；
-- **对局结束自动返回房间** — 对局结束后自动返回房间，完美保留开黑车队结构；支持「自动排队」（重建房间 + 自动开始匹配）和「仅返回房间」两种模式；排队模式内置 15 次重试机制，应对队友未就绪等情况
+- **Restore chroma tab on CN server** — Restores the "Chroma" sub-tab hidden on the CN server in the Profile Collection page, on by default
+- **Champion balance adjustment tooltips** — When playing modes with balance adjustments (ARAM, URF, One for All, Nexus Blitz, Arena), hovering over a champion portrait shows that champion's numeric adjustments in the current mode (damage dealt, damage taken, healing, shielding, attack speed, ability haste, etc.)
+- **Random delay for auto accept** — When "Auto Accept" is enabled, you can configure an extra random delay range (in milliseconds, up to 15000 ms) to wait a short random time before accepting
+- **Blue/red side notice** — On entering champion select, posts a separate chat message telling whether this match is blue or red side (split out from "Analyze Team Strength")
+- **Team strength analysis & blue/red side notice visibility** — "Analyze Team Strength" and "Side Indicator" gain a visibility option: "Only me" or "Visible to team", defaulting to "Only me"
+- **Hide TFT entry** — Hides the Teamfight Tactics entry on the client home page, including the top navbar and game mode card
+- **Hide right navbar text** — Hides text labels in the home page's right navbar, keeping only icons for a cleaner look
+- **Faster match history** — Optimized the match history query API for faster lookups
+- **Global team strength analysis popup** — After entering a game, a popup automatically shows both teams' strength analysis, including win rate, KDA, tier, and premade groups;
+- **Auto return to lobby after match** — Automatically returns to the lobby after a match, preserving premade party structure; supports two modes: "Auto queue" (recreate lobby + auto start matchmaking) and "Return to lobby only"; queue mode has 15 built-in retries to handle teammates not being ready
 
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **英雄选择阶段队友头像下旧的 KD 数据残留** — 离开选人阶段后，上一局的胜率/KDA 覆盖层未被正确移除；现改为持有注入的 DOM 引用，离开选人阶段时直接从引用清理，不再依赖 querySelector
-- **玩游戏时麦克风偶尔自己关闭** — 和 Sona 在对局中改写"在线状态"有关，现在游戏中、选人中、结算中都不会再动这些设置
-- **主播模式下战绩数据错位** — 开启主播模式后队友 puuid/summonerId 被混淆为空值，旧逻辑过滤掉这些队友导致数组索引与楼层不对齐，KD 数据显示到错误位置；现在保留占位元素确保索引对应，无数据的楼层跳过渲染
+- **Stale KD data under teammate avatars in champion select** — After leaving champion select, the previous match's win rate/KDA overlay wasn't properly removed; it now holds references to the injected DOM nodes and cleans them up directly when leaving champion select, no longer relying on querySelector
+- **Microphone occasionally muting itself while playing** — Related to Sona rewriting "online status" during matches; these settings are no longer touched while in game, in champion select, or on the end-of-game screen
+- **Match data misaligned in streamer mode** — With streamer mode enabled, teammates' puuid/summonerId were obfuscated to empty values, and the old logic filtered those teammates out, misaligning array indices with slots so KD data appeared in the wrong places; placeholder elements are now kept to preserve index alignment, and slots without data are skipped
 
 
 ## [1.0.1] - 2026-04-18
 
-### 🐛 Bug 修复
+### 🐛 Bug Fixes
 
-- **战绩查询装备 / 召唤师技能偶尔显示不出** — 修复 `initAssets` 在 LCU 微服务尚未就绪时（如客户端刚启动）`Promise.all` 一挂全挂的问题
-  - 每个资源请求改为独立 `catch`，单个失败不再影响其他资源的加载
-  - 新增资源缺失自动重试机制：关键资源（装备/技能/队列/英雄）任一为空即视为未就绪，3 秒后自动重试，最多 3 次
-  - 日志更清晰，能看到具体哪个资源失败、重试进度
-- **`getItemIcon` / `getSpellIcon` 路径兜底** — 映射表未就绪时，改为返回 LCU 默认路由（`/lol-game-data/assets/v1/item-icons/{id}.png`），彻底避免 `<img src="">` 空 src 问题
+- **Items / summoner spells occasionally missing in match history** — Fixed `initAssets` failing everything at once via `Promise.all` when LCU microservices weren't ready yet (e.g. right after client startup)
+  - Each asset request now has its own `catch`, so a single failure no longer affects loading other assets
+  - Added automatic retry for missing assets: if any key asset (items / spells / queues / champions) is empty it's treated as not ready, retrying after 3 seconds, up to 3 times
+  - Clearer logs showing exactly which asset failed and retry progress
+- **`getItemIcon` / `getSpellIcon` path fallback** — When the mapping table isn't ready, returns the LCU default route (`/lol-game-data/assets/v1/item-icons/{id}.png`), completely avoiding empty `<img src="">` attributes
 
 ## [1.0.0] - 2026-04-16
 
-### 🎉 首个公开版本
+### 🎉 First Public Release
 
-#### 对局增强
-- **自动接受对局** — 匹配到对局时自动点击接受
-- **秒抢英雄** — 轮到自己时自动秒锁指定英雄，支持模糊搜索选择，可切换"秒选并锁定"或"仅预选"模式
-- **大乱斗无CD换英雄** — 移除共享池英雄的切换冷却限制
-- **分析友方战力** — 进入英雄选择时自动查询队友近期战绩并发送到聊天框，附带幽默评价
-- **英雄选择阶段增强** — 5 档胜率粒子特效（blazing/strong/normal/shaky/dizzy），底部显示胜率和KDA，点击头像查看详细战绩
-- **对局结束自动点赞** — 自动随机给队友点赞
+#### Match Enhancements
+- **Auto accept match** — Automatically clicks accept when a match is found
+- **Insta-lock champion** — Automatically locks the chosen champion on your turn, with fuzzy search selection and a choice between "pick and lock" or "pre-pick only" modes
+- **No-cooldown ARAM champion swaps** — Removes the swap cooldown limit on shared-pool champions
+- **Analyze Team Strength** — On entering champion select, automatically queries teammates' recent match history and posts it to chat with humorous commentary
+- **Champion select enhancements** — 5-tier win rate particle effects (blazing/strong/normal/shaky/dizzy), win rate and KDA shown at the bottom, click an avatar to view detailed match history
+- **Auto honor after match** — Automatically honors a random teammate
 
-#### 战绩查询
-- **任意玩家战绩查询** — 输入召唤师名#Tag，一次性拉取近 100 场对局
-- **模式过滤** — 按游戏模式下拉筛选
-- **详细战报** — 英雄、KDA、装备、符文、召唤师技能、补刀、金币、伤害、地图、时间
-- **Game ID 复制** — 一键复制，配合回放功能
+#### Match History
+- **Any player's match history** — Enter SummonerName#Tag to fetch the last 100 matches at once
+- **Mode filter** — Filter by game mode via dropdown
+- **Detailed match report** — Champion, KDA, items, runes, summoner spells, CS, gold, damage, map, time
+- **Game ID copy** — One-click copy to use with the replay feature
 
-#### 社交
-- **解锁自定义签名** — 移除客户端签名编辑限制
-- **自定义生涯背景** — 全皮肤选择器，支持搜索和分页懒加载
-- **开黑好友标记** — 同局好友用相同颜色标记
-- **段位伪装** — 伪装好友列表段位显示，黑铁到最强王者任选
-- **卸下头像边框** — 一键移除头像框装饰
+#### Social
+- **Unlock custom status messages** — Removes the client's restriction on editing status messages
+- **Custom Profile background** — All-skin picker with search and lazy-loaded pagination
+- **Premade friend markers** — Friends in the same match are marked with the same color
+- **Rank disguise** — Disguise the tier shown in the friends list, from Iron to Challenger
+- **Remove avatar border** — One-click removal of the avatar frame decoration
 
-#### 工具
-- **回放观看** — 输入 Game ID 自动下载并观看对局回放
-- **设置备份/恢复** — 备份客户端常规配置 + 热键，支持多命名存档，按账号隔离
-- **窗口特效** — 毛玻璃、亚克力、云母(Win11)等视觉效果
-- **全局粒子美化** — 客户端星光粒子背景效果
+#### Tools
+- **Replay viewer** — Enter a Game ID to automatically download and watch the match replay
+- **Settings backup/restore** — Backs up regular client settings + hotkeys, supports multiple named saves, isolated per account
+- **Window effects** — Frosted glass, Acrylic, Mica (Win11), and other visual effects
+- **Global particle beautification** — Starlight particle background effect for the client
 
-#### 界面 & 架构
-- **Sona 面板** — F1 快捷键呼出，侧边栏导航（主页/工具/设置/关于/调试）
-- **增强在线状态** — 手机在线、隐身，启动时自动恢复
-- **DOM 自愈注入机制** — MutationObserver 守护，注入点被刷掉后自动补回
-- **LCUManager** — REST + WebSocket 双通道统一管理
-- **SonaStore** — 内存缓存 + DataStore 持久化 + 变化监听
-- **开发者调试面板** — 完整的 LCU API 调试工具
+#### UI & Architecture
+- **Sona panel** — Opened with the F1 hotkey, with sidebar navigation (Home / Tools / Settings / About / Debug)
+- **Enhanced online status** — Mobile online, Invisible, auto-restored on startup
+- **Self-healing DOM injection** — Guarded by MutationObserver, automatically re-applied if injection points get wiped
+- **LCUManager** — Unified management over dual REST + WebSocket channels
+- **SonaStore** — In-memory cache + DataStore persistence + change listeners
+- **Developer debug panel** — Complete LCU API debugging tools

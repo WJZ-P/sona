@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-// ==================== 配置 ====================
+// ==================== Configuration ====================
 
 interface TierConfig {
   id: string
@@ -54,7 +54,7 @@ function getTierConfig(winRate: number): TierConfig {
 
 }
 
-// ==================== 粒子类型 ====================
+// ==================== Particle types ====================
 
 interface Particle {
   x: number
@@ -67,12 +67,12 @@ interface Particle {
   decay: number
 }
 
-// ==================== 组件 ====================
+// ==================== Component ====================
 
 export interface ChampSelectIconEffectProps {
-  /** 胜率 (0~100) */
+  /** Win rate (0-100) */
   winRate: number
-  /** Canvas 尺寸，应覆盖整个 champion-icon-container */
+  /** Canvas size; should cover the entire champion-icon-container */
   width?: number
   height?: number
 }
@@ -90,7 +90,7 @@ export function ChampSelectIconEffect({ winRate, width = 160, height = 160 }: Ch
 
     const centerX = width / 2
     const centerY = height / 2
-    const avatarRadius = Math.min(width, height) / 4 // 头像大约占一半
+    const avatarRadius = Math.min(width, height) / 4 // Avatar takes up about half
 
     let animationId = 0
     const particles: Particle[] = []
@@ -168,7 +168,7 @@ export function ChampSelectIconEffect({ winRate, width = 160, height = 160 }: Ch
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
 
-        // 边缘渐出：根据离画布圆形边界的距离降低透明度
+        // Edge fade: reduce opacity based on distance from the canvas's circular boundary
         const dx = p.x - centerX
         const dy = p.y - centerY
         const dist = Math.sqrt(dx * dx + dy * dy)
@@ -224,6 +224,6 @@ export function ChampSelectIconEffect({ winRate, width = 160, height = 160 }: Ch
   )
 }
 
-/** 导出配置获取函数供外部使用 */
+/** Export the config getter for external use */
 export { getTierConfig }
 export type { TierConfig }
